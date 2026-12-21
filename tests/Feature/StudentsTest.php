@@ -12,7 +12,10 @@ class StudentsTest extends TestCase
 
         $this->get('/admin/students')->assertOk()->assertSee('Student ID')
             ->assertSee('Roll No.')->assertSee('Search students')->assertSee('Academic session')
-            ->assertSee('Student pages')->assertSee('Synthetic students only');
+            ->assertSee('Student pages')->assertSee('Synthetic students only')
+            ->assertSee('Student identity')->assertSee('Academic enrollment')
+            ->assertSee('Date of birth (AD)')->assertSee('Guardian contact')
+            ->assertSee('Add Student')->assertSee('Student details');
     }
 
     public function test_students_preview_is_unavailable_in_production(): void

@@ -1,5 +1,15 @@
 # Admin frontend preview
 
+F03: `/admin/students` uses separate synthetic identity and enrollment arrays, with
+session/class/section/status/search filters and 8-row pagination. Add/Edit separates
+personal details from academic fields; stable IDs are generated for new mock identities.
+Edit keeps the selected enrollment's session fixed and preserves other enrollments.
+Details show identity plus enrollment history. DOB uses AD; contact fixtures use
+reserved example.test addresses. Preview-only roll checks use session/class/section;
+these constraints do not approve school allocation or enrollment policies.
+No database writes, deletion or cross-page persistence. Browser checks covered paging,
+empty states, filters, Add/Edit, duplicate rolls, stable IDs and history display.
+
 Official Nepali branding: the original owner-supplied PNG is preserved under
 `public/images/branding/`. Shared Blade logo and favicon components now serve the
 sidebar, mobile header and document heads. Compact display assets retain the

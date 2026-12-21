@@ -3,7 +3,7 @@
 @section('preview-note', 'Synthetic students only / Changes reset on refresh. Enrollment and roll policies are illustrative; no school records are saved.')
 @section('content')
 <div data-students-ui class="students-page">
-    <div class="dashboard-heading"><div><h1 class="page-title">Students</h1><p class="page-subtitle">Student records and academic enrollments.</p></div></div>
+    <div class="dashboard-heading"><div><h1 class="page-title">Students</h1><p class="page-subtitle">Student records and academic enrollments.</p></div><div class="dashboard-actions"><button type="button" class="btn btn-primary" data-add-student>Add Student</button></div></div>
     <div class="small session-feedback" role="status" aria-live="polite" data-student-feedback></div>
     <div class="compact-filters dashboard-panel">
         <div class="filter-status"><label class="form-label" for="student-session">Academic session</label><select id="student-session" class="form-select form-select-sm"><option>2083</option><option>2082</option><option>2084</option></select></div>
@@ -19,5 +19,6 @@
         <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mt-2"><span class="small text-secondary" data-student-range aria-live="polite"></span><nav aria-label="Student pages" class="d-flex align-items-center gap-2"><button class="btn btn-sm btn-outline-secondary" type="button" data-students-prev>Previous</button><span class="small" data-student-page></span><button class="btn btn-sm btn-outline-secondary" type="button" data-students-next>Next</button></nav></div>
         <noscript><p>Enable JavaScript to view sample student records.</p></noscript>
     </x-admin.panel>
+    @include('admin.partials.student-dialogs')
 </div>
 @endsection

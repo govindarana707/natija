@@ -161,3 +161,4 @@
 .subjects-page .exam-table th:nth-child(5) { width: 25%; }
 .subjects-page .exam-table th:last-child { width: 6%; }
 .class-edit-action:disabled { color: var(--natija-muted); opacity: .6; cursor: not-allowed; }
+[data-exam-context][hidden] { display: none; }

@@ -11,7 +11,8 @@ class ExaminationsTest extends TestCase
         config(['database.default' => 'unconfigured']);
 
         $this->get('/admin/examinations')->assertOk()->assertSee('Add Examination')
-            ->assertSee('Exam type')->assertSee('Start date (AD)')->assertSee('Save Examination');
+            ->assertSee('Exam type')->assertSee('Start date (AD)')->assertSee('Save Examination')
+            ->assertSee('Subject Configuration')->assertSee('Pass Marks')->assertSee('Theory maximum');
     }
 
     public function test_exam_preview_is_unavailable_in_production(): void

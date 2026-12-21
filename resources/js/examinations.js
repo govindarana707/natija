@@ -1,5 +1,6 @@
 import Modal from 'bootstrap/js/dist/modal';
-import { examClasses, exams } from './exam-mocks';
+import { examClasses, exams, examSubjects } from './exam-mocks';
+import { catalog } from './assignment-mocks';
 
 const root = document.querySelector('[data-exams-ui]');
 if (root) {
@@ -31,6 +32,7 @@ if (root) {
         });
         if (!visible.length) { const cell = rows.insertRow().insertCell(); cell.colSpan = 7; cell.className = 'text-center text-secondary py-4'; cell.textContent = 'No examinations in this session and class.'; }
         root.querySelector('[data-exam-count]').textContent = `${visible.length} examinations`;
+        refreshContext();
     }
     function edit(exam = null) {
         if (exam && locked(exam)) return;
@@ -63,5 +65,67 @@ if (root) {
     classFilter.addEventListener('change', render);
     root.querySelector('[data-reset-exams]').addEventListener('click', () => { year.value = '2083'; options(classFilter, examClasses[year.value], 'All classes'); render(); });
     root.querySelector('[data-add-exam]').addEventListener('click', () => edit());
+    let selectedExamId = exams[0].id;
+    let editingSubjectId = null;
+    const contextSelect = root.querySelector('#configured-exam');
+    const subjectRows = root.querySelector('[data-exam-subject-rows]');
+    const subjectEditor = root.querySelector('#exam-subject-editor');
+    const subjectForm = root.querySelector('[data-exam-subject-form]');
+    const subjectSelect = root.querySelector('#configured-subject');
+    const markFields = Object.fromEntries(['full', 'pass', 'theory', 'practical'].map(key => [key, root.querySelector(`#exam-marks-${key}`)]));
+    const subjectError = root.querySelector('[data-exam-subject-error]');
+    const currentExam = () => exams.find(exam => exam.id === selectedExamId);
+    const scopedCatalog = () => catalog.filter(item => item.session === currentExam().session && item.class === currentExam().class);
+    function refreshContext() {
+        options(contextSelect, exams.map(exam => ({ value: exam.id, label: `${exam.name} / ${exam.session} / ${exam.class}` })));
+        contextSelect.value = String(selectedExamId);
+        root.querySelector('[data-exam-lock]').textContent = locked(currentExam()) ? 'Read-only processed/published examination.' : 'Configuration preview only.';
+        renderSubjects();
+    }
+    function renderSubjects() {
+        subjectRows.replaceChildren();
+        const visible = examSubjects.filter(item => item.examId === selectedExamId);
+        visible.forEach(item => {
+            const row = subjectRows.insertRow();
+            const label = scopedCatalog().find(subject => subject.code === item.code);
+            [`${item.code} / ${label?.name ?? 'Subject'}`, item.full, item.pass ?? 'Not configured', item.theory, item.practical].forEach(text => { row.insertCell().textContent = text; });
+            const button = document.createElement('button'); button.type = 'button'; button.className = 'class-edit-action'; button.textContent = 'Edit'; button.disabled = locked(currentExam());
+            button.setAttribute('aria-label', `Edit configuration ${item.code}`); button.addEventListener('click', () => editSubject(item)); row.insertCell().append(button);
+        });
+        if (!visible.length) { const cell = subjectRows.insertRow().insertCell(); cell.colSpan = 6; cell.className = 'text-center text-secondary py-4'; cell.textContent = 'No subject configurations in this mock exam.'; }
+        root.querySelector('[data-add-exam-subject]').disabled = locked(currentExam()) || !scopedCatalog().length;
+    }
+    function showPanel(name) {
+        root.querySelectorAll('[data-exam-panel]').forEach(panel => { panel.hidden = panel.dataset.examPanel !== name; });
+        root.querySelector('[data-exam-context]').hidden = name === 'listing';
+        root.querySelectorAll('[data-exam-tab]').forEach(button => { const active = button.dataset.examTab === name; button.setAttribute('aria-pressed', String(active)); button.classList.toggle('btn-primary', active); button.classList.toggle('btn-outline-primary', !active); });
+    }
+    root.querySelectorAll('[data-exam-tab]').forEach(button => button.addEventListener('click', () => showPanel(button.dataset.examTab)));
+    contextSelect.addEventListener('change', () => { selectedExamId = Number(contextSelect.value); refreshContext(); });
+    function editSubject(item = null) {
+        if (locked(currentExam())) return;
+        editingSubjectId = item?.id ?? null; subjectForm.reset(); subjectError.textContent = '';
+        options(subjectSelect, scopedCatalog().map(subject => ({ value: subject.code, label: `${subject.code} / ${subject.name}` })));
+        if (item) subjectSelect.value = item.code;
+        subjectSelect.disabled = Boolean(item);
+        Object.entries(markFields).forEach(([key, input]) => { input.value = item?.[key] ?? ''; });
+        root.querySelector('#exam-subject-editor-title').textContent = item ? 'Edit Exam Subject' : 'Add Exam Subject';
+        subjectForm.querySelector('[type=submit]').disabled = true; Modal.getOrCreateInstance(subjectEditor).show();
+    }
+    subjectEditor.addEventListener('shown.bs.modal', () => { subjectForm.querySelector('[type=submit]').disabled = false; markFields.full.focus(); });
+    subjectEditor.addEventListener('hidden.bs.modal', () => root.querySelector('[data-add-exam-subject]').focus());
+    subjectForm.addEventListener('input', () => { subjectError.textContent = ''; });
+    subjectForm.addEventListener('submit', event => {
+        event.preventDefault(); if (locked(currentExam()) || !subjectForm.reportValidity()) return;
+        const values = Object.fromEntries(Object.entries(markFields).map(([key, input]) => [key, Number(input.value)]));
+        if (values.pass > values.full) { subjectError.textContent = 'Pass marks cannot exceed full marks.'; return; }
+        if (Math.round(values.theory * 100) + Math.round(values.practical * 100) !== Math.round(values.full * 100)) { subjectError.textContent = 'Theory and practical maximum marks must add up to full marks.'; return; }
+        if (examSubjects.some(item => item.id !== editingSubjectId && item.examId === selectedExamId && item.code === subjectSelect.value)) { subjectError.textContent = 'This subject is already configured for this exam.'; return; }
+        if (editingSubjectId) Object.assign(examSubjects.find(item => item.id === editingSubjectId), values);
+        else examSubjects.push({ id: Math.max(0, ...examSubjects.map(item => item.id)) + 1, examId: selectedExamId, code: subjectSelect.value, ...values });
+        renderSubjects(); root.querySelector('[data-exam-feedback]').textContent = 'Subject configuration updated in this preview only.';
+        Modal.getOrCreateInstance(subjectEditor).hide();
+    });
+    root.querySelector('[data-add-exam-subject]').addEventListener('click', () => editSubject());
     options(classFilter, examClasses[year.value], 'All classes'); render();
 }

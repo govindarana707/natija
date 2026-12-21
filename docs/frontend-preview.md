@@ -1,5 +1,13 @@
 # Admin frontend preview
 
+F02.3: `/admin/subjects` adds a compact subject code/name/class/status table,
+session/class filters, search, empty states and Add/Edit dialogs. Synthetic subject
+codes are checked for duplicates within the selected sample session and class.
+No database writes or cross-page persistence; refresh restores fixtures. Sample
+status and code scopes are UI examples, not approved academic policies.
+Browser checks: filters, empty session/search, duplicate feedback, Add/Edit, refresh
+reset, and 320px/1440px layouts passed without console errors.
+
 Classes layout refinement: aligned fixed-width columns, compact filter surface,
 33px rendered rows, text Edit actions, and live counts in panel headings. Existing
 forms and filtering retained. Build and 10 tests (53 assertions) passed; desktop/mobile

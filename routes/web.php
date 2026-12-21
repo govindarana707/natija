@@ -24,3 +24,9 @@ Route::get('/admin/classes', function () {
 
     return view('admin.classes', ['preview' => require resource_path('data/admin-preview.php')]);
 })->name('admin.classes');
+
+Route::get('/admin/subjects', function () {
+    abort_unless(app()->environment(['local', 'testing']), 404);
+
+    return view('admin.subjects', ['preview' => require resource_path('data/admin-preview.php')]);
+})->name('admin.subjects');

@@ -125,3 +125,11 @@
 .classes-page .examinations-table td { overflow-wrap: anywhere; }
 .class-edit-action { padding: 2px 0 2px 8px; border: 0; background: none; color: var(--natija-primary); font-size: 13px; line-height: 1.4; }
 .class-edit-action:hover { text-decoration: underline; }
+.subjects-page .compact-filters { padding: 10px 12px; }
+.subjects-page .panel-heading { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+.subjects-page .examinations-table table { table-layout: fixed; }
+.subjects-page .examinations-table th, .subjects-page .examinations-table td { height: 32px; padding: 5px 10px; overflow-wrap: anywhere; }
+.subjects-page .examinations-table th:first-child { width: 18%; white-space: normal; }
+.subjects-page .examinations-table th:nth-child(2) { width: 36%; }
+.subjects-page .examinations-table th:last-child { width: 10%; text-align: right; }
+.subjects-page .examinations-table td:last-child { text-align: right; }

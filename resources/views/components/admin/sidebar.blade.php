@@ -10,7 +10,7 @@
             <x-admin.nav-item label="Students" :href="route('admin.students')" :active="request()->routeIs('admin.students')" />
             <x-admin.nav-item label="Teachers" menu="teachers-menu">
                 <a href="{{ route('admin.teachers') }}" @if(request()->routeIs('admin.teachers')) aria-current="page" @endif>Teacher directory</a>
-                <button type="button" data-bs-toggle="modal" data-bs-target="#preview-notice" data-preview-title="Teacher assignments">Assignments</button>
+                <a href="{{ route('admin.assignments') }}" @if(request()->routeIs('admin.assignments')) aria-current="page" @endif>Subject Assignments</a>
             </x-admin.nav-item>
             <x-admin.nav-item label="Academic" menu="academic-menu">
                 <a href="{{ route('admin.academic-sessions') }}" @if(request()->routeIs('admin.academic-sessions')) aria-current="page" @endif>Academic Sessions</a>

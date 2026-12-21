@@ -1,5 +1,19 @@
 # Admin frontend preview
 
+F04.1: `/admin/teachers` provides synthetic teacher ID/name/contact/email/status
+records, search/status filters, Add/Edit dialogs and details. Teacher IDs stay stable;
+no authentication or accounts are implemented. Build and 16 tests (81 assertions) passed.
+
+F04.2: `/admin/teacher-assignments` uses the shared teacher fixture and the same
+session/class/subject examples as the academic previews. Dependent filters and Add/Edit
+forms constrain the sample academic scope. Exact duplicate session/teacher/class/section/
+subject combinations are rejected, including during edits; the current row is excluded.
+Multiple-teacher eligibility and real assignment rules remain pending approval.
+Changes reset on navigation/refresh; no cross-page persistence or database writes.
+Build and 18 tests (87 assertions) passed. Browser checks covered teacher creation,
+editing/details, filters, assignment Add/Edit/duplicates, empty states and 320px/1440px
+layouts. No browser console errors observed.
+
 F03: `/admin/students` uses separate synthetic identity and enrollment arrays, with
 session/class/section/status/search filters and 8-row pagination. Add/Edit separates
 personal details from academic fields; stable IDs are generated for new mock identities.

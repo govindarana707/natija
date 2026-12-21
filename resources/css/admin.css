@@ -147,3 +147,9 @@
 .subjects-page .teacher-table th:nth-child(3) { width: 18%; }
 .subjects-page .teacher-table th:nth-child(4) { width: 28%; }
 .subjects-page .teacher-table th:last-child { width: 13%; }
+.subjects-page .assignment-table { min-width: 900px; }
+.subjects-page .assignment-table th:first-child { width: 10%; }
+.subjects-page .assignment-table th:nth-child(2) { width: 25%; }
+.subjects-page .assignment-table th:nth-child(3) { width: 13%; }
+.subjects-page .assignment-table th:nth-child(4) { width: 9%; }
+.subjects-page .assignment-table th:last-child { width: 8%; }

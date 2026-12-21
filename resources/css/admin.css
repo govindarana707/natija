@@ -1,7 +1,6 @@
 .admin-sidebar { --bs-offcanvas-width: var(--natija-sidebar-width); background: var(--natija-sidebar); border-right: 1px solid var(--natija-border); overflow-y: auto; }
-.brand { position: relative; padding: 16px 12px; margin: 0 12px 10px; border-bottom: 1px solid var(--natija-border); }
+.brand { position: relative; padding: 14px 12px; margin: 0 12px 8px; border-bottom: 1px solid var(--natija-border); }
 .brand-wordmark { color: var(--natija-primary); text-decoration: none; font-size: 22px; font-weight: 700; letter-spacing: .2px; }
-.brand p { margin: 4px 0 0; color: var(--natija-muted); font-size: 12px; line-height: 1.5; }
 .brand .btn-close { position: absolute; right: 0; top: 16px; }
 .sidebar-navigation { padding: 0 12px 16px; }
 .nav-item-button { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 34px; padding: 7px 12px; border: 0; border-radius: 4px; background: transparent; color: var(--natija-text); font-size: 13px; font-weight: 500; text-align: left; text-decoration: none; }

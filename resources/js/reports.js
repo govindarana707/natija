@@ -4,6 +4,7 @@ import { selectReportPreview } from './reports-state';
 
 const root = document.querySelector('[data-reports-ui]');
 if (root) {
+    document.body.classList.add('reports-print');
     const fields = Object.fromEntries(['session', 'exam', 'class', 'section', 'subject'].map(key => [key, root.querySelector(`#report-${key}`)]));
     function options(select, values, placeholder = null) {
         select.replaceChildren(); if (placeholder) select.add(new Option(placeholder, ''));

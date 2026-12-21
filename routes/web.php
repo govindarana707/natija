@@ -72,3 +72,9 @@ Route::get('/admin/reports', function () {
 
     return view('admin.reports', ['preview' => require resource_path('data/admin-preview.php')]);
 })->name('admin.reports');
+
+Route::get('/admin/marksheets', function () {
+    abort_unless(app()->environment(['local', 'testing']), 404);
+
+    return view('admin.marksheets', ['preview' => require resource_path('data/admin-preview.php')]);
+})->name('admin.marksheets');

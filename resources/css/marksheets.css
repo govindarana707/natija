@@ -1,0 +1,39 @@
+.marksheet-page .compact-filters { padding: 10px 12px; }
+.marksheet-paper { width: 210mm; max-width: 100%; min-height: 297mm; margin: 16px auto; padding: 14mm; background: white; border: 1px solid var(--natija-border); color: var(--natija-text); }
+.marksheet-school { text-align: center; padding-bottom: 12px; border-bottom: 1px solid var(--natija-border); }
+.marksheet-school h2 { margin: 0 0 4px; font-size: 20px; font-weight: 600; }
+.marksheet-school h3 { margin: 12px 0 4px; font-size: 15px; font-weight: 600; }
+.marksheet-school p { margin: 4px 0; font-size: 12px; }
+.marksheet-info { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 16px; margin: 16px 0; font-size: 12px; }
+.marksheet-info dt, .marksheet-summary dt { font-weight: 500; color: var(--natija-muted); }
+.marksheet-info dd { margin: 2px 0 0; overflow-wrap: anywhere; }
+.marksheet-table { font-size: 12px; }
+.marksheet-table caption { font-size: 11px; color: var(--natija-muted); caption-side: top; }
+.marksheet-table td, .marksheet-table th { padding: 6px; border-color: var(--natija-border); }
+.marksheet-table tbody th { font-weight: 400; }
+.marksheet-table td:nth-child(n+3), .marksheet-table thead th:nth-child(n+3) { text-align: right; }
+.marksheet-summary { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin: 16px 0; padding: 10px 0; border-block: 1px solid var(--natija-border); font-size: 12px; }
+.marksheet-summary dd { margin: 3px 0 0; font-weight: 600; }
+.marksheet-disclaimer { font-size: 11px; line-height: 1.5; margin: 12px 0; }
+@media (max-width: 575.98px) {
+    .marksheet-paper { padding: 14px; min-height: 0; }
+    .marksheet-info { grid-template-columns: 1fr; }
+    .marksheet-table { font-size: 10px; }
+    .marksheet-table td, .marksheet-table th { padding: 4px; }
+}
+@page natija-marksheet { size: A4 portrait; margin: 12mm; }
+@media print {
+    body.marksheet-print { background: white; }
+    .marksheet-print .admin-sidebar, .marksheet-print .admin-header, .marksheet-print .preview-footer,
+    .marksheet-print .marksheet-controls, .marksheet-print .marksheet-empty, .marksheet-print .skip-link,
+    .marksheet-print #preview-notice { display: none !important; }
+    .marksheet-print .admin-frame { margin: 0; min-height: 0; }
+    .marksheet-print .admin-content { padding: 0; }
+    .marksheet-print .marksheet-paper { page: natija-marksheet; width: auto; max-width: none; min-height: 0; margin: 0; padding: 0; border: 0; }
+    .marksheet-paper[hidden] { display: none !important; }
+    .marksheet-info { grid-template-columns: 1fr 1fr; }
+    .marksheet-table { font-size: 11px; }
+    .marksheet-table thead { display: table-header-group; }
+    .marksheet-table tr, .marksheet-summary, .marksheet-info > div { break-inside: avoid; }
+    .marksheet-school, .marksheet-disclaimer { break-inside: avoid; }
+}

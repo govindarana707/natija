@@ -3,7 +3,7 @@
 @section('preview-note', 'Mock reports only / Statistics are authored display fixtures, not calculations. No database writes or official reports.')
 @section('content')
 <div data-reports-ui class="results-page">
-    <div class="dashboard-heading"><div><h1 class="page-title">Reports</h1><p class="page-subtitle">Examination, class-wise and subject-wise mock reports.</p></div></div>
+    <div class="dashboard-heading"><div><h1 class="page-title">Reports</h1><p class="page-subtitle">Examination, class-wise and subject-wise mock reports.</p></div><div class="dashboard-actions"><a class="btn btn-outline-primary" href="{{ route('admin.marksheets') }}">Marksheet Preview</a></div></div>
     <div class="compact-filters dashboard-panel">
         @foreach (['session' => 'Academic session', 'exam' => 'Examination', 'class' => 'Class', 'section' => 'Section', 'subject' => 'Subject'] as $key => $label)
         <div class="{{ $key === 'exam' ? 'filter-search' : 'filter-status' }}"><label class="form-label" for="report-{{ $key }}">{{ $label }}</label><select id="report-{{ $key }}" class="form-select form-select-sm"></select></div>

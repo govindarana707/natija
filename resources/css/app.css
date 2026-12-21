@@ -4,6 +4,8 @@
 @import './admin.css';
 @import './marks-entry.css';
 @import './results.css';
+@import './marksheets.css';
+@import './reports.css';
 
 body {
     margin: 0;

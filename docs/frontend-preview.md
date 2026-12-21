@@ -1,5 +1,18 @@
 # Admin frontend preview
 
+F08.2: `/admin/marksheets` offers authored A4 marksheet examples for STU-0006 in
+First/Second Terminal. Identity/enrollment and total/revision match the existing result
+snapshots. Historical subject labels, individual marks, grades, GPA and Pass status
+are explicit display fixtures, not grading rules or calculations. Missing/stale examples
+stay empty and disable print/PDF controls. The paper prominently states MOCK and
+NOT AN OFFICIAL MARKSHEET, including in print. School address/code are labeled samples.
+Print opens the user's print dialog; PDF Download (Preview Only) displays a notice and
+generates/downloads no file. Named A4 print styles hide application chrome and filters
+for reports and marksheets. No dependencies, PDF generation or database writes added.
+Checks passed: 28 Laravel tests (136 assertions), 27 Node tests, Vite build, Pint and
+JS syntax checks. No browser automation, screenshots, visual or actual print checks
+were performed; owner manual print/layout verification remains outstanding.
+
 F08.1: `/admin/reports` provides exam summary, class/section results and a subject
 performance subset. Session/exam/class/section filters scope all reports; subject
 filter affects only subject performance. Means are explicit fixtures, not calculated.

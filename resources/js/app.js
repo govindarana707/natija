@@ -9,6 +9,7 @@ import './examinations';
 import './marks-entry';
 import './results';
 import './reports';
+import './marksheets';
 import Offcanvas from 'bootstrap/js/dist/offcanvas';
 import 'bootstrap/js/dist/collapse';
 import 'bootstrap/js/dist/dropdown';

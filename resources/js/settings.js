@@ -43,7 +43,8 @@ if (root) {
         Object.entries(fields).forEach(([key, input]) => input.setCustomValidity(errors[key] ?? ''));
         if (!form.reportValidity() || save.disabled) return;
         saved = next; savedLogo = draftLogo; releaseUnused();
-        feedback.textContent = 'School profile saved in this page memory only. Other previews and app branding are unchanged.';
+        root.dispatchEvent(new CustomEvent('school-profile-preview-saved', { detail: { name: saved.name, logo: savedLogo } }));
+        feedback.textContent = 'School profile saved in this page memory only. Other pages and app branding are unchanged.';
     });
     root.querySelector('[data-cancel-school]').addEventListener('click', () => {
         generation++; save.disabled = false;

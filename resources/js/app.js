@@ -11,6 +11,7 @@ import './results';
 import './reports';
 import './marksheets';
 import './settings';
+import './exam-settings';
 import Offcanvas from 'bootstrap/js/dist/offcanvas';
 import 'bootstrap/js/dist/collapse';
 import 'bootstrap/js/dist/dropdown';

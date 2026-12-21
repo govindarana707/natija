@@ -3,7 +3,9 @@
 @section('preview-note', 'Single-school settings preview / Save keeps changes in this page memory only. Refresh resets all values; no uploads or database writes occur.')
 @section('content')
 <div data-settings-ui>
+    <noscript><p>Enable JavaScript to use settings previews. No values are saved without it.</p></noscript>
     <div class="dashboard-heading"><div><h1 class="page-title">Settings</h1><p class="page-subtitle">School profile and examination presentation previews.</p></div></div>
+    <nav class="d-flex flex-wrap gap-3 small mb-3" aria-label="Settings sections"><a href="#school-profile">School profile</a><a href="#examination-settings">Examination settings</a></nav>
     <x-admin.panel title="School profile" heading-id="school-profile-heading" id="school-profile">
         <form data-school-form>
             <div class="row g-3">
@@ -18,5 +20,6 @@
             <div class="dashboard-actions"><button class="btn btn-primary" type="submit">Save School Preview</button><button class="btn btn-outline-secondary" type="button" data-cancel-school>Cancel School Changes</button></div>
         </form>
     </x-admin.panel>
+    @include('admin.partials.exam-settings')
 </div>
 @endsection

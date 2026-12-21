@@ -1,5 +1,16 @@
 # Admin frontend preview
 
+F09.2: examination settings derive example grade labels from an existing mock
+marksheet, with percentage bounds and GPA values intentionally unset. Users can edit
+the presentation rows; structural validation checks complete numeric rows, increasing
+non-overlapping range interiors, unique labels and nonnegative GPA. Endpoint inclusion,
+coverage and official GPA scale are not decided. No grade assignment or calculation runs.
+Logo/DOB/grades/snapshot display preferences affect an inline mock sample only. Save
+deep-copies state in memory; Cancel restores that snapshot. No other pages or real
+marksheets are changed. Final checks passed: 30 Laravel tests (148 assertions),
+32 Node tests, Vite build, Pint and JS syntax checks. No browser automation, screenshots
+or visual checks were performed; owner manual verification remains outstanding.
+
 F09.1: `/admin/settings` provides a single-school profile with name, address, contact,
 email, principal and local raster logo preview. Save/Cancel operate in page memory;
 logo object URLs are revoked when unused/on page exit. No upload, persistent storage,

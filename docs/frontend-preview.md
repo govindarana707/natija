@@ -7,6 +7,12 @@ Loading a snapshot performs no grading or result calculation. Drafts are not sha
 across pages. Checks passed: 24 Laravel tests (117 assertions), 14 Node tests, build,
 Pint and Node syntax checks. No browser or visual checks were performed.
 
+F07.2: merit preview uses explicitly authored fixture order/ranks after a complete
+mock snapshot is loaded. Section filtering retains the original mock cohort ranks;
+there is no sorting/ranking algorithm, eligibility calculation or tie policy.
+Checks passed: 24 Laravel tests (119 assertions), 16 Node tests, build, Pint and
+Node syntax checks. No browser or visual checks were performed.
+
 F06.1: `/admin/marks-entry` selects an exam, its class, section and configured subject.
 The roster reuses explicit exam participation and stable enrollment/student fixtures;
 cross-class/subject requests yield no rows. Processed/published exams are read-only.

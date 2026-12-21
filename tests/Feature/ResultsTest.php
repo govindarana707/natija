@@ -11,7 +11,8 @@ class ResultsTest extends TestCase
         config(['database.default' => 'unconfigured']);
 
         $this->get('/admin/results')->assertOk()->assertSee('Results Management')
-            ->assertSee('Load Processing Preview')->assertSee('Marks completion')->assertSee('Mock score');
+            ->assertSee('Load Processing Preview')->assertSee('Marks completion')->assertSee('Mock score')
+            ->assertSee('Mock rank')->assertSee('No ranking algorithm');
     }
 
     public function test_results_preview_is_unavailable_in_production(): void

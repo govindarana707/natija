@@ -1,6 +1,6 @@
 import { exams, participants } from './exam-mocks.js';
 import { enrollments, students } from './student-mocks.js';
-import { resultSnapshots } from './result-mocks.js';
+import { resultSnapshots, meritPreviews } from './result-mocks.js';
 
 export function selectResultScope(examId, className, section = '') {
     const exam = exams.find(item => item.id === Number(examId));
@@ -19,4 +19,13 @@ export function selectResultScope(examId, className, section = '') {
 export function processingPreview(scope) {
     if (!scope.ready || !scope.rows.length) return { ok: false, message: 'Processing preview blocked: marks are incomplete or no complete mock snapshot exists.' };
     return { ok: true, message: `Loaded precomputed mock snapshot ${scope.snapshot.revision}. No grades or results were calculated.` };
+}
+
+export function selectMeritPreview(scope, loaded) {
+    if (!loaded || !scope.ready || !scope.rows.length) return [];
+    const preview = meritPreviews.find(item => item.examId === scope.exam.id);
+    return (preview?.rows ?? []).flatMap(item => {
+        const row = scope.rows.find(row => row.enrollmentId === item.enrollmentId);
+        return row ? [{ ...row, rank: item.rank }] : [];
+    });
 }

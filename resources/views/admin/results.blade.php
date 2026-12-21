@@ -17,5 +17,10 @@
         <div class="table-responsive examinations-table" tabindex="0" role="region" aria-label="Mock student results"><table class="table align-middle mb-0"><caption class="visually-hidden">Mock student results; no formulas are implemented</caption><thead><tr><th scope="col">Student ID</th><th scope="col">Name</th><th scope="col">Roll No.</th><th scope="col">Section</th><th scope="col">Marks completion</th><th scope="col">Mock score</th><th scope="col">Preview status</th></tr></thead><tbody data-result-rows></tbody></table></div>
         <noscript><p>Enable JavaScript to view the results preview.</p></noscript>
     </x-admin.panel>
+    <x-admin.panel title="Merit list (mock ranks)" heading-id="merit-heading" class="mt-3" id="merit">
+        <x-slot:count><span data-merit-count aria-live="polite"></span></x-slot:count>
+        <p class="small text-secondary">Ranks and display order are fixed mock data. No ranking algorithm, eligibility or tie policy is implemented. Section filters retain the original exam/class mock ranks.</p>
+        <div class="table-responsive examinations-table" tabindex="0" role="region" aria-label="Mock merit list"><table class="table align-middle mb-0"><caption class="visually-hidden">Explicit preassigned mock ranks, not calculated rankings</caption><thead><tr><th scope="col">Mock rank</th><th scope="col">Student ID</th><th scope="col">Name</th><th scope="col">Roll No.</th><th scope="col">Section</th><th scope="col">Mock score</th></tr></thead><tbody data-merit-rows></tbody></table></div>
+    </x-admin.panel>
 </div>
 @endsection

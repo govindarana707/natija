@@ -13,3 +13,9 @@ export const resultSnapshots = [
         { enrollmentId: 10, completed: 9, required: 9, invalid: 0, score: '630 / 900' },
     ] },
 ];
+
+// Deliberately authored presentation order/ranks; not an ordering or tie policy.
+export const meritPreviews = [
+    { examId: 2, rows: [{ enrollmentId: 6, rank: 1 }, { enrollmentId: 8, rank: 2 }, { enrollmentId: 7, rank: 3 }, { enrollmentId: 10, rank: 4 }] },
+    { examId: 3, rows: [{ enrollmentId: 6, rank: 1 }, { enrollmentId: 8, rank: 2 }, { enrollmentId: 7, rank: 3 }, { enrollmentId: 10, rank: 4 }] },
+];

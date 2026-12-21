@@ -1,5 +1,5 @@
 import { exams } from './exam-mocks';
-import { selectResultScope, processingPreview } from './results-state';
+import { selectResultScope, processingPreview, selectMeritPreview } from './results-state';
 
 const root = document.querySelector('[data-results-ui]');
 if (root) {
@@ -25,6 +25,16 @@ if (root) {
             });
         });
         if (!current.rows.length) { const cell = rows.insertRow().insertCell(); cell.colSpan = 7; cell.className = 'text-center text-secondary py-4'; cell.textContent = 'No mock result participants in this scope.'; }
+        const merit = selectMeritPreview(current, loaded.has(current.exam.id));
+        const meritBody = root.querySelector('[data-merit-rows]'); meritBody.replaceChildren();
+        merit.forEach(row => {
+            const tr = meritBody.insertRow();
+            [row.rank, row.student.id, row.student.name, row.enrollment.roll, row.enrollment.section, row.score].forEach((value, index) => {
+                const cell = document.createElement(index ? 'td' : 'th'); if (!index) cell.scope = 'row'; cell.textContent = value; tr.append(cell);
+            });
+        });
+        if (!merit.length) { const cell = meritBody.insertRow().insertCell(); cell.colSpan = 6; cell.className = 'text-center text-secondary py-4'; cell.textContent = 'No mock merit rows. Load a complete processing preview for this scope.'; }
+        root.querySelector('[data-merit-count]').textContent = `${merit.length} mock ranks`;
     }
     function changeExam() {
         const exam = exams.find(item => item.id === Number(selects.exam.value));

@@ -12,7 +12,7 @@
     <a href="#main-content" class="skip-link btn btn-primary">Skip to content</a>
     <x-admin.sidebar />
     <div class="admin-frame">
-        <x-admin.header :school="$preview['school']" :year="$preview['year']" :pending-work="$preview['pendingWork']" />
+        <x-admin.header :school="$preview['school']" :year="$preview['year']" />
         <main id="main-content" class="admin-content" tabindex="-1">@yield('content')</main>
         <footer class="preview-footer">Frontend preview <span aria-hidden="true">·</span> Sample data</footer>
     </div>

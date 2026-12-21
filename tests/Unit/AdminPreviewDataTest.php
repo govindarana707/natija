@@ -26,5 +26,8 @@ class AdminPreviewDataTest extends TestCase
 
         $this->assertSame(count($preview['examinations']), $preview['statistics'][3]['value']);
         $this->assertSame('marks-pending', $preview['examinations'][$preview['activeExamination']]['status']);
+        $this->assertSame('final', $preview['activeExamination']);
+        $this->assertSame('published', $preview['examinations']['first-terminal']['status']);
+        $this->assertSame('verification-pending', $preview['examinations']['second-terminal']['status']);
     }
 }

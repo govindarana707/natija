@@ -35,8 +35,10 @@ class AdminDashboardTest extends TestCase
             ->assertSee('Marks Entry Pending')
             ->assertSee('Awaiting Verification')
             ->assertSee('7/9 (78%)')
-            ->assertSee('Verify results: First Terminal (Class 9)')
-            ->assertSee('Notifications: 2 pending tasks')
+            ->assertSee('Final Examination (2083) — Marks entry in progress.')
+            ->assertSee('Verify results: Second Terminal (Class 9)')
+            ->assertSee('Enter marks: Class 10 – Science')
+            ->assertDontSee('Notifications:')
             ->assertDontSee('Results awaiting verification.');
     }
 }

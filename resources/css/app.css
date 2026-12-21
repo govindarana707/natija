@@ -7,7 +7,7 @@ body {
     background: var(--natija-background);
     color: var(--natija-text);
     font-family: var(--natija-font);
-    font-size: .9375rem;
+    font-size: var(--natija-body-size);
     -webkit-font-smoothing: antialiased;
 }
 

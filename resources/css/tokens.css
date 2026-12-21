@@ -1,18 +1,20 @@
 :root {
-    --natija-primary: #326797;
-    --natija-primary-hover: #26527b;
-    --natija-background: #f1f5fa;
+    --natija-primary: #365d85;
+    --natija-primary-hover: #294968;
+    --natija-background: #f5f6f8;
     --natija-surface: #fff;
     --natija-sidebar: #fbfcfe;
     --natija-text: #101828;
     --natija-muted: #42526c;
-    --natija-border: #e0e6ee;
-    --natija-warning: #e9a900;
-    --natija-radius: .55rem;
-    --natija-sidebar-width: clamp(240px, 17.5vw, 294px);
-    --natija-header-height: 64px;
+    --natija-border: #e0e3e8;
+    --natija-radius: .25rem;
+    --natija-sidebar-width: 224px;
+    --natija-header-height: 56px;
+    --natija-body-size: 14px;
+    --natija-heading-size: 22px;
     --natija-font: 'Segoe UI', Arial, sans-serif;
-    --bs-primary-rgb: 50, 103, 151;
+    --bs-primary-rgb: 54, 93, 133;
+    --bs-body-font-size: var(--natija-body-size);
     --bs-body-font-family: var(--natija-font);
     --bs-border-color: var(--natija-border);
 }

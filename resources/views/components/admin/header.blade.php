@@ -1,6 +1,7 @@
 @props(['school', 'year'])
 <header class="admin-header">
     <button class="header-icon-button" type="button" data-sidebar-toggle aria-label="Toggle navigation" aria-controls="admin-sidebar" aria-expanded="true"><x-icon name="menu" /></button>
+    <a href="{{ route('admin.dashboard') }}" class="brand-link mobile-brand"><x-branding.logo /></a>
     <span class="school-name">{{ $school }}</span>
     <div class="header-tools">
         <div class="academic-year">

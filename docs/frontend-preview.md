@@ -1,5 +1,17 @@
 # Admin frontend preview
 
+Official Nepali branding: the original owner-supplied PNG is preserved under
+`public/images/branding/`. Shared Blade logo and favicon components now serve the
+sidebar, mobile header and document heads. Compact display assets retain the
+artwork's colors and proportions. Desktop collapse and mobile offcanvas behavior
+are preserved. Login branding is deferred by the owner because no login view
+exists. See [branding.md](branding.md) for asset details and component usage.
+Validation: production build, 14 existing tests (69 assertions), Pint and diff
+checks passed. Browser checks covered 320/390/768/1024/1440px, sidebar
+collapse/restore and mobile drawer open/close; no page overflow or console
+errors observed. Original file identity, exact cropped pixels and all four ICO
+sizes were verified. No backend, dependency or database changes; no deployment.
+
 F02.3: `/admin/subjects` adds a compact subject code/name/class/status table,
 session/class filters, search, empty states and Add/Edit dialogs. Synthetic subject
 codes are checked for duplicates within the selected sample session and class.

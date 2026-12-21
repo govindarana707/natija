@@ -1,6 +1,6 @@
 <aside class="offcanvas-lg offcanvas-start admin-sidebar" tabindex="-1" id="admin-sidebar" aria-labelledby="navigation-title">
     <div class="brand">
-        <a href="{{ route('admin.dashboard') }}" class="brand-wordmark"><span id="navigation-title">NATIJA</span></a>
+        <a href="{{ route('admin.dashboard') }}" class="brand-link" id="navigation-title"><x-branding.logo /></a>
         <button type="button" class="btn-close d-lg-none" data-bs-dismiss="offcanvas" data-bs-target="#admin-sidebar" aria-label="Close navigation"></button>
     </div>
     <nav class="sidebar-navigation" aria-label="Administration">

@@ -6,6 +6,7 @@
     <meta name="robots" content="noindex, nofollow">
     <meta name="color-scheme" content="light">
     <title>@yield('title', 'Dashboard') — NATIJA</title>
+    <x-branding.favicon />
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
 <body>

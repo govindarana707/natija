@@ -1,5 +1,10 @@
 # Admin frontend preview
 
+Classes layout refinement: aligned fixed-width columns, compact filter surface,
+33px rendered rows, text Edit actions, and live counts in panel headings. Existing
+forms and filtering retained. Build and 10 tests (53 assertions) passed; desktop/mobile
+browser checks verified counts, session changes, Edit dialog and no page overflow.
+
 Sessions refinement: compact filters, no redundant panel heading, muted status labels,
 and one footer notice. Build and 8 tests passed before the separate refinement commit.
 

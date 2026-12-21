@@ -38,7 +38,7 @@ if (root) {
             row.append(cell);
         });
         const button = document.createElement('button');
-        button.type = 'button'; button.className = 'btn btn-sm btn-outline-secondary';
+        button.type = 'button'; button.className = 'class-edit-action';
         button.textContent = 'Edit'; button.setAttribute('aria-label', label);
         button.addEventListener('click', action);
         row.insertCell().append(button);

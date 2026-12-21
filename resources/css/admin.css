@@ -141,3 +141,9 @@
 .students-page .examinations-table td:last-child, .students-page .examinations-table th:last-child { text-align: right; white-space: nowrap; }
 .students-page .modal-content > form { display: flex; flex-direction: column; min-height: 0; max-height: 100%; overflow: hidden; }
 .students-page .modal-body { overflow-y: auto; }
+.subjects-page .teacher-table { min-width: 900px; }
+.subjects-page .teacher-table th:first-child { width: 12%; }
+.subjects-page .teacher-table th:nth-child(2) { width: 20%; }
+.subjects-page .teacher-table th:nth-child(3) { width: 18%; }
+.subjects-page .teacher-table th:nth-child(4) { width: 28%; }
+.subjects-page .teacher-table th:last-child { width: 13%; }

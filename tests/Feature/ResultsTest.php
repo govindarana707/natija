@@ -12,7 +12,9 @@ class ResultsTest extends TestCase
 
         $this->get('/admin/results')->assertOk()->assertSee('Results Management')
             ->assertSee('Load Processing Preview')->assertSee('Marks completion')->assertSee('Mock score')
-            ->assertSee('Mock rank')->assertSee('No ranking algorithm');
+            ->assertSee('Mock rank')->assertSee('No ranking algorithm')
+            ->assertSee('Verify Preview')->assertSee('Publish Preview')
+            ->assertSee('Confirm Preview')->assertSee('Cancel')->assertSee('actual publication');
     }
 
     public function test_results_preview_is_unavailable_in_production(): void

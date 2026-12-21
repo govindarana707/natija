@@ -25,8 +25,7 @@
             <x-admin.nav-item label="Results" menu="results-menu">
                 <a href="{{ route('admin.results') }}" @if(request()->routeIs('admin.results')) aria-current="page" @endif>Processing Preview</a>
                 <a href="{{ route('admin.results') }}#merit">Merit Preview</a>
-                <button type="button" data-bs-toggle="modal" data-bs-target="#preview-notice" data-preview-title="Verify results">Verify results</button>
-                <button type="button" data-bs-toggle="modal" data-bs-target="#preview-notice" data-preview-title="Published results">Published results</button>
+                <a href="{{ route('admin.results') }}#review">Verification &amp; Publication</a>
             </x-admin.nav-item>
             <x-admin.nav-item label="Reports" />
         </div>

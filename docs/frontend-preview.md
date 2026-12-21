@@ -13,6 +13,17 @@ there is no sorting/ranking algorithm, eligibility calculation or tie policy.
 Checks passed: 24 Laravel tests (119 assertions), 16 Node tests, build, Pint and
 Node syntax checks. No browser or visual checks were performed.
 
+F07.3: confirmation dialogs simulate verification then publication for the exact
+loaded mock snapshot and full exam/class cohort. Preview statuses are isolated by
+exam, cancellation leaves state unchanged, stale revision/status/selection checks
+reject old confirmations, and repeated publication previews are blocked. Only local
+display state changes; source snapshots, exam statuses, marks and public access do not.
+These UI guards do not approve real verification/publication policies or provide
+authentication. Refresh resets preview state. No formulas or ranking algorithms added.
+Final checks passed: 24 Laravel tests (124 assertions), 21 Node tests, Vite build,
+Pint and Node syntax checks. Browser automation, screenshots and visual checks were
+deliberately not performed; owner manual verification remains outstanding.
+
 F06.1: `/admin/marks-entry` selects an exam, its class, section and configured subject.
 The roster reuses explicit exam participation and stable enrollment/student fixtures;
 cross-class/subject requests yield no rows. Processed/published exams are read-only.

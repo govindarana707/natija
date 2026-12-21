@@ -29,7 +29,12 @@ if (root) {
             [session.name, session.start, session.end, session.status].forEach((value, index) => {
                 const cell = document.createElement(index === 0 ? 'th' : 'td');
                 if (index === 0) cell.scope = 'row';
-                cell.textContent = value;
+                if (index === 3) {
+                    const badge = document.createElement('span');
+                    badge.className = `session-status session-status-${value.toLowerCase()}`;
+                    badge.textContent = value;
+                    cell.append(badge);
+                } else cell.textContent = value;
                 row.append(cell);
             });
             const cell = document.createElement('td');

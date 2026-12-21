@@ -14,7 +14,7 @@
     <div class="admin-frame">
         <x-admin.header :school="$preview['school']" :year="$preview['year']" />
         <main id="main-content" class="admin-content" tabindex="-1">@yield('content')</main>
-        <footer class="preview-footer">Frontend preview <span aria-hidden="true">Â·</span> Sample data</footer>
+        <footer class="preview-footer">@yield('preview-note', 'Frontend preview · Sample data')</footer>
     </div>
     <div class="modal fade" id="preview-notice" tabindex="-1" aria-labelledby="preview-notice-title" aria-describedby="preview-notice-description" aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered"><div class="modal-content">

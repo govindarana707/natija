@@ -133,3 +133,9 @@
 .subjects-page .examinations-table th:nth-child(2) { width: 36%; }
 .subjects-page .examinations-table th:last-child { width: 10%; text-align: right; }
 .subjects-page .examinations-table td:last-child { text-align: right; }
+.students-page .compact-filters { padding: 10px 12px; }
+.students-page .filter-status { flex-basis: 130px; }
+.students-page .panel-heading { display: flex; align-items: center; justify-content: space-between; }
+.students-page .examinations-table table { min-width: 850px; }
+.students-page .examinations-table td, .students-page .examinations-table th { height: 34px; padding: 5px 10px; }
+.students-page .examinations-table td:last-child, .students-page .examinations-table th:last-child { text-align: right; white-space: nowrap; }

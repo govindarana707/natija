@@ -30,3 +30,9 @@ Route::get('/admin/subjects', function () {
 
     return view('admin.subjects', ['preview' => require resource_path('data/admin-preview.php')]);
 })->name('admin.subjects');
+
+Route::get('/admin/students', function () {
+    abort_unless(app()->environment(['local', 'testing']), 404);
+
+    return view('admin.students', ['preview' => require resource_path('data/admin-preview.php')]);
+})->name('admin.students');

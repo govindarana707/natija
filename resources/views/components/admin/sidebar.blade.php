@@ -7,7 +7,7 @@
         <x-admin.nav-item label="Dashboard" :href="route('admin.dashboard')" :active="request()->routeIs('admin.dashboard')" />
         <div class="navigation-section">
             <h2>Academic Management</h2>
-            <x-admin.nav-item label="Students" />
+            <x-admin.nav-item label="Students" :href="route('admin.students')" :active="request()->routeIs('admin.students')" />
             <x-admin.nav-item label="Teachers" menu="teachers-menu">
                 <button type="button" data-bs-toggle="modal" data-bs-target="#preview-notice" data-preview-title="Teacher directory">Teacher directory</button>
                 <button type="button" data-bs-toggle="modal" data-bs-target="#preview-notice" data-preview-title="Teacher assignments">Assignments</button>

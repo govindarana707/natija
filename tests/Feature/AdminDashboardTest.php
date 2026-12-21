@@ -23,4 +23,20 @@ class AdminDashboardTest extends TestCase
 
         $this->get('/admin/dashboard')->assertNotFound();
     }
+
+    public function test_dashboard_shows_consistent_examination_work_without_a_database(): void
+    {
+        config(['database.default' => 'unconfigured']);
+
+        $this->get('/admin/dashboard')
+            ->assertOk()
+            ->assertSee('Marks entry in progress.')
+            ->assertSee('Published')
+            ->assertSee('Marks Entry Pending')
+            ->assertSee('Awaiting Verification')
+            ->assertSee('7/9 (78%)')
+            ->assertSee('Verify results: First Terminal (Class 9)')
+            ->assertSee('Notifications: 2 pending tasks')
+            ->assertDontSee('Results awaiting verification.');
+    }
 }

@@ -1,4 +1,4 @@
-@props(['school', 'year'])
+@props(['school', 'year', 'pendingWork'])
 <header class="admin-header">
     <button class="header-icon-button" type="button" data-sidebar-toggle aria-label="Toggle navigation" aria-controls="admin-sidebar" aria-expanded="true"><x-icon name="menu" /></button>
     <span class="school-name">{{ $school }}</span>
@@ -9,8 +9,11 @@
             <select id="academic-year" class="form-select" aria-label="Academic year"><option value="{{ $year }}">{{ $year }}</option></select>
         </div>
         <div class="dropdown notification-menu">
-            <button class="header-icon-button" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Notifications"><x-icon name="bell" /></button>
-            <div class="dropdown-menu dropdown-menu-end p-3"><strong>Notifications</strong><p class="small text-secondary mb-0 mt-2">This preview contains sample examination activity.</p></div>
+            <button class="header-icon-button" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Notifications: {{ count($pendingWork) }} pending tasks"><x-icon name="bell" /><span class="notification-count" aria-hidden="true">{{ count($pendingWork) }}</span></button>
+            <div class="dropdown-menu dropdown-menu-end p-3">
+                <strong>Pending work</strong>
+                <ul class="notification-list">@foreach ($pendingWork as $task)<li>{{ $task['label'] }}</li>@endforeach</ul>
+            </div>
         </div>
         <div class="dropdown">
             <button class="account-button" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Administrator account">

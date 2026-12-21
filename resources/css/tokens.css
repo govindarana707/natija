@@ -9,7 +9,7 @@
     --natija-border: #e0e6ee;
     --natija-warning: #e9a900;
     --natija-radius: .55rem;
-    --natija-sidebar-width: 250px;
+    --natija-sidebar-width: clamp(240px, 17.5vw, 294px);
     --natija-header-height: 64px;
     --natija-font: 'Segoe UI', Arial, sans-serif;
     --bs-primary-rgb: 50, 103, 151;

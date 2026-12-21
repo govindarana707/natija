@@ -29,6 +29,6 @@
             </x-admin.nav-item>
             <x-admin.nav-item label="Reports" :href="route('admin.reports')" :active="request()->routeIs('admin.reports', 'admin.marksheets')" />
         </div>
-        <div class="navigation-section settings-section"><x-admin.nav-item label="Settings" /></div>
+        <div class="navigation-section settings-section"><x-admin.nav-item label="Settings" :href="route('admin.settings')" :active="request()->routeIs('admin.settings')" /></div>
     </nav>
 </aside>

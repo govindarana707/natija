@@ -1,5 +1,13 @@
 # Admin frontend preview
 
+F09.1: `/admin/settings` provides a single-school profile with name, address, contact,
+email, principal and local raster logo preview. Save/Cancel operate in page memory;
+logo object URLs are revoked when unused/on page exit. No upload, persistent storage,
+application branding changes or database writes occur. PNG/JPEG/WebP type/size and
+image decode checks precede preview; profile fields receive basic validation.
+Checks passed: 30 Laravel tests (143 assertions), 29 Node tests, build, Pint and
+JS syntax checks. No browser or visual checks were performed.
+
 F08.2: `/admin/marksheets` offers authored A4 marksheet examples for STU-0006 in
 First/Second Terminal. Identity/enrollment and total/revision match the existing result
 snapshots. Historical subject labels, individual marks, grades, GPA and Pass status

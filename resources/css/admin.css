@@ -1,0 +1,62 @@
+.admin-sidebar { --bs-offcanvas-width: var(--natija-sidebar-width); background: var(--natija-sidebar); border-right: 1px solid var(--natija-border); }
+.brand { padding: 22px 28px 18px; position: relative; border-bottom: 1px solid var(--natija-border); margin: 0 16px 14px; }
+.brand-wordmark { display: flex; align-items: center; gap: 10px; color: var(--natija-text); text-decoration: none; font-size: 29px; font-weight: 750; letter-spacing: -.6px; }
+.brand-wordmark .icon { width: 43px; height: 38px; color: var(--natija-primary); }
+.brand p { font-size: 15px; line-height: 1.4; margin: 3px 0 0; color: #182230; font-weight: 500; }
+.brand .btn-close { position: absolute; right: 0; top: 15px; }
+.sidebar-navigation { padding: 0 14px 20px; }
+.nav-item-button { width: 100%; display: flex; align-items: center; gap: 23px; border: 0; background: transparent; border-radius: 6px; padding: 12px 19px; color: #182230; font-weight: 600; font-size: 15px; text-decoration: none; text-align: left; min-height: 46px; }
+.nav-item-button > .icon { color: #566174; width: 23px; height: 23px; }
+.nav-item-button:hover, .nav-submenu button:hover { background: #eaf0f7; color: var(--natija-primary-hover); }
+.nav-item-button.active { background: var(--natija-primary); color: white; }
+.nav-item-button.active .icon { color: white; }
+.nav-item-button .nav-chevron { width: 16px; height: 16px; color: currentColor; transition: transform .15s; }
+.nav-item-button[aria-expanded="true"] .nav-chevron { transform: rotate(180deg); }
+.navigation-section { margin: 18px 3px 0; padding-top: 16px; border-top: 1px solid var(--natija-border); }
+.navigation-section:first-of-type { border-top: 0; margin-top: 12px; }
+.navigation-section h2 { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .55px; color: var(--natija-muted); margin: 0 14px 9px; }
+.nav-submenu { margin-left: 47px; }
+.nav-submenu button { display: block; width: 100%; background: none; border: none; border-left: 1px solid var(--natija-border); padding: 9px 12px; text-align: left; color: var(--natija-muted); font-size: 13px; border-radius: 0 4px 4px 0; }
+.admin-header { height: var(--natija-header-height); padding: 0 25px 0 17px; display: flex; gap: 22px; align-items: center; background: var(--natija-surface); border-bottom: 1px solid var(--natija-border); }
+.header-icon-button { background: none; border: 0; padding: 8px; border-radius: 4px; color: #141b23; position: relative; line-height: 1; }
+.header-icon-button:hover, .account-button:hover { background: var(--natija-background); }
+.header-icon-button .icon { width: 23px; height: 23px; }
+.school-name { font-size: 19px; font-weight: 700; letter-spacing: -.4px; }
+.header-tools { display: flex; align-items: center; gap: 16px; margin-left: auto; }
+.academic-year { display: flex; align-items: center; gap: 8px; padding: 2px 8px 2px 11px; border: 1px solid var(--natija-border); border-radius: 6px; white-space: nowrap; font-size: 13px; font-weight: 600; }
+.academic-year .form-select { border: none; width: auto; padding-left: 0; font-size: inherit; font-weight: inherit; background-color: transparent; }
+.account-button { display: flex; align-items: center; gap: 11px; border: 0; background: none; padding: 0; color: #182230; font-weight: 600; font-size: 14px; border-radius: 4px; }
+.account-button > .icon { width: 16px; height: 16px; }
+.account-avatar { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%; background: var(--natija-primary); color: white; font-size: 21px; font-weight: 400; }
+.notification-menu { padding-left: 10px; border-left: 1px solid var(--natija-border); }
+.notification-menu .dropdown-menu { width: 280px; }
+.admin-content { padding: 24px; }
+.page-title { font-size: 31px; font-weight: 700; letter-spacing: -.9px; margin-bottom: 4px; }
+.page-subtitle { color: var(--natija-muted); margin-bottom: 0; font-size: 15px; font-weight: 500; }
+.preview-footer { padding: 16px 24px; font-size: 11px; color: var(--natija-muted); }
+.dropdown-menu { border-color: var(--natija-border); font-size: 14px; box-shadow: 0 4px 14px #1822300d; }
+@media (min-width: 992px) {
+    .admin-sidebar { position: fixed; inset: 0 auto 0 0; width: var(--natija-sidebar-width); overflow-y: auto; }
+    .admin-frame { margin-left: var(--natija-sidebar-width); min-height: 100vh; }
+    .sidebar-collapsed .admin-sidebar { display: none !important; }
+    .sidebar-collapsed .admin-frame { margin-left: 0; }
+}
+@media (max-width: 1199.98px) {
+    .year-label, .account-label { display: none; }
+    .admin-header { gap: 12px; padding-right: 16px; }
+    .header-tools { gap: 10px; }
+    .school-name { font-size: 17px; }
+}
+@media (max-width: 575.98px) {
+    .admin-header { flex-wrap: wrap; height: auto; min-height: var(--natija-header-height); padding: 10px 12px; gap: 6px; }
+    .school-name { flex: 1; font-size: 15px; }
+    .header-tools { width: 100%; padding-left: 34px; gap: 12px; }
+    .academic-year { margin-right: auto; font-size: 12px; }
+    .year-label { display: inline; }
+    .account-avatar { width: 30px; height: 30px; font-size: 17px; }
+    .notification-menu { border: none; }
+    .admin-content { padding: 20px 16px; }
+    .page-title { font-size: 27px; }
+    .page-subtitle { font-size: 14px; }
+}
+@media (prefers-reduced-motion: reduce) { .nav-chevron { transition: none; } }

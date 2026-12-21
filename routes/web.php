@@ -5,3 +5,10 @@ use Illuminate\Support\Facades\Route;
 Route::get('/', function () {
     return view('welcome');
 });
+
+// Synthetic frontend preview only; real staff routes require authentication later.
+Route::get('/admin/dashboard', function () {
+    abort_unless(app()->environment(['local', 'testing']), 404);
+
+    return view('admin.dashboard', ['preview' => require resource_path('data/admin-preview.php')]);
+})->name('admin.dashboard');

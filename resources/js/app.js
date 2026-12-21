@@ -1,2 +1,31 @@
 import './bootstrap';
-import 'bootstrap/dist/js/bootstrap.bundle.min.js';
+import Offcanvas from 'bootstrap/js/dist/offcanvas';
+import 'bootstrap/js/dist/collapse';
+import 'bootstrap/js/dist/dropdown';
+import 'bootstrap/js/dist/modal';
+
+const navigationToggle = document.querySelector('[data-sidebar-toggle]');
+const navigation = document.getElementById('admin-sidebar');
+const desktop = window.matchMedia('(min-width: 992px)');
+
+if (navigationToggle && navigation) {
+    const syncNavigation = () => {
+        navigationToggle.setAttribute('aria-expanded', String(desktop.matches
+            ? !document.body.classList.contains('sidebar-collapsed')
+            : navigation.classList.contains('show')));
+    };
+
+    navigationToggle.addEventListener('click', () => {
+        if (desktop.matches) document.body.classList.toggle('sidebar-collapsed');
+        else Offcanvas.getOrCreateInstance(navigation).toggle();
+        syncNavigation();
+    });
+    navigation.addEventListener('shown.bs.offcanvas', syncNavigation);
+    navigation.addEventListener('hidden.bs.offcanvas', syncNavigation);
+    desktop.addEventListener('change', syncNavigation);
+    syncNavigation();
+}
+
+document.getElementById('preview-notice')?.addEventListener('show.bs.modal', (event) => {
+    document.getElementById('preview-notice-title').textContent = event.relatedTarget?.dataset.previewTitle ?? 'Frontend preview';
+});

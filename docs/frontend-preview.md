@@ -10,4 +10,10 @@ Existing planning drafts remain subject to their recorded approval gates.
 - Setup: `npm ci`, `npm run build`; tests: `php artisan test --do-not-cache-result`.
 - Local database remains unconfigured. File sessions allow frontend preview without
   changing database configuration; `.env` remains ignored.
-- Shared layout and dashboard: pending subsequent micro-tasks.
+- Shared layout: reusable sidebar, header, SVG icons and navigation items; Bootstrap
+  collapse, offcanvas and dropdown controls. Unimplemented destinations explain their
+  preview status without modifying records.
+- Preview: `/admin/dashboard`, available only in local/testing environments.
+- Shared layout validation: Vite build, Pint and 4 tests (9 assertions) passed;
+  all three collapsible menus, preview modal and 390px mobile drawer checked in browser.
+- Dashboard content: pending the next micro-task.

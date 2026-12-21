@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex, nofollow">
+    <meta name="color-scheme" content="light">
+    <title>@yield('title', 'Dashboard') — NATIJA</title>
+    @vite(['resources/css/app.css', 'resources/js/app.js'])
+</head>
+<body>
+    <a href="#main-content" class="skip-link btn btn-primary">Skip to content</a>
+    <x-admin.sidebar />
+    <div class="admin-frame">
+        <x-admin.header :school="$preview['school']" :year="$preview['year']" />
+        <main id="main-content" class="admin-content" tabindex="-1">@yield('content')</main>
+        <footer class="preview-footer">Frontend preview <span aria-hidden="true">·</span> Sample data</footer>
+    </div>
+    <div class="modal fade" id="preview-notice" tabindex="-1" aria-labelledby="preview-notice-title" aria-describedby="preview-notice-description" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered"><div class="modal-content">
+            <div class="modal-header"><h2 class="modal-title fs-5" id="preview-notice-title">Frontend preview</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
+            <div class="modal-body" id="preview-notice-description">This screen is a frontend preview. Management tools will be connected in a later phase. No records have been changed.</div>
+            <div class="modal-footer"><button type="button" class="btn btn-primary" data-bs-dismiss="modal">Understood</button></div>
+        </div></div>
+    </div>
+</body>
+</html>

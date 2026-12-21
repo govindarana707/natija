@@ -1,5 +1,12 @@
 # Admin frontend preview
 
+F08.1: `/admin/reports` provides exam summary, class/section results and a subject
+performance subset. Session/exam/class/section filters scope all reports; subject
+filter affects only subject performance. Means are explicit fixtures, not calculated.
+Incomplete results and missing snapshots produce empty states. Checks passed:
+26 Laravel tests (129 assertions), 23 Node tests, build, Pint and JS syntax checks.
+No browser or visual checks were performed.
+
 F07.1: `/admin/results` filters existing exam/class/section scopes. Incomplete Final
 Examination marks block preview processing. Complete Second/First Terminal snapshots
 reference existing students/enrollments and contain explicit display-only scores.

@@ -27,7 +27,7 @@
                 <a href="{{ route('admin.results') }}#merit">Merit Preview</a>
                 <a href="{{ route('admin.results') }}#review">Verification &amp; Publication</a>
             </x-admin.nav-item>
-            <x-admin.nav-item label="Reports" />
+            <x-admin.nav-item label="Reports" :href="route('admin.reports')" :active="request()->routeIs('admin.reports')" />
         </div>
         <div class="navigation-section settings-section"><x-admin.nav-item label="Settings" /></div>
     </nav>

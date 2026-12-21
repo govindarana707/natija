@@ -1,5 +1,12 @@
 # Admin frontend preview
 
+F07.1: `/admin/results` filters existing exam/class/section scopes. Incomplete Final
+Examination marks block preview processing. Complete Second/First Terminal snapshots
+reference existing students/enrollments and contain explicit display-only scores.
+Loading a snapshot performs no grading or result calculation. Drafts are not shared
+across pages. Checks passed: 24 Laravel tests (117 assertions), 14 Node tests, build,
+Pint and Node syntax checks. No browser or visual checks were performed.
+
 F06.1: `/admin/marks-entry` selects an exam, its class, section and configured subject.
 The roster reuses explicit exam participation and stable enrollment/student fixtures;
 cross-class/subject requests yield no rows. Processed/published exams are read-only.

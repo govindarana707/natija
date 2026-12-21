@@ -23,7 +23,7 @@
             <x-admin.nav-item label="Examinations" :href="route('admin.examinations')" :active="request()->routeIs('admin.examinations')" />
             <x-admin.nav-item label="Marks Entry" :href="route('admin.marks-entry')" :active="request()->routeIs('admin.marks-entry')" />
             <x-admin.nav-item label="Results" menu="results-menu">
-                <button type="button" data-bs-toggle="modal" data-bs-target="#preview-notice" data-preview-title="Generate results">Generate results</button>
+                <a href="{{ route('admin.results') }}" @if(request()->routeIs('admin.results')) aria-current="page" @endif>Processing Preview</a>
                 <button type="button" data-bs-toggle="modal" data-bs-target="#preview-notice" data-preview-title="Verify results">Verify results</button>
                 <button type="button" data-bs-toggle="modal" data-bs-target="#preview-notice" data-preview-title="Published results">Published results</button>
             </x-admin.nav-item>

@@ -3,6 +3,7 @@
 @import './branding.css';
 @import './admin.css';
 @import './marks-entry.css';
+@import './results.css';
 
 body {
     margin: 0;

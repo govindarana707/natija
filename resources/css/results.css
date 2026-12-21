@@ -1,0 +1,5 @@
+.results-page .compact-filters { padding: 10px 12px; }
+.results-page .panel-heading { display: flex; justify-content: space-between; align-items: center; }
+.results-page .examinations-table table { min-width: 950px; }
+.results-page .examinations-table td, .results-page .examinations-table th { padding: 6px 10px; height: 34px; }
+.results-page .examinations-table tbody th { white-space: normal; }

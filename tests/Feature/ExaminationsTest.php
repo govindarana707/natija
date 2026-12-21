@@ -1,0 +1,23 @@
+<?php
+
+namespace Tests\Feature;
+
+use Tests\TestCase;
+
+class ExaminationsTest extends TestCase
+{
+    public function test_exam_preview_loads_without_a_database(): void
+    {
+        config(['database.default' => 'unconfigured']);
+
+        $this->get('/admin/examinations')->assertOk()->assertSee('Add Examination')
+            ->assertSee('Exam type')->assertSee('Start date (AD)')->assertSee('Save Examination');
+    }
+
+    public function test_exam_preview_is_unavailable_in_production(): void
+    {
+        $this->app['env'] = 'production';
+
+        $this->get('/admin/examinations')->assertNotFound();
+    }
+}

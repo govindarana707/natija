@@ -153,3 +153,11 @@
 .subjects-page .assignment-table th:nth-child(3) { width: 13%; }
 .subjects-page .assignment-table th:nth-child(4) { width: 9%; }
 .subjects-page .assignment-table th:last-child { width: 8%; }
+.subjects-page .exam-table { min-width: 1000px; }
+.subjects-page .exam-table th:first-child { width: 21%; white-space: normal; }
+.subjects-page .exam-table th:nth-child(2) { width: 8%; }
+.subjects-page .exam-table th:nth-child(3) { width: 10%; }
+.subjects-page .exam-table th:nth-child(4) { width: 8%; }
+.subjects-page .exam-table th:nth-child(5) { width: 25%; }
+.subjects-page .exam-table th:last-child { width: 6%; }
+.class-edit-action:disabled { color: var(--natija-muted); opacity: .6; cursor: not-allowed; }

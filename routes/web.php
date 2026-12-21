@@ -48,3 +48,9 @@ Route::get('/admin/teacher-assignments', function () {
 
     return view('admin.assignments', ['preview' => require resource_path('data/admin-preview.php')]);
 })->name('admin.assignments');
+
+Route::get('/admin/examinations', function () {
+    abort_unless(app()->environment(['local', 'testing']), 404);
+
+    return view('admin.examinations', ['preview' => require resource_path('data/admin-preview.php')]);
+})->name('admin.examinations');

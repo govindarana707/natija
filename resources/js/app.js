@@ -5,6 +5,7 @@ import './subjects';
 import './students';
 import './teachers';
 import './assignments';
+import './examinations';
 import Offcanvas from 'bootstrap/js/dist/offcanvas';
 import 'bootstrap/js/dist/collapse';
 import 'bootstrap/js/dist/dropdown';

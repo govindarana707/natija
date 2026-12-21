@@ -1,11 +1,32 @@
-@import 'tailwindcss';
+@import 'bootstrap/dist/css/bootstrap.min.css';
+@import './tokens.css';
 
-@source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
-@source '../../storage/framework/views/*.php';
-@source '../**/*.blade.php';
-@source '../**/*.js';
-
-@theme {
-    --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
-        'Segoe UI Symbol', 'Noto Color Emoji';
+body {
+    margin: 0;
+    background: var(--natija-background);
+    color: var(--natija-text);
+    font-family: var(--natija-font);
+    font-size: .9375rem;
+    -webkit-font-smoothing: antialiased;
 }
+
+:focus-visible { outline: 3px solid var(--natija-primary); outline-offset: 3px; }
+.btn-primary {
+    --bs-btn-bg: var(--natija-primary);
+    --bs-btn-border-color: var(--natija-primary);
+    --bs-btn-hover-bg: var(--natija-primary-hover);
+    --bs-btn-hover-border-color: var(--natija-primary-hover);
+    --bs-btn-active-bg: var(--natija-primary-hover);
+    --bs-btn-active-border-color: var(--natija-primary-hover);
+}
+.btn-outline-primary {
+    --bs-btn-color: var(--natija-primary);
+    --bs-btn-border-color: var(--natija-primary);
+    --bs-btn-hover-bg: var(--natija-primary);
+    --bs-btn-hover-border-color: var(--natija-primary);
+    --bs-btn-active-bg: var(--natija-primary-hover);
+    --bs-btn-active-border-color: var(--natija-primary-hover);
+}
+.icon { width: 1.35rem; height: 1.35rem; flex-shrink: 0; vertical-align: middle; }
+.skip-link { position: fixed; top: -5rem; left: 1rem; z-index: 1100; }
+.skip-link:focus { top: .5rem; }

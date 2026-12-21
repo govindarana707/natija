@@ -1,0 +1,18 @@
+:root {
+    --natija-primary: #326797;
+    --natija-primary-hover: #26527b;
+    --natija-background: #f1f5fa;
+    --natija-surface: #fff;
+    --natija-sidebar: #fbfcfe;
+    --natija-text: #101828;
+    --natija-muted: #42526c;
+    --natija-border: #e0e6ee;
+    --natija-warning: #e9a900;
+    --natija-radius: .55rem;
+    --natija-sidebar-width: 250px;
+    --natija-header-height: 64px;
+    --natija-font: 'Segoe UI', Arial, sans-serif;
+    --bs-primary-rgb: 50, 103, 151;
+    --bs-body-font-family: var(--natija-font);
+    --bs-border-color: var(--natija-border);
+}

@@ -54,3 +54,9 @@ Route::get('/admin/examinations', function () {
 
     return view('admin.examinations', ['preview' => require resource_path('data/admin-preview.php')]);
 })->name('admin.examinations');
+
+Route::get('/admin/marks-entry', function () {
+    abort_unless(app()->environment(['local', 'testing']), 404);
+
+    return view('admin.marks-entry', ['preview' => require resource_path('data/admin-preview.php')]);
+})->name('admin.marks-entry');

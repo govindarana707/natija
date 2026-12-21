@@ -1,5 +1,11 @@
 # Admin frontend preview
 
+F06.1: `/admin/marks-entry` selects an exam, its class, section and configured subject.
+The roster reuses explicit exam participation and stable enrollment/student fixtures;
+cross-class/subject requests yield no rows. Processed/published exams are read-only.
+Checks passed: 22 Laravel tests (105 assertions), 3 Node scope tests, Vite build,
+Pint and Node syntax checks. No browser automation or visual checks were performed.
+
 F05: `/admin/examinations` provides three browser-only setup panels.
 - F05.1: session/class filters, Add/Edit, type, AD date range and mock status.
   Processed/published examples are read-only; existing exam scope is fixed during edits.

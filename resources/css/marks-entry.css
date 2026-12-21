@@ -1,0 +1,3 @@
+.marks-page .compact-filters { padding: 10px 12px; }
+.marks-page .panel-heading { display: flex; align-items: center; justify-content: space-between; }
+.marks-page .examinations-table th, .marks-page .examinations-table td { padding: 6px 10px; height: 34px; }

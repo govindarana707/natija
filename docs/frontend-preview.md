@@ -1,5 +1,27 @@
 # Admin frontend preview
 
+F05: `/admin/examinations` provides three browser-only setup panels.
+- F05.1: session/class filters, Add/Edit, type, AD date range and mock status.
+  Processed/published examples are read-only; existing exam scope is fixed during edits.
+  Build and 20 tests (93 assertions) passed before the separate commit.
+- F05.2: subject maximum marks, total pass marks, theory/practical maximums.
+  Pass marks have no assumed default; the seed is explicitly unconfigured. Inputs
+  check nonnegative bounds, pass <= full and component sum == full, not grades or results.
+  Build and 20 tests (96 assertions) passed before the separate commit.
+- F05.3: one illustrative schedule slot per configured subject, constrained to the
+  exam date range with end time after start. Date edits cannot strand existing slots.
+  An explicit synthetic participant roster references stable enrollment IDs. Manual
+  symbol previews preserve leading zeros and reject duplicate nonblank values in that
+  mock exam. No automatic allocation, eligibility inference or official symbol issue.
+  Official numbering scope, scheduling/clash rules and grading policies remain pending.
+  Final regression: 20 tests passed (99 assertions); Vite build and Pint passed.
+
+F05 browser verification covered Add/Edit, empty/read-only states, date/time errors,
+subject bounds and totals, duplicate configurations/schedules/symbols, leading zeros,
+and 320px/1440px layouts with no console errors. Node fixture checks verified schedule
+references, participant academic scope, symbol uniqueness and unset pass defaults.
+No database, backend state transitions, result calculation, publication or dependencies added.
+
 F04.1: `/admin/teachers` provides synthetic teacher ID/name/contact/email/status
 records, search/status filters, Add/Edit dialogs and details. Teacher IDs stay stable;
 no authentication or accounts are implemented. Build and 16 tests (81 assertions) passed.

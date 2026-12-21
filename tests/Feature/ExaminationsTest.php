@@ -12,7 +12,8 @@ class ExaminationsTest extends TestCase
 
         $this->get('/admin/examinations')->assertOk()->assertSee('Add Examination')
             ->assertSee('Exam type')->assertSee('Start date (AD)')->assertSee('Save Examination')
-            ->assertSee('Subject Configuration')->assertSee('Pass Marks')->assertSee('Theory maximum');
+            ->assertSee('Subject Configuration')->assertSee('Pass Marks')->assertSee('Theory maximum')
+            ->assertSee('Save Schedule')->assertSee('Apply Symbol Preview')->assertSee('Symbol number');
     }
 
     public function test_exam_preview_is_unavailable_in_production(): void

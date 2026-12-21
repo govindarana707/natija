@@ -5,7 +5,7 @@
 <div data-exams-ui class="subjects-page">
     <div class="dashboard-heading"><div><h1 class="page-title">Examinations</h1><p class="page-subtitle">Manage examination setup and academic scope.</p></div><div class="dashboard-actions"><button type="button" class="btn btn-primary" data-add-exam>Add Examination</button></div></div>
     <div class="small session-feedback" role="status" aria-live="polite" data-exam-feedback></div>
-    <nav class="d-flex flex-wrap gap-2 mb-3" aria-label="Examination setup"><button type="button" class="btn btn-sm btn-primary" data-exam-tab="listing" aria-pressed="true">Examinations</button><button type="button" class="btn btn-sm btn-outline-primary" data-exam-tab="subjects" aria-pressed="false">Subject Configuration</button></nav>
+    <nav class="d-flex flex-wrap gap-2 mb-3" aria-label="Examination setup"><button type="button" class="btn btn-sm btn-primary" data-exam-tab="listing" aria-pressed="true">Examinations</button><button type="button" class="btn btn-sm btn-outline-primary" data-exam-tab="subjects" aria-pressed="false">Subject Configuration</button><button type="button" class="btn btn-sm btn-outline-primary" data-exam-tab="schedule" aria-pressed="false">Schedule &amp; Symbols</button></nav>
     <div class="compact-filters dashboard-panel" data-exam-context hidden><div class="filter-search"><label class="form-label" for="configured-exam">Selected examination</label><select id="configured-exam" class="form-select form-select-sm"></select></div><span class="small text-secondary" data-exam-lock></span></div>
     <div data-exam-panel="listing">
     <div class="compact-filters dashboard-panel">
@@ -20,6 +20,7 @@
     </x-admin.panel>
     </div>
     @include('admin.partials.exam-subjects')
+    @include('admin.partials.exam-schedule')
     <div class="modal fade" id="exam-editor" tabindex="-1" aria-labelledby="exam-editor-title" aria-hidden="true"><div class="modal-dialog modal-dialog-centered"><div class="modal-content"><form data-exam-form>
         <div class="modal-header"><h2 id="exam-editor-title" class="modal-title fs-5">Add Examination</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close examination form"></button></div>
         <div class="modal-body">

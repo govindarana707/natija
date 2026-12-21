@@ -1,6 +1,7 @@
 import Modal from 'bootstrap/js/dist/modal';
-import { examClasses, exams, examSubjects } from './exam-mocks';
+import { examClasses, exams, examSubjects, schedules, participants } from './exam-mocks';
 import { catalog } from './assignment-mocks';
+import { students, enrollments } from './student-mocks';
 
 const root = document.querySelector('[data-exams-ui]');
 if (root) {
@@ -54,6 +55,7 @@ if (root) {
         const candidate = { name: fields.name.value.trim(), session: fields.year.value, class: fields.class.value, type: fields.type.value, status: fields.status.value, start: fields.start.value, end: fields.end.value };
         if (!candidate.name || !examClasses[candidate.session].includes(candidate.class)) { error.textContent = 'Enter a name and select a valid academic class.'; return; }
         if (candidate.end < candidate.start) { error.textContent = 'End date must be on or after the start date.'; return; }
+        if (schedules.some(slot => slot.examId === editingId && (slot.date < candidate.start || slot.date > candidate.end))) { error.textContent = 'Existing schedule dates must remain within the examination range.'; return; }
         if (exams.some(exam => exam.id !== editingId && exam.session === candidate.session && exam.class === candidate.class && exam.name.toLowerCase() === candidate.name.toLowerCase())) { error.textContent = 'This examination already exists in the selected session and class.'; return; }
         if (editingId) Object.assign(exams.find(exam => exam.id === editingId), candidate);
         else exams.push({ id: Math.max(...exams.map(exam => exam.id)) + 1, ...candidate });
@@ -81,6 +83,8 @@ if (root) {
         contextSelect.value = String(selectedExamId);
         root.querySelector('[data-exam-lock]').textContent = locked(currentExam()) ? 'Read-only processed/published examination.' : 'Configuration preview only.';
         renderSubjects();
+        renderSchedule();
+        renderSymbols();
     }
     function renderSubjects() {
         subjectRows.replaceChildren();
@@ -123,9 +127,85 @@ if (root) {
         if (examSubjects.some(item => item.id !== editingSubjectId && item.examId === selectedExamId && item.code === subjectSelect.value)) { subjectError.textContent = 'This subject is already configured for this exam.'; return; }
         if (editingSubjectId) Object.assign(examSubjects.find(item => item.id === editingSubjectId), values);
         else examSubjects.push({ id: Math.max(0, ...examSubjects.map(item => item.id)) + 1, examId: selectedExamId, code: subjectSelect.value, ...values });
-        renderSubjects(); root.querySelector('[data-exam-feedback]').textContent = 'Subject configuration updated in this preview only.';
+        renderSubjects(); renderSchedule(); root.querySelector('[data-exam-feedback]').textContent = 'Subject configuration updated in this preview only.';
         Modal.getOrCreateInstance(subjectEditor).hide();
     });
     root.querySelector('[data-add-exam-subject]').addEventListener('click', () => editSubject());
+    const scheduleRows = root.querySelector('[data-schedule-rows]');
+    const scheduleEditor = root.querySelector('#schedule-editor');
+    const scheduleForm = root.querySelector('[data-schedule-form]');
+    const scheduleFields = Object.fromEntries(['subject', 'date', 'start', 'end', 'room'].map(key => [key, root.querySelector(`#schedule-${key}`)]));
+    const scheduleError = root.querySelector('[data-schedule-error]');
+    const symbolRows = root.querySelector('[data-symbol-rows]');
+    const symbolError = root.querySelector('[data-symbol-error]');
+    let editingScheduleId = null;
+    function renderSchedule() {
+        scheduleRows.replaceChildren();
+        const visible = schedules.filter(slot => slot.examId === selectedExamId);
+        visible.forEach(slot => {
+            const row = scheduleRows.insertRow();
+            [slot.code, slot.date, slot.start, slot.end, slot.room].forEach(value => { row.insertCell().textContent = value; });
+            const button = document.createElement('button'); button.type = 'button'; button.className = 'class-edit-action'; button.textContent = 'Edit'; button.disabled = locked(currentExam());
+            button.setAttribute('aria-label', `Edit schedule ${slot.code}`); button.addEventListener('click', () => editSchedule(slot)); row.insertCell().append(button);
+        });
+        if (!visible.length) { const cell = scheduleRows.insertRow().insertCell(); cell.colSpan = 6; cell.className = 'text-center text-secondary py-4'; cell.textContent = 'No schedule in this mock exam. Configure subjects before adding a schedule.'; }
+        root.querySelector('[data-add-schedule]').disabled = locked(currentExam()) || !examSubjects.some(subject => subject.examId === selectedExamId);
+    }
+    function editSchedule(slot = null) {
+        if (locked(currentExam())) return;
+        editingScheduleId = slot?.id ?? null; scheduleForm.reset(); scheduleError.textContent = '';
+        options(scheduleFields.subject, examSubjects.filter(subject => subject.examId === selectedExamId).map(subject => subject.code));
+        if (slot) scheduleFields.subject.value = slot.code;
+        scheduleFields.subject.disabled = Boolean(slot);
+        ['date', 'start', 'end', 'room'].forEach(key => { scheduleFields[key].value = slot?.[key] ?? ''; });
+        scheduleFields.date.min = currentExam().start; scheduleFields.date.max = currentExam().end;
+        root.querySelector('#schedule-editor-title').textContent = slot ? 'Edit Schedule' : 'Add Schedule';
+        scheduleForm.querySelector('[type=submit]').disabled = true; Modal.getOrCreateInstance(scheduleEditor).show();
+    }
+    scheduleEditor.addEventListener('shown.bs.modal', () => { scheduleForm.querySelector('[type=submit]').disabled = false; scheduleFields.date.focus(); });
+    scheduleEditor.addEventListener('hidden.bs.modal', () => root.querySelector('[data-add-schedule]').focus());
+    scheduleForm.addEventListener('input', () => { scheduleError.textContent = ''; });
+    scheduleForm.addEventListener('submit', event => {
+        event.preventDefault(); if (locked(currentExam()) || !scheduleForm.reportValidity()) return;
+        const slot = { examId: selectedExamId, code: scheduleFields.subject.value, date: scheduleFields.date.value, start: scheduleFields.start.value, end: scheduleFields.end.value, room: scheduleFields.room.value.trim() };
+        if (!slot.room || slot.start >= slot.end || slot.date < currentExam().start || slot.date > currentExam().end) { scheduleError.textContent = 'Enter a room, a valid exam date and an end time after the start time.'; return; }
+        if (schedules.some(item => item.id !== editingScheduleId && item.examId === selectedExamId && item.code === slot.code)) { scheduleError.textContent = 'This subject already has a schedule in this preview exam.'; return; }
+        if (editingScheduleId) Object.assign(schedules.find(item => item.id === editingScheduleId), slot);
+        else schedules.push({ id: Math.max(0, ...schedules.map(item => item.id)) + 1, ...slot });
+        renderSchedule(); root.querySelector('[data-exam-feedback]').textContent = 'Schedule updated in this preview only.';
+        Modal.getOrCreateInstance(scheduleEditor).hide();
+    });
+    function scopedParticipants() {
+        return participants.filter(person => person.examId === selectedExamId).filter(person => {
+            const enrollment = enrollments.find(item => item.id === person.enrollmentId);
+            return enrollment?.session === currentExam().session && enrollment.class === currentExam().class;
+        });
+    }
+    function renderSymbols() {
+        symbolRows.replaceChildren(); symbolError.textContent = '';
+        const visible = scopedParticipants();
+        visible.forEach(person => {
+            const enrollment = enrollments.find(item => item.id === person.enrollmentId);
+            const student = students.find(item => item.id === enrollment.studentId);
+            const row = symbolRows.insertRow();
+            [student.id, student.name, `${enrollment.class} / ${enrollment.section}`, enrollment.roll].forEach(value => { row.insertCell().textContent = value; });
+            const input = document.createElement('input'); input.type = 'text'; input.className = 'form-control form-control-sm'; input.maxLength = 40;
+            input.value = person.symbol; input.placeholder = 'Unassigned'; input.disabled = locked(currentExam());
+            input.dataset.symbolEnrollment = String(person.enrollmentId); input.setAttribute('aria-label', `Symbol number for ${student.id}`); row.insertCell().append(input);
+        });
+        if (!visible.length) { const cell = symbolRows.insertRow().insertCell(); cell.colSpan = 5; cell.className = 'text-center text-secondary py-4'; cell.textContent = 'No explicit mock participants in this examination.'; }
+        root.querySelector('[data-apply-symbols]').disabled = locked(currentExam()) || !visible.length;
+    }
+    root.querySelector('[data-symbol-form]').addEventListener('input', () => { symbolError.textContent = ''; });
+    root.querySelector('[data-symbol-form]').addEventListener('submit', event => {
+        event.preventDefault(); if (locked(currentExam())) return;
+        const inputs = [...symbolRows.querySelectorAll('input')];
+        const values = inputs.map(input => input.value.trim()); const assigned = values.filter(Boolean);
+        if (new Set(assigned).size !== assigned.length) { symbolError.textContent = 'Duplicate symbol numbers in this preview exam. Use distinct values or leave unassigned.'; return; }
+        const roster = scopedParticipants();
+        inputs.forEach((input, index) => { roster.find(person => person.enrollmentId === Number(input.dataset.symbolEnrollment)).symbol = values[index]; });
+        renderSymbols(); root.querySelector('[data-exam-feedback]').textContent = 'Manual symbol preview applied in memory only. No official allocation occurred.';
+    });
+    root.querySelector('[data-add-schedule]').addEventListener('click', () => editSchedule());
     options(classFilter, examClasses[year.value], 'All classes'); render();
 }

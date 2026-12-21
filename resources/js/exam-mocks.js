@@ -9,3 +9,13 @@ export const exams = [
 export const examSubjects = [
     { id: 1, examId: 1, code: 'SOC-10', full: 100, pass: null, theory: 100, practical: 0 },
 ];
+
+export const schedules = [
+    { id: 1, examId: 1, code: 'SOC-10', date: '2026-12-16', start: '09:00', end: '11:00', room: 'Room A1' },
+];
+// Explicit sample participation, not automatic enrollment eligibility.
+export const participants = [
+    { examId: 1, enrollmentId: 11, symbol: 'DEMO-0011' },
+    { examId: 1, enrollmentId: 12, symbol: 'DEMO-0012' },
+    { examId: 1, enrollmentId: 14, symbol: '' },
+];

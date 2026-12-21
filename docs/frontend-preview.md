@@ -1,5 +1,12 @@
 # Admin frontend preview
 
+F02.1: `/admin/academic-sessions` adds browser-only sample sessions, search/status
+filters, empty state, and Add/Edit dialogs with duplicate-name and date-range feedback.
+Changes reset on refresh; AD ranges, BS labels and statuses are illustrative and do
+not establish school calendar or activation policies. No database writes or POST routes.
+Validation: Vite build and 8 tests (45 assertions) passed; browser checks covered
+search, filters, adding/editing, validation, refresh reset, and 320px/1440px layouts.
+
 Owner-approved scope: implement the supplied dashboard reference using Blade,
 Bootstrap 5, synthetic data, and local interactions. No domain backend or migrations.
 Existing planning drafts remain subject to their recorded approval gates.

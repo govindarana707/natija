@@ -4,7 +4,7 @@
         <button type="button" class="btn-close d-lg-none" data-bs-dismiss="offcanvas" data-bs-target="#admin-sidebar" aria-label="Close navigation"></button>
     </div>
     <nav class="sidebar-navigation" aria-label="Administration">
-        <x-admin.nav-item label="Dashboard" :href="route('admin.dashboard')" :active="true" />
+        <x-admin.nav-item label="Dashboard" :href="route('admin.dashboard')" :active="request()->routeIs('admin.dashboard')" />
         <div class="navigation-section">
             <h2>Academic Management</h2>
             <x-admin.nav-item label="Students" />
@@ -13,7 +13,7 @@
                 <button type="button" data-bs-toggle="modal" data-bs-target="#preview-notice" data-preview-title="Teacher assignments">Assignments</button>
             </x-admin.nav-item>
             <x-admin.nav-item label="Academic" menu="academic-menu">
-                <button type="button" data-bs-toggle="modal" data-bs-target="#preview-notice" data-preview-title="Academic years">Academic years</button>
+                <a href="{{ route('admin.academic-sessions') }}" @if(request()->routeIs('admin.academic-sessions')) aria-current="page" @endif>Academic Sessions</a>
                 <button type="button" data-bs-toggle="modal" data-bs-target="#preview-notice" data-preview-title="Classes and sections">Classes &amp; sections</button>
                 <button type="button" data-bs-toggle="modal" data-bs-target="#preview-notice" data-preview-title="Subjects">Subjects</button>
             </x-admin.nav-item>

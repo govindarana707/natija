@@ -13,6 +13,8 @@
 .navigation-section h2 { margin: 0 12px 6px; color: var(--natija-muted); font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: .4px; }
 .nav-submenu { margin: 2px 0 4px 12px; }
 .nav-submenu button { display: block; width: 100%; padding: 6px 12px; border: none; border-left: 1px solid var(--natija-border); background: none; color: var(--natija-muted); font-size: 12px; text-align: left; }
+.nav-submenu a { display: block; padding: 6px 12px; border-left: 1px solid var(--natija-border); color: var(--natija-muted); font-size: 12px; text-decoration: none; }
+.nav-submenu a:hover, .nav-submenu a[aria-current="page"] { color: var(--natija-primary); background: #edf1f5; }
 .admin-header { display: flex; align-items: center; gap: 12px; height: var(--natija-header-height); padding: 0 16px; background: var(--natija-surface); border-bottom: 1px solid var(--natija-border); }
 .header-icon-button { display: grid; place-items: center; width: 32px; height: 32px; padding: 6px; border: 0; border-radius: 4px; background: none; color: var(--natija-text); }
 .header-icon-button:hover, .account-button:hover { background: var(--natija-background); }

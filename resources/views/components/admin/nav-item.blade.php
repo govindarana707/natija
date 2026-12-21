@@ -1,9 +1,10 @@
 @props(['label', 'href' => null, 'active' => false, 'menu' => null])
+@php($expanded = $menu === 'academic-menu' && request()->routeIs('admin.academic-sessions'))
 @if ($menu)
-    <button class="nav-item-button" type="button" data-bs-toggle="collapse" data-bs-target="#{{ $menu }}" aria-expanded="false" aria-controls="{{ $menu }}">
+    <button class="nav-item-button" type="button" data-bs-toggle="collapse" data-bs-target="#{{ $menu }}" aria-expanded="{{ $expanded ? 'true' : 'false' }}" aria-controls="{{ $menu }}">
         <span>{{ $label }}</span><x-icon name="chevron" class="nav-chevron ms-auto" />
     </button>
-    <div class="collapse nav-submenu" id="{{ $menu }}">{{ $slot }}</div>
+    <div @class(['collapse nav-submenu', 'show' => $expanded]) id="{{ $menu }}">{{ $slot }}</div>
 @elseif ($href)
     <a href="{{ $href }}" @class(['nav-item-button', 'active' => $active]) @if ($active) aria-current="page" @endif>
         <span>{{ $label }}</span>

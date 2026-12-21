@@ -12,3 +12,9 @@ Route::get('/admin/dashboard', function () {
 
     return view('admin.dashboard', ['preview' => require resource_path('data/admin-preview.php')]);
 })->name('admin.dashboard');
+
+Route::get('/admin/academic-sessions', function () {
+    abort_unless(app()->environment(['local', 'testing']), 404);
+
+    return view('admin.academic-sessions', ['preview' => require resource_path('data/admin-preview.php')]);
+})->name('admin.academic-sessions');

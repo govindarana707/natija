@@ -1,3 +1,8 @@
 .marks-page .compact-filters { padding: 10px 12px; }
 .marks-page .panel-heading { display: flex; align-items: center; justify-content: space-between; }
 .marks-page .examinations-table th, .marks-page .examinations-table td { padding: 6px 10px; height: 34px; }
+.marks-page .examinations-table table { min-width: 1000px; }
+.marks-page .marks-input { width: 115px; min-width: 100px; }
+.marks-page td:last-child { min-width: 170px; }
+.marks-page [aria-invalid="true"] { border-color: #b42318; }
+.marks-page .form-check-input:checked { background-color: var(--natija-primary); border-color: var(--natija-primary); }

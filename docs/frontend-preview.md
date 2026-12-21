@@ -6,6 +6,20 @@ cross-class/subject requests yield no rows. Processed/published exams are read-o
 Checks passed: 22 Laravel tests (105 assertions), 3 Node scope tests, Vite build,
 Pint and Node syntax checks. No browser automation or visual checks were performed.
 
+F06.2: theory/practical inputs use the selected exam's maximums; zero-maximum
+components are disabled as not applicable in this preview. The existing seed remains
+theory-only; Node fixtures also exercise nonzero practical limits. Blank marks stay
+missing, numeric zero is valid, and marking absent clears both component values.
+Per-row validation and progress count complete, absent and invalid entries, not results.
+Draft snapshots preserve partial entries and raw decimal strings in memory. Scope
+changes preserve edits; snapshot comparison detects changes made through another
+section scope. Submission preview requires every selected participant to have valid
+applicable marks or explicit absence, without official submission, locking or grading.
+Actual absent/submission/precision policies remain pending; no pass criteria are assumed.
+Final checks passed: 22 Laravel tests (111 assertions), 11 Node tests, Vite build,
+Pint and Node syntax checks. Browser automation, screenshots and visual verification
+were deliberately not performed; owner manual verification remains outstanding.
+
 F05: `/admin/examinations` provides three browser-only setup panels.
 - F05.1: session/class filters, Add/Edit, type, AD date range and mock status.
   Processed/published examples are read-only; existing exam scope is fixed during edits.

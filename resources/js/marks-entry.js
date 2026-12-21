@@ -1,6 +1,6 @@
 import { exams, examSubjects } from './exam-mocks';
 import { catalog } from './assignment-mocks';
-import { selectMarksScope } from './marks-entry-state';
+import { selectMarksScope, markEntryKey, inspectMarkEntry, prepareMarksAction } from './marks-entry-state';
 
 const root = document.querySelector('[data-marks-ui]');
 if (root) {
@@ -19,22 +19,99 @@ if (root) {
         options(selects.section, ['A', 'B'], 'All sections');
         render();
     }
+    const entries = new Map();
+    const drafts = new Map();
+    let rowUpdates = [];
+    let showMissing = false;
+    const currentScope = () => selectMarksScope(selects.exam.value, selects.class.value, selects.section.value, selects.subject.value);
+    const scopeKey = () => JSON.stringify([selects.exam.value, selects.subject.value, selects.section.value]);
+    function updateProgress() {
+        const scope = currentScope();
+        const summary = prepareMarksAction(scope, entries);
+        root.querySelector('[data-marks-progress]').textContent = `${summary.complete} of ${summary.total} complete / ${summary.absent} absent / ${summary.invalid} invalid`;
+        const progress = root.querySelector('#marks-progress-bar'); progress.max = Math.max(1, summary.total); progress.value = summary.complete;
+        const saved = drafts.get(scopeKey());
+        const changed = saved ? JSON.stringify(saved) !== JSON.stringify(summary.snapshot) : summary.snapshot.some(entry => entry.absent || String(entry.theory).trim() || String(entry.practical).trim());
+        root.querySelector('[data-marks-save-state]').textContent = changed ? 'Unsaved changes in this scope.' : saved ? 'Draft snapshot saved in memory for this scope.' : 'No draft saved for this scope.';
+        const disabled = scope.readonly || !scope.configuration || !scope.rows.length || inspectMarkEntry({}, scope.configuration).errors.configuration;
+        root.querySelector('[data-save-marks]').disabled = Boolean(disabled);
+        root.querySelector('[data-submit-marks]').disabled = Boolean(disabled);
+    }
     function render() {
-        const scope = selectMarksScope(selects.exam.value, selects.class.value, selects.section.value, selects.subject.value);
-        root.querySelector('[data-marks-context]').textContent = `${scope.exam.session} / ${scope.exam.class} / ${scope.exam.status}. ${scope.readonly ? 'Read-only examination.' : 'Only explicit mock participants are listed.'}`;
+        const scope = currentScope();
+        const limits = scope.configuration ? `Theory maximum ${scope.configuration.theory}; practical maximum ${scope.configuration.practical}.` : 'No configured subject.';
+        root.querySelector('[data-marks-context]').textContent = `${scope.exam.session} / ${scope.exam.class} / ${scope.exam.status}. ${limits} ${scope.readonly ? 'Read-only examination.' : 'Explicit mock participants only; no grading criteria are used.'}`;
         root.querySelector('[data-marks-count]').textContent = `${scope.rows.length} participants`;
-        body.replaceChildren();
+        root.querySelector('[data-marks-error]').textContent = '';
+        root.querySelector('[data-marks-feedback]').textContent = '';
+        body.replaceChildren(); rowUpdates = []; showMissing = false;
         scope.rows.forEach(({ student, enrollment }) => {
+            const key = markEntryKey(scope.exam.id, scope.configuration.code, enrollment.id);
+            if (!entries.has(key)) entries.set(key, { theory: '', practical: '', absent: false });
+            const entry = entries.get(key);
             const row = body.insertRow();
-            [student.id, student.name, enrollment.roll, enrollment.section, 'Not entered'].forEach((value, index) => {
+            [student.id, student.name, enrollment.roll, enrollment.section].forEach((value, index) => {
                 const cell = document.createElement(index ? 'td' : 'th'); if (!index) cell.scope = 'row'; cell.textContent = value; row.append(cell);
             });
+            const inputs = {};
+            const errorId = `marks-error-${enrollment.id}`;
+            const blocked = scope.readonly || Boolean(inspectMarkEntry({}, scope.configuration).errors.configuration);
+            for (const component of ['theory', 'practical']) {
+                const input = document.createElement('input'); input.type = 'text'; input.inputMode = 'decimal'; input.className = 'form-control form-control-sm marks-input';
+                input.autocomplete = 'off'; input.value = entry[component];
+                input.setAttribute('aria-label', `${component === 'theory' ? 'Theory' : 'Practical'} marks for ${student.id}`);
+                input.setAttribute('aria-describedby', errorId);
+                input.placeholder = scope.configuration[component] === 0 ? 'Not applicable' : `0-${scope.configuration[component]}`;
+                input.addEventListener('input', () => { entry[component] = input.value; changed(); });
+                inputs[component] = input; row.insertCell().append(input);
+            }
+            const absent = document.createElement('input'); absent.type = 'checkbox'; absent.className = 'form-check-input'; absent.checked = entry.absent; absent.disabled = blocked;
+            absent.setAttribute('aria-label', `Absent ${student.id}`);
+            absent.addEventListener('change', () => {
+                entry.absent = absent.checked;
+                if (entry.absent) for (const component of ['theory', 'practical']) { entry[component] = ''; inputs[component].value = ''; }
+                changed();
+            });
+            row.insertCell().append(absent);
+            const statusCell = row.insertCell(); const label = document.createElement('span'); const error = document.createElement('small');
+            error.id = errorId; error.className = 'd-block text-danger'; statusCell.append(label, error);
+            function updateRow() {
+                const state = inspectMarkEntry(entry, scope.configuration);
+                label.textContent = state.label;
+                error.textContent = [...Object.values(state.errors), ...(showMissing ? state.missing.map(component => `Enter ${component} marks.`) : [])].join(' ');
+                for (const component of ['theory', 'practical']) {
+                    inputs[component].disabled = blocked || entry.absent || scope.configuration[component] === 0;
+                    inputs[component].setAttribute('aria-invalid', String(Boolean(state.errors[component] || (showMissing && state.missing.includes(component)))));
+                }
+            }
+            function changed() {
+                root.querySelector('[data-marks-error]').textContent = ''; root.querySelector('[data-marks-feedback]').textContent = '';
+                updateRow(); updateProgress();
+            }
+            rowUpdates.push(updateRow); updateRow();
         });
         if (!scope.rows.length) {
-            const cell = body.insertRow().insertCell(); cell.colSpan = 5; cell.className = 'text-center text-secondary py-4';
+            const cell = body.insertRow().insertCell(); cell.colSpan = 8; cell.className = 'text-center text-secondary py-4';
             cell.textContent = !scope.configuration ? 'No exam subject configuration. Configure subjects before entering marks.' : 'No explicit participants in this class and section.';
         }
+        updateProgress();
     }
+    function action(submit = false) {
+        const scope = currentScope();
+        const result = prepareMarksAction(scope, entries, submit);
+        showMissing = submit; rowUpdates.forEach(update => update());
+        root.querySelector('[data-marks-error]').textContent = result.message;
+        root.querySelector('[data-marks-feedback]').textContent = '';
+        if (!result.ok) { body.querySelector('[aria-invalid="true"]')?.focus(); return; }
+        if (!submit) drafts.set(scopeKey(), result.snapshot);
+        updateProgress();
+        root.querySelector('[data-marks-feedback]').textContent = submit
+            ? `Submission preview ready for ${result.total} participants in this scope. Nothing was officially submitted or locked.`
+            : `Draft saved in memory for ${result.total} participants, including incomplete rows. Refresh clears this draft.`;
+    }
+    root.querySelector('[data-save-marks]').addEventListener('click', () => action(false));
+    root.querySelector('[data-submit-marks]').addEventListener('click', () => action(true));
+    root.querySelector('[data-marks-form]').addEventListener('submit', event => { event.preventDefault(); action(false); });
     options(selects.exam, exams.map(exam => ({ value: exam.id, label: `${exam.name} / ${exam.session} / ${exam.class}` })));
     selects.exam.addEventListener('change', examScope);
     ['class', 'section', 'subject'].forEach(key => selects[key].addEventListener('change', render));

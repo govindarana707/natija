@@ -1,5 +1,16 @@
 # Admin frontend preview
 
+Sessions refinement: compact filters, no redundant panel heading, muted status labels,
+and one footer notice. Build and 8 tests passed before the separate refinement commit.
+
+F02.2: `/admin/classes` provides session-scoped mock classes and sections, search,
+empty states, and Add/Edit dialogs. Duplicate checks apply within a sample session
+for classes and within a sample class for sections. Renaming a class preserves its
+section references. These are UI examples, not approved school constraints.
+No database writes; all changes reset on refresh. Build and 10 tests (53 assertions)
+passed; browser checks covered filters, search, Add/Edit, duplicates, parent references,
+refresh reset and 320px/1440px layouts.
+
 F02.1: `/admin/academic-sessions` adds browser-only sample sessions, search/status
 filters, empty state, and Add/Edit dialogs with duplicate-name and date-range feedback.
 Changes reset on refresh; AD ranges, BS labels and statuses are illustrative and do

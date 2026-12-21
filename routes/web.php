@@ -18,3 +18,9 @@ Route::get('/admin/academic-sessions', function () {
 
     return view('admin.academic-sessions', ['preview' => require resource_path('data/admin-preview.php')]);
 })->name('admin.academic-sessions');
+
+Route::get('/admin/classes', function () {
+    abort_unless(app()->environment(['local', 'testing']), 404);
+
+    return view('admin.classes', ['preview' => require resource_path('data/admin-preview.php')]);
+})->name('admin.classes');

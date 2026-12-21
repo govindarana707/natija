@@ -14,7 +14,7 @@
             </x-admin.nav-item>
             <x-admin.nav-item label="Academic" menu="academic-menu">
                 <a href="{{ route('admin.academic-sessions') }}" @if(request()->routeIs('admin.academic-sessions')) aria-current="page" @endif>Academic Sessions</a>
-                <button type="button" data-bs-toggle="modal" data-bs-target="#preview-notice" data-preview-title="Classes and sections">Classes &amp; sections</button>
+                <a href="{{ route('admin.classes') }}" @if(request()->routeIs('admin.classes')) aria-current="page" @endif>Classes &amp; Sections</a>
                 <button type="button" data-bs-toggle="modal" data-bs-target="#preview-notice" data-preview-title="Subjects">Subjects</button>
             </x-admin.nav-item>
         </div>

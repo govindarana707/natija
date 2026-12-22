@@ -1,5 +1,10 @@
 # Admin frontend preview
 
+Marksheet alignment: compact inline label/value rows with aligned colons and
+semibold labels; subject names left-aligned, other table columns centered, with
+fixed column proportions, neutral headers and thin borders. Data and A4 rules
+unchanged. Focused tests and build passed; no browser/visual checks performed.
+
 Marksheet refinement: successful student lookup shows one shared A4 portrait sheet
 with identity/enrollment fields, existing mock symbol, bordered marks table, totals,
 GPA/status and unsigned teacher/principal placeholders. Print, PDF Preview (message

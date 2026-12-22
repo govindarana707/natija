@@ -1,4 +1,12 @@
-# Admin frontend preview
+# NATIJA frontend preview
+
+F16 status: owner-accepted frontend preview frozen as `v0.1.0-frontend` after final
+checks. See [backend handoff](17-FRONTEND-FREEZE-BACKEND-HANDOFF.md) and
+[project status](14-PROJECT-STATUS.md). Application revision: `e97e625`; the tag
+includes documentation only beyond that revision. All modules below are mock UIs,
+not production-ready backend features. B01 is not started. Historical entries and
+test totals below describe their original increments, not current release totals.
+
 
 Teacher Account Settings now links to the existing My Profile page and its Change
 Password section, replacing the shared modal trigger for teachers only. No separate

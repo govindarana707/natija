@@ -9,7 +9,7 @@
     <x-branding.favicon />
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
-<body>
+<body class="@yield('portal-body-class')">
     <a href="#portal-content" class="skip-link btn btn-primary">Skip to content</a>
     @yield('portal-full-width-header')
     <div class="portal-shell @yield('portal-class')">

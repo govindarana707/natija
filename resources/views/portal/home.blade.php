@@ -4,12 +4,7 @@
 @section('portal-footer')Powered by <strong>NATIJA</strong>@endsection
 @section('portal-header', '')
 @section('portal-full-width-header')
-<header class="portal-public-header portal-home">
-    <div class="portal-header portal-header-inner">
-    <a class="portal-brand" href="{{ route('preview.home') }}"><x-branding.logo /><span>NATIJA</span></a>
-    <a class="btn btn-sm btn-outline-primary" href="{{ route('preview.login') }}">Staff Login</a>
-    </div>
-</header>
+<x-portal-header />
 @endsection
 @section('content')
 <div class="portal-school-heading">

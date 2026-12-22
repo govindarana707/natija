@@ -1,5 +1,13 @@
 # Admin frontend preview
 
+Staff Login refinement: shared fluid public header with one Back to Results link,
+viewport-centered responsive 400px card, configured school name and primary Login
+button. Empty validation messages stay hidden until submission. Mock outcome options
+and developer notes are collapsed and local/testing-only; visible mock disclaimer
+and password clearing remain. Powered by NATIJA footer added. No authentication.
+Seven focused route tests (102 assertions), two login state tests, syntax, Pint,
+build and diff checks passed; no browser/visual checks performed.
+
 Public header placement: inner flex container now spans full width with 24px
 desktop/16px mobile horizontal padding. Branding and Staff Login sit at opposite
 edges; header height, branding and main content container remain unchanged.

@@ -11,8 +11,11 @@ class LoginPreviewTest extends TestCase
         config(['database.default' => 'unconfigured']);
 
         $this->get('/login')->assertOk()->assertSee('Username or email')
-            ->assertSee('Password')->assertSee('Preview Login')->assertSee('No login session')
-            ->assertSee('href="'.route('preview.results').'"', false)->assertSee('Student results');
+            ->assertSee('Password')->assertSee('>Login</button>', false)->assertSee('No login session')
+            ->assertSee('href="'.route('preview.results').'"', false)->assertSee('Back to Results')->assertSee('Padmakanya Secondary School')
+            ->assertSee('images/branding/natija-logo-compact.png', false)->assertSee('Powered by')
+            ->assertSee('<details class="small mt-3">', false)
+            ->assertDontSee('aria-invalid="true"', false);
     }
 
     public function test_login_preview_is_local_only_and_has_no_authentication_handler(): void

@@ -14,7 +14,7 @@ if (root) {
     });
     form.addEventListener('submit', event => {
         event.preventDefault();
-        const result = evaluateLoginPreview({ identifier: identifier.value, passwordPresent: password.value.length > 0, outcome: root.querySelector('#login-outcome').value });
+        const result = evaluateLoginPreview({ identifier: identifier.value, passwordPresent: password.value.length > 0, outcome: root.querySelector('#login-outcome')?.value ?? 'invalid' });
         password.value = ''; hidePassword();
         for (const [key, input] of [['identifier', identifier], ['password', password]]) {
             input.setAttribute('aria-invalid', String(Boolean(result.errors[key])));

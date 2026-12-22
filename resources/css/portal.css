@@ -47,3 +47,12 @@
 @media (max-width: 575.98px) {
     .portal-public-header .portal-header-inner { height: auto; min-height: 63px; padding: 8px 16px; }
 }
+
+.portal-login-page { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; }
+.portal-login-page .portal-shell { width: 100%; min-width: 0; flex: 1; display: flex; flex-direction: column; }
+.portal-login-page #portal-content { flex: 1; min-width: 0; display: grid; place-items: center; }
+.portal-login-card { width: 100%; max-width: 400px; min-width: 0; padding: 20px; overflow-wrap: anywhere; }
+.portal-login-card .form-control { min-width: 0; }
+.portal-login-card [id$="-error"]:empty, .portal-login-card [data-login-feedback]:empty { display: none; }
+.portal-login-page .portal-footer { text-align: center; }
+@media (max-width: 575.98px) { .portal-login-card { padding: 16px; } }

@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class ExamClass extends Model
 {
@@ -56,5 +57,10 @@ class ExamClass extends Model
     public function rosterConfirmedBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'roster_confirmed_by');
+    }
+
+    public function examSubjects(): HasMany
+    {
+        return $this->hasMany(ExamSubject::class, 'exam_class_id');
     }
 }

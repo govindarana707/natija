@@ -32,4 +32,9 @@ abstract class ExaminationDatabaseTestCase extends AcademicDatabaseTestCase
     {
         return ['exam_id' => $exam, 'session_id' => $session, 'class_offering_id' => $offering, 'grading_policy_id' => $this->policy()];
     }
+
+    protected function examSubjectRow(int $examClass, int $offering, int $subject, string $kind = 'Compulsory'): array
+    {
+        return ['exam_class_id' => $examClass, 'class_offering_id' => $offering, 'subject_offering_id' => $subject, 'code_snapshot' => 'SYNTHETIC-1', 'name_snapshot' => 'Synthetic Subject', 'requirement_kind' => $kind, 'credit_hours' => '4.00', 'theory_max' => '75.00', 'theory_pass' => '0.00', 'practical_max' => '25.00', 'practical_pass' => '0.00'];
+    }
 }

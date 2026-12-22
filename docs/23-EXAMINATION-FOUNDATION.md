@@ -51,3 +51,23 @@ publishing behavior is implemented.
 
 Scope verification: 3 isolated MySQL tests / 104 assertions; Pint, syntax and
 diff checks passed. Rollback refuses populated examination tables before DDL.
+
+## Subject configuration and schedules
+
+000600 adds exam_subjects and exam_schedules. Applicable components have positive
+maxima and paired pass values in [0,max]; absent components use NULL/NULL. At least
+one component is required. STORED NOT NULL full_marks is derived by MySQL and
+cannot be independently written. Decimal casts preserve exact configured values;
+no result processing or grading formula is implemented.
+
+Snapshots remain independent of later master edits. Composite FKs align the
+curriculum and exam class; one schedule belongs to each exam subject, with a
+strictly positive interval, revision and optional location. UTC starts/ends are
+the sole stored schedule dates. Asia/Kathmandu endpoint containment within the
+parent examination and participant conflict checks across exams need serialized
+service validation. Configuration/snapshot locking after marks entry, revision
+invalidation and rescheduling authorization remain deferred.
+
+Configuration verification: 3 isolated MySQL tests / 110 assertions passed; Pint,
+syntax and diff checks passed. Empty rollback/reapplication and populated guards
+were tested. Snapshot fixtures are synthetic, not official grading rules.

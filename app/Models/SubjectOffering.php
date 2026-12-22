@@ -45,4 +45,9 @@ class SubjectOffering extends Model
     {
         return $this->hasMany(TeacherAssignment::class, 'subject_offering_id');
     }
+
+    public function examSubjects(): HasMany
+    {
+        return $this->hasMany(ExamSubject::class, 'subject_offering_id');
+    }
 }

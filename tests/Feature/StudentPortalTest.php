@@ -10,8 +10,8 @@ class StudentPortalTest extends TestCase
     {
         config(['database.default' => 'unconfigured']);
 
-        $this->get('/results')->assertOk()->assertSee('Student Result Lookup')
-            ->assertSee('Symbol number')->assertSee('Date of birth (AD)')
+        $this->get('/results')->assertOk()->assertSee('View Examination Result')
+            ->assertSee('Symbol Number')->assertSee('Date of Birth (AD)')
             ->assertSee('View Marksheet Preview')->assertSee('NOT AN OFFICIAL MARKSHEET');
     }
 

@@ -37,7 +37,7 @@ if (root) {
     root.querySelector('[data-load-lookup-example]').addEventListener('click', () => {
         const example = portalExamples.find(item => item.key === root.querySelector('#lookup-example').value);
         fields.exam.value = String(example.examId); fields.symbol.value = example.symbol; fields.dob.value = example.dob;
-        clearResult(); clearErrors(); feedback.textContent = 'Synthetic example loaded. Select Look Up Mock Result to preview the response.';
+        clearResult(); clearErrors(); feedback.textContent = 'Synthetic example loaded. Select View Result to preview the response.';
     });
     root.querySelector('[data-view-portal-marksheet]').addEventListener('click', () => {
         if (!currentSheet || currentSheet.publication !== 'Published') return;

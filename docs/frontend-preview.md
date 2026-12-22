@@ -1,8 +1,11 @@
 # Admin frontend preview
 
 Root entry: `/` shows a minimal NATIJA homepage in local/testing and returns 404
-elsewhere. View Result opens the existing examination/symbol/DOB preview without
-login or registration; Staff Login is for administrators and teachers only.
+elsewhere. The homepage embeds the shared examination/symbol/DOB lookup and
+marksheet preview without login or registration. Its compact horizontal form,
+school heading and top-right Staff Login follow the approved reference using the
+actual branding asset and existing school data. Staff login is for administrators
+and teachers only. Validation and authored mock result states remain shared.
 The shared portal branding links home; its navigation links login and student results.
 The former starter welcome view expected Tailwind utilities, while NATIJA uses
 Bootstrap; portal Vite entries and CSS/JS imports match the current asset build.

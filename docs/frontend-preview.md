@@ -1,10 +1,12 @@
 # Admin frontend preview
 
-Root entry: `/` redirects to the named staff login preview in local/testing and
-returns 404 elsewhere. The shared portal header links login to student results.
+Root entry: `/` shows a minimal NATIJA homepage in local/testing and returns 404
+elsewhere. View Result opens the existing examination/symbol/DOB preview without
+login or registration; Staff Login is for administrators and teachers only.
+The shared portal branding links home; its navigation links login and student results.
 The former starter welcome view expected Tailwind utilities, while NATIJA uses
 Bootstrap; portal Vite entries and CSS/JS imports match the current asset build.
-Verification: 6 focused route tests (22 assertions), Pint and Vite build passed.
+Verification: focused homepage/login/result route tests, Pint and Vite build passed.
 No browser or visual checks performed.
 
 F10.2: `/results` is a local/testing-only synthetic student lookup with examination,

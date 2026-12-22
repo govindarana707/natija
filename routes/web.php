@@ -5,8 +5,8 @@ use Illuminate\Support\Facades\Route;
 Route::get('/', function () {
     abort_unless(app()->environment(['local', 'testing']), 404);
 
-    return redirect()->route('preview.login');
-});
+    return view('portal.home', ['preview' => require resource_path('data/admin-preview.php')]);
+})->name('preview.home');
 
 // Synthetic frontend preview only; real staff routes require authentication later.
 Route::get('/admin/dashboard', function () {

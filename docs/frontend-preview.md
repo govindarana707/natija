@@ -1,5 +1,11 @@
 # Admin frontend preview
 
+Teacher Account Settings now links to the existing My Profile page and its Change
+Password section, replacing the shared modal trigger for teachers only. No separate
+account settings route existed. Teacher sidebar and administrator menu are unchanged.
+Six focused tests (65 assertions), Vite build, Pint and diff checks passed;
+no browser or visual checks performed.
+
 F13.5: `/teacher/profile` displays existing synthetic personal, assignment and
 account-preview details read-only. No missing employment facts or real account
 credentials are invented. Change Password provides three visibility toggles and

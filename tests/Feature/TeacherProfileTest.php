@@ -30,4 +30,18 @@ class TeacherProfileTest extends TestCase
         $this->app['env'] = 'production';
         $this->get('/teacher/profile')->assertNotFound();
     }
+
+    public function test_teacher_account_settings_uses_profile_and_admin_menu_is_unchanged(): void
+    {
+        foreach (['dashboard', 'classes', 'marks-entry', 'submitted-marks', 'profile'] as $page) {
+            $this->get('/teacher/'.$page)->assertOk()
+                ->assertSee('<a class="dropdown-item" href="'.route('teacher.profile').'">Account settings</a>', false)
+                ->assertDontSee('data-preview-title="Account settings"', false);
+        }
+
+        $this->get('/teacher/profile')->assertOk()->assertSee('id="change-password-heading"', false);
+        $this->get('/admin/dashboard')->assertOk()
+            ->assertSee('data-preview-title="Account settings"', false)
+            ->assertDontSee('<a class="dropdown-item" href="'.route('teacher.profile').'">Account settings</a>', false);
+    }
 }

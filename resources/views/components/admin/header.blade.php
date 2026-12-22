@@ -14,7 +14,11 @@
             </button>
             <div class="dropdown-menu dropdown-menu-end">
                 <span class="dropdown-header">{{ $role }} · Preview account</span>
+                @if ($role === 'Teacher')
+                <a class="dropdown-item" href="{{ route('teacher.profile') }}">Account settings</a>
+                @else
                 <button class="dropdown-item" type="button" data-bs-toggle="modal" data-bs-target="#preview-notice" data-preview-title="Account settings">Account settings</button>
+                @endif
             </div>
         </div>
     </div>

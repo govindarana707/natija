@@ -3,7 +3,9 @@
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
-    return view('welcome');
+    abort_unless(app()->environment(['local', 'testing']), 404);
+
+    return redirect()->route('preview.login');
 });
 
 // Synthetic frontend preview only; real staff routes require authentication later.

@@ -11,7 +11,8 @@ class LoginPreviewTest extends TestCase
         config(['database.default' => 'unconfigured']);
 
         $this->get('/login')->assertOk()->assertSee('Username or email')
-            ->assertSee('Password')->assertSee('Preview Login')->assertSee('No login session');
+            ->assertSee('Password')->assertSee('Preview Login')->assertSee('No login session')
+            ->assertSee('href="'.route('preview.results').'"', false)->assertSee('Student results');
     }
 
     public function test_login_preview_is_local_only_and_has_no_authentication_handler(): void

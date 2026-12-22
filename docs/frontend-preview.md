@@ -1,5 +1,10 @@
 # Admin frontend preview
 
+Public header branding: original logo displayed at 42px height with automatic
+width, 20px semibold NATIJA wordmark and 8–10px gaps. Redundant subtitle/separator
+removed; 64px desktop header, centered container and page content preserved.
+Five focused route tests (88 assertions), build and diff checks passed; no visual checks.
+
 PDF control refinement: one compact primary Download PDF (Preview) button with
 download icon, right-aligned in a sheet-width toolbar on portal/admin marksheets.
 Existing preview handlers remain; no PDF is generated. Control is outside the

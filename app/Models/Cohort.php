@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Cohort extends Model
 {
@@ -33,5 +34,15 @@ class Cohort extends Model
     public function section(): BelongsTo
     {
         return $this->belongsTo(Section::class, 'section_id');
+    }
+
+    public function enrollments(): HasMany
+    {
+        return $this->hasMany(Enrollment::class, 'cohort_id');
+    }
+
+    public function rollAllocations(): HasMany
+    {
+        return $this->hasMany(RollAllocation::class, 'cohort_id');
     }
 }

@@ -43,4 +43,9 @@ class ClassOffering extends Model
     {
         return $this->hasMany(SubjectOffering::class, 'class_offering_id');
     }
+
+    public function enrollments(): HasMany
+    {
+        return $this->hasMany(Enrollment::class, 'class_offering_id');
+    }
 }

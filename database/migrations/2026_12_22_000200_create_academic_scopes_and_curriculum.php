@@ -38,7 +38,7 @@ return new class extends Migration
             $table->id();
             $table->unsignedBigInteger('class_offering_id');
             $table->unsignedBigInteger('section_id')->nullable()->index();
-            $table->unsignedBigInteger('section_key')->storedAs('COALESCE(section_id,0)');
+            $table->unsignedBigInteger('section_key')->storedAs('COALESCE(section_id,0)')->nullable(false);
             $table->string('status', 12)->default('Active');
             $table->unsignedBigInteger('active_offering_id')->nullable()->storedAs("IF(status='Active',class_offering_id,NULL)");
             $table->string('active_mode', 12)->collation('utf8mb4_bin')->nullable()->storedAs("IF(status='Active',IF(section_id IS NULL,'Sectionless','Sectioned'),NULL)");

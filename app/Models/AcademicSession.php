@@ -28,4 +28,9 @@ class AcademicSession extends Model
     {
         return $this->hasMany(ClassOffering::class, 'session_id');
     }
+
+    public function enrollments(): HasMany
+    {
+        return $this->hasMany(Enrollment::class, 'session_id');
+    }
 }

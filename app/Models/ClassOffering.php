@@ -1,0 +1,46 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+
+class ClassOffering extends Model
+{
+    protected $table = 'class_offerings';
+
+    protected $dateFormat = 'Y-m-d H:i:s.u';
+
+    protected $fillable = ['session_id', 'class_id'];
+
+    protected function casts(): array
+    {
+        return [
+            'session_id' => 'integer',
+            'class_id' => 'integer',
+            'created_at' => 'immutable_datetime',
+            'updated_at' => 'immutable_datetime',
+        ];
+    }
+
+    public function session(): BelongsTo
+    {
+        return $this->belongsTo(AcademicSession::class, 'session_id');
+    }
+
+    public function schoolClass(): BelongsTo
+    {
+        return $this->belongsTo(SchoolClass::class, 'class_id');
+    }
+
+    public function cohorts(): HasMany
+    {
+        return $this->hasMany(Cohort::class, 'class_offering_id');
+    }
+
+    public function subjectOfferings(): HasMany
+    {
+        return $this->hasMany(SubjectOffering::class, 'class_offering_id');
+    }
+}

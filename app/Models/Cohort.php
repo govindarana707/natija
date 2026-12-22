@@ -1,0 +1,37 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+
+class Cohort extends Model
+{
+    protected $table = 'cohorts';
+
+    protected $dateFormat = 'Y-m-d H:i:s.u';
+
+    protected $fillable = ['class_offering_id', 'section_id'];
+
+    protected function casts(): array
+    {
+        return [
+            'class_offering_id' => 'integer',
+            'section_id' => 'integer',
+            'section_key' => 'integer',
+            'active_offering_id' => 'integer',
+            'created_at' => 'immutable_datetime',
+            'updated_at' => 'immutable_datetime',
+        ];
+    }
+
+    public function classOffering(): BelongsTo
+    {
+        return $this->belongsTo(ClassOffering::class, 'class_offering_id');
+    }
+
+    public function section(): BelongsTo
+    {
+        return $this->belongsTo(Section::class, 'section_id');
+    }
+}

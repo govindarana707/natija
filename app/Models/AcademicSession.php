@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class AcademicSession extends Model
 {
@@ -21,5 +22,10 @@ class AcademicSession extends Model
             'created_at' => 'immutable_datetime',
             'updated_at' => 'immutable_datetime',
         ];
+    }
+
+    public function classOfferings(): HasMany
+    {
+        return $this->hasMany(ClassOffering::class, 'session_id');
     }
 }

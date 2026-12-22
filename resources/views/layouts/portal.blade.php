@@ -12,7 +12,7 @@
 <body>
     <a href="#portal-content" class="skip-link btn btn-primary">Skip to content</a>
     <div class="portal-shell">
-        <header class="portal-header"><a class="portal-brand" href="{{ route('preview.login') }}"><x-branding.logo /><span>{{ $preview['school'] }}</span></a><nav aria-label="Portal navigation"><a href="{{ route('preview.login') }}">Staff login</a>@yield('portal-nav')</nav></header>
+        <header class="portal-header"><a class="portal-brand" href="{{ route('preview.login') }}"><x-branding.logo /><span>{{ $preview['school'] }}</span></a><nav aria-label="Portal navigation"><a href="{{ route('preview.login') }}">Staff login</a><a href="{{ route('preview.results') }}">Student results</a>@yield('portal-nav')</nav></header>
         <main id="portal-content" tabindex="-1">@yield('content')</main>
         <footer class="portal-footer">Local/testing frontend preview only. Use made-up data. No authentication, official results, or access permissions are provided.</footer>
     </div>

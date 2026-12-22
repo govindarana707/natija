@@ -90,3 +90,9 @@ Route::get('/login', function () {
 
     return view('portal.login', ['preview' => require resource_path('data/admin-preview.php')]);
 })->name('preview.login');
+
+Route::get('/results', function () {
+    abort_unless(app()->environment(['local', 'testing']), 404);
+
+    return view('portal.results', ['preview' => require resource_path('data/admin-preview.php')]);
+})->name('preview.results');

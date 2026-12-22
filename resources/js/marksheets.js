@@ -1,6 +1,7 @@
 import { exams } from './exam-mocks';
 import { selectResultScope } from './results-state';
 import { selectMarksheetPreview } from './marksheets-state';
+import { renderMarksheetPreview } from './marksheet-renderer';
 
 const root = document.querySelector('[data-marksheets-ui]');
 if (root) {
@@ -15,17 +16,7 @@ if (root) {
         const sheet = selectMarksheetPreview(examSelect.value, studentSelect.value);
         paper.hidden = !sheet; root.querySelector('[data-marksheet-empty]').hidden = Boolean(sheet);
         print.disabled = !sheet; pdf.disabled = !sheet; feedback.textContent = '';
-        root.querySelector('[data-sheet-subjects]').replaceChildren();
-        if (!sheet) return;
-        const values = { exam: sheet.exam.name, session: sheet.exam.session, name: sheet.student.name, id: sheet.student.id, class: `${sheet.enrollment.class} / ${sheet.enrollment.section}`, roll: sheet.enrollment.roll, dob: sheet.student.dob,
-            publication: `${sheet.publication} (mock)`, total: sheet.total, gpa: sheet.gpa, result: sheet.result, revision: sheet.revision };
-        Object.entries(values).forEach(([key, value]) => { root.querySelector(`[data-sheet-${key}]`).textContent = value; });
-        sheet.subjects.forEach(subject => {
-            const row = root.querySelector('[data-sheet-subjects]').insertRow();
-            [subject.code, subject.name, subject.full, subject.marks, subject.grade].forEach((value, index) => {
-                const cell = document.createElement(index ? 'td' : 'th'); if (!index) cell.scope = 'row'; cell.textContent = value; row.append(cell);
-            });
-        });
+        renderMarksheetPreview(root, sheet);
     }
     function examChanged() {
         const exam = exams.find(item => item.id === Number(examSelect.value));

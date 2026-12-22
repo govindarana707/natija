@@ -1,5 +1,14 @@
 # Admin frontend preview
 
+F10.2: `/results` is a local/testing-only synthetic student lookup with examination,
+mock symbol and AD birth date inputs. Published, invalid, unpublished and empty
+examples reuse existing snapshots; unpublished responses reveal no identity matches.
+The admin and portal share a Blade marksheet component and DOM renderer. Input changes
+clear prior results. No authentication, requests, storage, calculation or publication.
+Checks passed: 34 Laravel tests (163 assertions), 38 Node tests, Vite build, Pint
+and affected JavaScript syntax checks. No browser or visual checks performed;
+responsive appearance remains for manual verification.
+
 F10.1: `/login` is a local/testing-only shared Admin/Teacher mock interface with
 identifier/password validation states and a visibility toggle. An explicit outcome
 selector demonstrates responses, not authentication. Password values are never passed

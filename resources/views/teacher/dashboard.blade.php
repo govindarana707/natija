@@ -20,7 +20,7 @@
         <p class="small text-secondary mt-2 mb-0">Counts describe assignment/examination entries. Draft and submission previews have no stored records.</p>
     </x-admin.panel>
     <x-admin.panel title="Pending teacher modules" heading-id="teacher-pending-heading" class="mt-3">
-        <p class="small mb-0">Submitted Marks and My Profile pages are pending. Their menu controls show a preview notice; no administrative access or marks writes are provided.</p>
+        <p class="small mb-0">My Profile is pending. Its menu control shows a preview notice; no administrative access or marks writes are provided. Submitted Marks contains separate alternative mock snapshots, not saved records from this dashboard or Marks Entry.</p>
     </x-admin.panel>
     <noscript><p>Enable JavaScript to display existing synthetic assignment fixtures.</p></noscript>
 </div>

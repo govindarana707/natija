@@ -1,5 +1,17 @@
 # Admin frontend preview
 
+F13.4: `/teacher/submitted-marks` lists assignment-scoped submission snapshots
+with examination/class/subject/status filters, count, date and read-only student
+details. The existing preview teacher has one configured scope, so Submitted,
+Verified and Returned are explicit alternative fixture examples of that same
+submission, not a transition history. An empty example is also available.
+Returned details show sample admin remarks; Correct Marks opens Marks Entry with
+a copied, validated matching-scope fixture. Other statuses cannot load corrections.
+No stored submission processing, authorization or verification occurs. Sidebar
+navigation is active; My Profile remains pending. Checks: 11 focused Laravel tests
+(94 assertions), 56 Node tests, build, syntax, Pint and diff checks passed.
+No browser automation, screenshots or visual checks performed.
+
 F13.3 Excel UI preview: teacher marks entry includes Export Sample (prefilled
 identity/blank applicable marks columns shown in a dialog) and Import Marks.
 Selected filenames are checked for .xls/.xlsx only; contents are never read or

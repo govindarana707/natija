@@ -4,7 +4,8 @@
         <x-admin.nav-item label="Dashboard" :href="route('teacher.dashboard')" :active="request()->routeIs('teacher.dashboard')" />
         <x-admin.nav-item label="My Classes & Subjects" :href="route('teacher.classes')" :active="request()->routeIs('teacher.classes')" />
         <x-admin.nav-item label="Marks Entry" :href="route('teacher.marks-entry')" :active="request()->routeIs('teacher.marks-entry')" />
-        @foreach (['Submitted Marks', 'My Profile'] as $label)
+        <x-admin.nav-item label="Submitted Marks" :href="route('teacher.submitted-marks')" :active="request()->routeIs('teacher.submitted-marks')" />
+        @foreach (['My Profile'] as $label)
         <x-admin.nav-item :label="$label" />
         @endforeach
         <x-admin.nav-item label="Logout" :href="route('preview.login')" />

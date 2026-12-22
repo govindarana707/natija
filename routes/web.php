@@ -116,3 +116,9 @@ Route::get('/teacher/marks-entry', function () {
 
     return view('teacher.marks-entry', ['preview' => require resource_path('data/admin-preview.php')]);
 })->name('teacher.marks-entry');
+
+Route::get('/teacher/submitted-marks', function () {
+    abort_unless(app()->environment(['local', 'testing']), 404);
+
+    return view('teacher.submitted-marks', ['preview' => require resource_path('data/admin-preview.php')]);
+})->name('teacher.submitted-marks');

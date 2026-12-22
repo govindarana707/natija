@@ -4,6 +4,7 @@ import { selectMarksScope, markEntryKey, inspectMarkEntry, prepareMarksAction } 
 
 import { teacherMarksChoices, createTeacherMarksPreview } from './teacher-marks-state';
 import { initializeMarksTransfer } from './marks-transfer';
+import { selectTeacherSubmission, returnedMarksPreview } from './teacher-submissions-state';
 
 const root = document.querySelector('[data-marks-ui]');
 if (root) {
@@ -149,4 +150,19 @@ if (root) {
     selects.exam.addEventListener('change', examScope);
     ['class', 'section', 'subject'].forEach(key => selects[key].addEventListener('change', teacherMode && key !== 'subject' ? teacherFilters : render));
     examScope();
+    if (teacherMode) {
+        const returnedId = new URLSearchParams(window.location.search).get('returned');
+        const record = selectTeacherSubmission(returnedId);
+        if (record?.status === 'Returned') {
+            selects.exam.value = String(record.examId); examScope();
+            selects.class.value = record.class; teacherFilters();
+            selects.section.value = record.section; teacherFilters();
+            selects.subject.value = record.subject;
+            const correction = returnedMarksPreview(returnedId, currentScope());
+            if (correction) {
+                correction.entries.forEach(([key, value]) => entries.set(key, value)); render();
+                root.querySelector('[data-marks-feedback]').textContent = `Returned mock entry / Admin remarks: ${correction.remarks} Corrections remain in memory until refresh.`;
+            }
+        }
+    }
 }

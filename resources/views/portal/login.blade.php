@@ -14,6 +14,7 @@
         <p class="small" role="status" aria-live="polite" data-login-feedback></p>
         <button type="submit" class="btn btn-primary w-100">Login</button>
         <a class="btn btn-outline-primary w-100 mt-2" href="{{ route('teacher.dashboard') }}" data-teacher-preview-link hidden>Open Teacher Dashboard Preview</a>
+        <a class="btn btn-outline-primary w-100 mt-2" href="{{ route('admin.dashboard') }}" data-admin-preview-link hidden>Open Admin Dashboard Preview</a>
     </form>
     <p class="small text-secondary mt-3 mb-0">Mock authentication preview for administrators and teachers. No access is granted. Use made-up values only.</p>
     @if (app()->environment(['local', 'testing']))

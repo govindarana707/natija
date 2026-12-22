@@ -15,3 +15,13 @@ test('selected mock outcomes never authenticate or disclose account existence', 
     assert.match(evaluateLoginPreview({ ...request, outcome: 'unavailable' }).message, /No account details/);
     assert.equal(evaluateLoginPreview({ ...request, outcome: 'unknown' }).ok, false);
 });
+
+test('only validated successful outcomes expose their matching dashboard preview', () => {
+    const request = { identifier: 'sample', passwordPresent: true };
+    for (const outcome of ['admin', 'teacher']) {
+        assert.equal(evaluateLoginPreview({ ...request, outcome }).dashboard, outcome);
+        assert.equal(evaluateLoginPreview({ ...request, outcome, passwordPresent: false }).dashboard, null);
+        assert.equal(evaluateLoginPreview({ ...request, outcome, identifier: '' }).dashboard, null);
+    }
+    for (const outcome of ['invalid', 'unavailable', 'unknown']) assert.equal(evaluateLoginPreview({ ...request, outcome }).dashboard, null);
+});

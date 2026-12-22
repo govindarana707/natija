@@ -16,6 +16,10 @@ class LoginPreviewTest extends TestCase
             ->assertSee('images/branding/natija-logo-compact.png', false)->assertSee('Powered by')
             ->assertSee('<details class="small mt-3">', false)
             ->assertDontSee('aria-invalid="true"', false);
+        $this->get('/login')->assertOk()
+            ->assertSee('href="'.route('admin.dashboard').'"', false)
+            ->assertSee('data-admin-preview-link hidden', false)
+            ->assertSee('data-teacher-preview-link hidden', false);
     }
 
     public function test_login_preview_is_local_only_and_has_no_authentication_handler(): void

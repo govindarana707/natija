@@ -48,4 +48,9 @@ class ClassOffering extends Model
     {
         return $this->hasMany(Enrollment::class, 'class_offering_id');
     }
+
+    public function teacherAssignments(): HasMany
+    {
+        return $this->hasMany(TeacherAssignment::class, 'class_offering_id');
+    }
 }

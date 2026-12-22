@@ -45,4 +45,9 @@ class Cohort extends Model
     {
         return $this->hasMany(RollAllocation::class, 'cohort_id');
     }
+
+    public function teacherAssignments(): HasMany
+    {
+        return $this->hasMany(TeacherAssignment::class, 'cohort_id');
+    }
 }

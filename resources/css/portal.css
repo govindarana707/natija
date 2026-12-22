@@ -20,7 +20,7 @@
 .portal-school-heading p { color: var(--natija-muted); margin: 0; }
 .portal-lookup { max-width: 760px; padding: 0; }
 .portal-lookup h2 { font-size: 18px; font-weight: 600; color: var(--natija-primary); border-bottom: 1px solid var(--natija-border); padding: 14px 20px; margin: 0; }
-.portal-lookup > p, .portal-lookup > details { margin: 12px 20px; }
+.portal-lookup > p { margin: 12px 20px; }
 .portal-lookup form { padding: 4px 24px 16px; }
 .lookup-row { display: grid; grid-template-columns: 180px minmax(0, 1fr); gap: 0 16px; align-items: center; margin-bottom: 12px; }
 .lookup-row .form-label { font-weight: 600; margin: 0; }
@@ -37,3 +37,9 @@
     .lookup-row > p { grid-column: 1; }
     .portal-lookup form { padding: 4px 16px 16px; }
 }
+
+.portal-home .portal-header { background: var(--natija-surface); padding: 8px 12px 12px; }
+.portal-results-content { max-width: 760px; margin-inline: auto; }
+.portal-samples { margin: 12px 0; padding: 10px 12px; border: 1px solid var(--natija-border); border-radius: var(--natija-radius); }
+.portal-samples summary { cursor: pointer; color: var(--natija-muted); }
+.portal-home .portal-footer { text-align: center; }

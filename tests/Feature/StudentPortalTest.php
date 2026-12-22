@@ -21,4 +21,22 @@ class StudentPortalTest extends TestCase
         $this->app['env'] = 'production';
         $this->get('/results')->assertNotFound();
     }
+
+    public function test_root_and_result_page_share_result_first_structure(): void
+    {
+        foreach (['/', '/results'] as $url) {
+            $response = $this->get($url)->assertOk()
+                ->assertSee('Padmakanya Secondary School')
+                ->assertSee('Examination and Result Management System')
+                ->assertSee('Powered by')->assertSee('images/branding/natija-logo-compact.png', false)
+                ->assertSee('No login or account registration is required.');
+            $html = $response->getContent();
+            $header = explode('</header>', explode('<header', $html)[1])[0];
+            $this->assertStringContainsString('Staff Login', $header);
+            $this->assertStringNotContainsString('Student results', $header);
+            $this->assertStringNotContainsString('Padmakanya', $header);
+            $this->assertMatchesRegularExpression('/<details class="portal-samples small">/', $html);
+            $this->assertGreaterThan(strpos($html, '</form>'), strpos($html, '<details'));
+        }
+    }
 }

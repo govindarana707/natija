@@ -1,5 +1,12 @@
 # Admin frontend preview
 
+Public result refinement: `/` and `/results` share the result-first page with actual
+logo, Staff Login at right, centered school heading, white bordered header and
+Powered by NATIJA footer. Lookup, feedback and result summary share a 760px maximum
+width. Synthetic examples sit in a collapsed local/testing-only section outside
+the lookup panel. Existing validation, mock snapshots and marksheet preview remain.
+Focused route/state tests, Pint, build and diff checks passed; no visual checks.
+
 Root entry: `/` shows a minimal NATIJA homepage in local/testing and returns 404
 elsewhere. The homepage embeds the shared examination/symbol/DOB lookup and
 marksheet preview without login or registration. Its compact horizontal form,

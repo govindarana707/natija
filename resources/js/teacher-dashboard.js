@@ -9,8 +9,8 @@ if (root) {
     root.querySelector('[data-teacher-empty]').hidden = preview.assigned.length > 0;
     preview.work.forEach(item => {
         const tr = row(root.querySelector('[data-teacher-work]'), [item.exam.name, `${item.assignment.class} / ${item.assignment.section}`, item.assignment.name, item.status]);
-        const button = document.createElement('button'); button.type = 'button'; button.className = 'btn btn-sm btn-outline-primary'; button.textContent = item.pending ? 'Enter Marks (Pending UI)' : 'View (Pending UI)';
-        button.dataset.bsToggle = 'modal'; button.dataset.bsTarget = '#preview-notice'; button.dataset.previewTitle = 'Teacher marks entry module pending'; tr.insertCell().append(button);
+        const link = document.createElement('a'); link.className = 'btn btn-sm btn-outline-primary'; link.textContent = item.pending ? 'Enter Marks' : 'View Marks';
+        link.href = root.dataset.marksUrl; tr.insertCell().append(link);
     });
     if (!preview.work.length) row(root.querySelector('[data-teacher-work]'), ['No examination work for these assignments.']);
 }

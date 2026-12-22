@@ -4,7 +4,7 @@
 @section('sidebar')<x-teacher.sidebar />@endsection
 @section('staff-header')<x-admin.header :school="$preview['school']" :year="$preview['year']" role="Teacher" :dashboard="route('teacher.dashboard')" />@endsection
 @section('content')
-<div data-teacher-dashboard>
+<div data-teacher-dashboard data-marks-url="{{ route('teacher.marks-entry') }}">
     <div class="dashboard-heading"><div><h1 class="page-title">Teacher Dashboard</h1><p class="page-subtitle" data-teacher-name>Loading synthetic teacher assignments…</p></div></div>
     <section class="statistics-bar" aria-label="Teacher mock work overview">
         @foreach (['assignments' => 'Assigned classes / subjects', 'pending' => 'Pending entries', 'drafts' => 'Drafts', 'submitted' => 'Submitted entries'] as $key => $label)
@@ -20,7 +20,7 @@
         <p class="small text-secondary mt-2 mb-0">Counts describe assignment/examination entries. Draft and submission previews have no stored records.</p>
     </x-admin.panel>
     <x-admin.panel title="Pending teacher modules" heading-id="teacher-pending-heading" class="mt-3">
-        <p class="small mb-0">Marks Entry, Submitted Marks and My Profile pages are pending. Their menu controls show a preview notice; no administrative access or marks writes are provided.</p>
+        <p class="small mb-0">Submitted Marks and My Profile pages are pending. Their menu controls show a preview notice; no administrative access or marks writes are provided.</p>
     </x-admin.panel>
     <noscript><p>Enable JavaScript to display existing synthetic assignment fixtures.</p></noscript>
 </div>

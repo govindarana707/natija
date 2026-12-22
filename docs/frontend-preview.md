@@ -1,5 +1,16 @@
 # Admin frontend preview
 
+F13.3: `/teacher/marks-entry` reuses the shared admin marks form, component limits,
+validation and participant fixtures. Selections are restricted in the mock UI to
+Anita Thapa's assigned examination/class/section/subject. Progress and drafts stay
+in page memory. Submit validates all rows, asks confirmation and locks that scope
+until refresh; missing, invalid and cross-assignment submissions are rejected.
+Dashboard actions and active sidebar navigation connect to the page. No actual
+authorization, persistence, grading or official submission is implemented.
+Validation: 43 Laravel tests (315 assertions), 46 Node tests, build, JS syntax,
+Pint and diff checks passed. An initial route check raced Vite's manifest replacement;
+the full suite passed after the build completed. No browser or visual checks.
+
 F13.2: `/teacher/classes` lists the existing preview teacher's assignments with
 session/class filters, assignment count and empty states. Student totals count
 distinct active enrollments matching session/class/section and existing identity

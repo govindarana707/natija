@@ -33,4 +33,9 @@ class AcademicSession extends Model
     {
         return $this->hasMany(Enrollment::class, 'session_id');
     }
+
+    public function examinations(): HasMany
+    {
+        return $this->hasMany(Examination::class, 'session_id');
+    }
 }

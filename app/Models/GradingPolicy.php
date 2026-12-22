@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class GradingPolicy extends Model
 {
@@ -27,5 +28,10 @@ class GradingPolicy extends Model
     public function approvedBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'approved_by');
+    }
+
+    public function examClasses(): HasMany
+    {
+        return $this->hasMany(ExamClass::class, 'grading_policy_id');
     }
 }

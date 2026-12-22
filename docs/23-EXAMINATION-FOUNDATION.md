@@ -28,3 +28,26 @@ freeze and unrelated files remain unchanged; no development migrations are run.
 
 Prerequisite verification: 2 isolated MySQL tests / 40 assertions passed; Pint,
 syntax and diff checks passed. No grading bands or live data writes.
+
+## Examination scopes
+
+000500 adds exam_types, examinations and exam_classes, with typed/cast models and
+session/type/class/policy relationships. Codes are globally unique EXM###### with
+nonzero suffix; normalized names are unique per session. Composite keys align all
+participating classes with the same session and examination. No code allocator.
+
+The symbol-year update guard preserves the year/lock once explicitly locked; the
+later first-symbol transaction must set that lock for either allocation mode.
+Referenced policy content/approval metadata cannot be changed; status lifecycle
+validation and grading-band completeness remain future services.
+
+Two explicit CHECKs cover already-approved dictionary/dependency requirements:
+ck_exam_classes_confirmation_pair enforces the paired nullable actor/time, and
+ck_exam_classes_publication_pending temporarily requires a NULL publication pointer.
+The future publication migration must replace the latter atomically with the exact
+fk_exam_classes_5 composite FK. It must not leave an unconstrained pointer or clear
+an existing valid publication on ordinary source changes. No Publication model or
+publishing behavior is implemented.
+
+Scope verification: 3 isolated MySQL tests / 104 assertions; Pint, syntax and
+diff checks passed. Rollback refuses populated examination tables before DDL.

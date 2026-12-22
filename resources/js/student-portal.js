@@ -10,9 +10,11 @@ if (root) {
     const feedback = root.querySelector('[data-lookup-feedback]');
     let currentSheet = null;
     function clearResult() {
-        currentSheet = null; root.querySelector('[data-portal-result]').hidden = true;
+        currentSheet = null; document.body.classList.remove('portal-marksheet-print');
+        root.querySelector('[data-lookup-panel]').hidden = false;
+        root.querySelector('[data-portal-pdf-feedback]').textContent = '';
         root.querySelector('[data-portal-marksheet]').hidden = true; renderMarksheetPreview(root, null);
-        for (const key of ['student', 'total', 'gpa', 'status']) root.querySelector(`[data-portal-${key}]`).textContent = '';
+
     }
     function clearErrors() {
         for (const [key, input] of Object.entries(fields)) { input.setAttribute('aria-invalid', 'false'); root.querySelector(`#lookup-${key}-error`).textContent = ''; }
@@ -28,9 +30,9 @@ if (root) {
         const invalid = Object.keys(result.errors)[0]; if (invalid) fields[invalid].focus();
         if (result.state !== 'published') return;
         currentSheet = result.sheet; renderMarksheetPreview(root, currentSheet);
-        root.querySelector('[data-portal-result]').hidden = false;
-        const values = { student: `${currentSheet.student.id} / ${currentSheet.student.name}`, total: currentSheet.total, gpa: `${currentSheet.gpa} (mock)`, status: currentSheet.result };
-        Object.entries(values).forEach(([key, value]) => { root.querySelector(`[data-portal-${key}]`).textContent = value; });
+        root.querySelector('[data-lookup-panel]').hidden = true;
+        root.querySelector('[data-portal-marksheet]').hidden = false;
+        document.body.classList.add('portal-marksheet-print');
     });
     form.addEventListener('input', () => { clearResult(); clearErrors(); feedback.textContent = ''; });
     fields.exam.addEventListener('change', () => { clearResult(); clearErrors(); feedback.textContent = ''; });
@@ -39,9 +41,12 @@ if (root) {
         fields.exam.value = String(example.examId); fields.symbol.value = example.symbol; fields.dob.value = example.dob;
         clearResult(); clearErrors(); feedback.textContent = 'Synthetic example loaded. Select View Result to preview the response.';
     });
-    root.querySelector('[data-view-portal-marksheet]').addEventListener('click', () => {
-        if (!currentSheet || currentSheet.publication !== 'Published') return;
-        root.querySelector('[data-portal-marksheet]').hidden = false;
+    root.querySelector('[data-print-portal]').addEventListener('click', () => { if (currentSheet) window.print(); });
+    root.querySelector('[data-pdf-portal]').addEventListener('click', () => {
+        if (currentSheet) root.querySelector('[data-portal-pdf-feedback]').textContent = 'PDF preview only. No PDF file is generated or downloaded.';
+    });
+    root.querySelector('[data-search-again]').addEventListener('click', () => {
+        clearResult(); clearErrors(); feedback.textContent = ''; fields.symbol.value = ''; fields.dob.value = ''; fields.symbol.focus();
     });
     window.addEventListener('pagehide', () => { fields.symbol.value = ''; fields.dob.value = ''; clearResult(); });
 }

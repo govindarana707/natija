@@ -12,7 +12,7 @@
 .marksheet-table td, .marksheet-table th { padding: 6px; border-color: var(--natija-border); }
 .marksheet-table tbody th { font-weight: 400; }
 .marksheet-table td:nth-child(n+3), .marksheet-table thead th:nth-child(n+3) { text-align: right; }
-.marksheet-summary { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin: 16px 0; padding: 10px 0; border-block: 1px solid var(--natija-border); font-size: 12px; }
+.marksheet-summary { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin: 16px 0; padding: 10px 0; border-block: 1px solid var(--natija-border); font-size: 12px; }
 .marksheet-summary dd { margin: 3px 0 0; font-weight: 600; }
 .marksheet-disclaimer { font-size: 11px; line-height: 1.5; margin: 12px 0; }
 @media (max-width: 575.98px) {
@@ -36,4 +36,22 @@
     .marksheet-table thead { display: table-header-group; }
     .marksheet-table tr, .marksheet-summary, .marksheet-info > div { break-inside: avoid; }
     .marksheet-school, .marksheet-disclaimer { break-inside: avoid; }
+}
+
+.marksheet-school-logo { object-fit: contain; margin-bottom: 8px; }
+.marksheet-table td:nth-child(3), .marksheet-table td:nth-child(4), .marksheet-summary dd { font-variant-numeric: tabular-nums; }
+.marksheet-signatures { display: flex; justify-content: space-between; gap: 32px; margin: 40px 0 20px; font-size: 12px; }
+.marksheet-signatures span { border-top: 1px solid var(--natija-border); padding: 6px 16px 0; text-align: center; }
+@media (max-width: 575.98px) { .marksheet-summary { grid-template-columns: 1fr 1fr; } }
+@media print {
+    .portal-marksheet-print { background: white; }
+    .portal-marksheet-print .portal-public-header, .portal-marksheet-print .portal-school-heading,
+    .portal-marksheet-print .portal-guidance, .portal-marksheet-print .portal-footer,
+    .portal-marksheet-print .portal-samples, .portal-marksheet-print .portal-feedback,
+    .portal-marksheet-print .marksheet-controls, .portal-marksheet-print .skip-link,
+    .portal-marksheet-print #portal-content > p, .portal-marksheet-print [data-lookup-panel] { display: none !important; }
+    .portal-marksheet-print .portal-shell, .portal-marksheet-print .portal-results-content { max-width: none; margin: 0; padding: 0; }
+    .portal-marksheet-print .marksheet-paper { page: natija-marksheet; width: auto; max-width: none; min-height: 0; margin: 0; padding: 0; border: 0; }
+    .marksheet-summary { grid-template-columns: repeat(4, 1fr); }
+    .marksheet-signatures { break-inside: avoid; }
 }

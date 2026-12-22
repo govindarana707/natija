@@ -1,5 +1,15 @@
 # Admin frontend preview
 
+Marksheet refinement: successful student lookup shows one shared A4 portrait sheet
+with identity/enrollment fields, existing mock symbol, bordered marks table, totals,
+GPA/status and unsigned teacher/principal placeholders. Print, PDF Preview (message
+only) and Search Again sit outside the sheet. Print CSS excludes portal controls.
+No configured school address/logo or authored percentage currently exists: optional
+profile props are supported and percentage reads "Not provided"; no results are
+calculated. Existing fixtures and local/testing restrictions remain unchanged.
+Focused Laravel tests, Node regression tests, syntax, Pint and build checks passed;
+no browser/visual checks performed.
+
 Public header: full-width white background and bottom border, outside the padded
 page shell. Inner content retains the centered 1000px container; desktop height
 is 64px including border, with flexible mobile height. Form/content unchanged.

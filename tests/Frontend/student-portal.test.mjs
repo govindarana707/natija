@@ -10,6 +10,8 @@ test('only the published synthetic snapshot returns a result and marksheet', () 
     assert.equal(result.sheet.student.id, 'STU-0006');
     assert.equal(result.sheet.publication, 'Published');
     assert.equal(result.sheet.total, '711 / 900');
+    assert.equal(result.sheet.symbol, 'MOCK-000006');
+    assert.equal(result.sheet.percentage, undefined);
 });
 test('wrong symbol and wrong DOB use the same generic published lookup failure', () => {
     const request = example('published');

@@ -20,7 +20,7 @@ class ExampleTest extends TestCase
                 ->assertSee('administrators and teachers only')
                 ->assertSee('Padmakanya Secondary School')->assertSee('data-lookup-form', false)
                 ->assertSee('images/branding/natija-logo-compact.png', false)
-                ->assertSee('View Marksheet Preview');
+                ->assertSee('Search Again')->assertSee('PDF Preview');
             $this->get('/results')->assertOk()->assertSee('Symbol Number')->assertSee('Date of Birth (AD)');
         }
     }

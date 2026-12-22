@@ -10,7 +10,7 @@
         <p class="small" role="status" aria-live="polite" data-marksheet-feedback></p>
     </div>
     <p class="small text-secondary marksheet-empty" data-marksheet-empty>No authored marksheet exists for this selection.</p>
-    <x-marksheet-preview :school="$preview['school']" />
+    <x-marksheet-preview :school="$preview['school']" :address="$preview['schoolAddress'] ?? null" :logo="$preview['schoolLogo'] ?? null" />
     <noscript><p>Enable JavaScript to load an authored mock marksheet.</p></noscript>
 </div>
 @endsection

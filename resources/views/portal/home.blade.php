@@ -16,7 +16,7 @@
     <h1>{{ $preview['school'] }}</h1>
     <p>Examination and Result Management System</p>
 </div>
-<x-result-lookup :school="$preview['school']" />
+<x-result-lookup :school="$preview['school']" :address="$preview['schoolAddress'] ?? null" :logo="$preview['schoolLogo'] ?? null" />
 <p class="portal-guidance">Enter your examination, symbol number and date of birth to view your result and marksheet. No login or account registration is required.</p>
 <p class="small text-secondary text-center">Staff login is for administrators and teachers only.</p>
 @endsection

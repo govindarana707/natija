@@ -12,7 +12,8 @@ class MarksheetsTest extends TestCase
 
         $this->get('/admin/marksheets')->assertOk()->assertSee('NOT AN OFFICIAL MARKSHEET')
             ->assertSee('PDF Download (Preview Only)')->assertSee('Print Mock Marksheet')
-            ->assertSee('Padmakanya Secondary School')->assertSee('GPA (mock)');
+            ->assertSee('Padmakanya Secondary School')->assertSee('GPA')
+            ->assertSee('Percentage')->assertSee('Class Teacher')->assertSee('Principal');
     }
 
     public function test_marksheet_preview_is_unavailable_in_production(): void

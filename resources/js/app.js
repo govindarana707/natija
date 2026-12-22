@@ -16,6 +16,7 @@ import './login-preview';
 import './teacher-dashboard';
 import './teacher-classes';
 import './teacher-submissions';
+import './teacher-profile';
 import './student-portal';
 import Offcanvas from 'bootstrap/js/dist/offcanvas';
 import 'bootstrap/js/dist/collapse';

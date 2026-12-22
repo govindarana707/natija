@@ -14,7 +14,7 @@ class TeacherDashboardTest extends TestCase
             $response = $this->get('/teacher/dashboard')->assertOk()->assertSee('Teacher Dashboard')
                 ->assertSee('My Classes &amp; Subjects', false)->assertSee('Marks Entry')
                 ->assertSee('Submitted Marks')->assertSee('My Profile')->assertSee('Logout')
-                ->assertSee('Pending teacher modules')->assertSee('images/branding/natija-logo-compact.png', false);
+                ->assertSee('Preview limitations')->assertSee('images/branding/natija-logo-compact.png', false);
             $html = $response->getContent();
             $this->assertStringNotContainsString('/admin/', $html);
             $this->assertStringNotContainsString('Administrator', $html);

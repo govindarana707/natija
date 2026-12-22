@@ -1,5 +1,17 @@
 # Admin frontend preview
 
+F13.5: `/teacher/profile` displays existing synthetic personal, assignment and
+account-preview details read-only. No missing employment facts or real account
+credentials are invented. Change Password provides three visibility toggles and
+required/different-new-value/confirmation checks without defining a school password
+policy. Helpers receive boolean validation flags only; no passwords are stored,
+transmitted or compared with credentials. Values clear after attempts, Cancel and
+page exit. Sidebar navigation is active and dashboard pending text is updated.
+Checks: 11 focused Laravel tests (100 assertions), 60 Node tests, build, JS syntax,
+Pint and diff checks passed. No browser/visual checks. F13.4 was separately committed
+and pushed as 93405f2; fresh pre-F13.5 checks passed (4 Laravel tests/35 assertions,
+4 submission-state tests, build, syntax and Pint), and remote main was verified.
+
 F13.4: `/teacher/submitted-marks` lists assignment-scoped submission snapshots
 with examination/class/subject/status filters, count, date and read-only student
 details. The existing preview teacher has one configured scope, so Submitted,

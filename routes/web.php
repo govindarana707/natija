@@ -122,3 +122,9 @@ Route::get('/teacher/submitted-marks', function () {
 
     return view('teacher.submitted-marks', ['preview' => require resource_path('data/admin-preview.php')]);
 })->name('teacher.submitted-marks');
+
+Route::get('/teacher/profile', function () {
+    abort_unless(app()->environment(['local', 'testing']), 404);
+
+    return view('teacher.profile', ['preview' => require resource_path('data/admin-preview.php')]);
+})->name('teacher.profile');

@@ -19,8 +19,8 @@
         <div class="table-responsive"><table class="table table-sm align-middle mb-0"><thead><tr><th scope="col">Examination</th><th scope="col">Class / Section</th><th scope="col">Subject</th><th scope="col">Status</th><th scope="col">Action</th></tr></thead><tbody data-teacher-work></tbody></table></div>
         <p class="small text-secondary mt-2 mb-0">Counts describe assignment/examination entries. Draft and submission previews have no stored records.</p>
     </x-admin.panel>
-    <x-admin.panel title="Pending teacher modules" heading-id="teacher-pending-heading" class="mt-3">
-        <p class="small mb-0">My Profile is pending. Its menu control shows a preview notice; no administrative access or marks writes are provided. Submitted Marks contains separate alternative mock snapshots, not saved records from this dashboard or Marks Entry.</p>
+    <x-admin.panel title="Preview limitations" heading-id="teacher-pending-heading" class="mt-3">
+        <p class="small mb-0">Profile information is read-only and password changes are simulated. No administrative access or marks writes are provided. Submitted Marks contains separate alternative mock snapshots, not saved records from this dashboard or Marks Entry.</p>
     </x-admin.panel>
     <noscript><p>Enable JavaScript to display existing synthetic assignment fixtures.</p></noscript>
 </div>

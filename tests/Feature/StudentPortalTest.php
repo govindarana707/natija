@@ -12,7 +12,7 @@ class StudentPortalTest extends TestCase
 
         $this->get('/results')->assertOk()->assertSee('View Examination Result')
             ->assertSee('Symbol Number')->assertSee('Date of Birth (AD)')
-            ->assertSee('Search Again')->assertSee('PDF Preview')->assertSee('NOT AN OFFICIAL MARKSHEET');
+            ->assertSee('Search Again')->assertSee('Download PDF')->assertSee('NOT AN OFFICIAL MARKSHEET');
     }
 
     public function test_student_portal_is_local_only_and_has_no_verification_endpoint(): void
@@ -37,6 +37,9 @@ class StudentPortalTest extends TestCase
             $this->assertStringNotContainsString('data-portal-result', $html);
             $this->assertStringContainsString('Class Teacher', $html);
             $this->assertStringContainsString('data-print-portal', $html);
+            $this->assertSame(1, preg_match_all('/<button\b[^>]*\bdata-pdf-portal\b[^>]*>/', $html));
+            $this->assertStringContainsString('generation pending', $html);
+            $this->assertLessThan(strpos($html, '<article class="marksheet-paper"'), strpos($html, 'data-pdf-portal'));
             $header = explode('</header>', explode('<header', $html)[1])[0];
             $this->assertStringContainsString('Staff Login', $header);
             $this->assertStringNotContainsString('Student results', $header);

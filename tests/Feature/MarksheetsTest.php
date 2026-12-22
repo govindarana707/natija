@@ -11,7 +11,7 @@ class MarksheetsTest extends TestCase
         config(['database.default' => 'unconfigured']);
 
         $this->get('/admin/marksheets')->assertOk()->assertSee('NOT AN OFFICIAL MARKSHEET')
-            ->assertSee('PDF Download (Preview Only)')->assertSee('Print Mock Marksheet')
+            ->assertSee('Download PDF')->assertSee('generation pending')->assertSee('Print Mock Marksheet')
             ->assertSee('Padmakanya Secondary School')->assertSee('GPA')
             ->assertSee('Percentage')->assertSee('Class Teacher')->assertSee('Principal');
     }

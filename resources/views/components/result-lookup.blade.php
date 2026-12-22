@@ -15,10 +15,10 @@
     @endif
     <p class="small portal-feedback" role="status" aria-live="polite" data-lookup-feedback>Select an examination and enter synthetic details to preview a lookup.</p>
     <div data-portal-marksheet hidden>
-        <div class="marksheet-controls d-flex flex-wrap gap-2 mb-2">
+        <div class="marksheet-controls marksheet-toolbar d-flex flex-wrap gap-2 mb-2">
             <button type="button" class="btn btn-sm btn-primary" data-print-portal>Print</button>
-            <button type="button" class="btn btn-sm btn-outline-primary" data-pdf-portal>PDF Preview</button>
             <button type="button" class="btn btn-sm btn-outline-secondary" data-search-again>Search Again</button>
+            <x-marksheet-download data-pdf-portal />
         </div>
         <p class="small marksheet-controls" role="status" data-portal-pdf-feedback></p>
         <x-marksheet-preview :school="$school" :address="$address" :logo="$logo" />

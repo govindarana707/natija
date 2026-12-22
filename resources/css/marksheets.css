@@ -64,3 +64,5 @@
     .marksheet-summary { grid-template-columns: repeat(4, 1fr); }
     .marksheet-signatures { break-inside: avoid; }
 }
+
+.marksheet-toolbar { width: 210mm; max-width: 100%; margin-inline: auto; }

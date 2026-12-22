@@ -1,5 +1,11 @@
 # Admin frontend preview
 
+PDF control refinement: one compact primary Download PDF (Preview) button with
+download icon, right-aligned in a sheet-width toolbar on portal/admin marksheets.
+Existing preview handlers remain; no PDF is generated. Control is outside the
+printable article and hidden by existing print rules. Focused tests, build and
+formatter checks passed; no browser/visual checks performed.
+
 Marksheet alignment: compact inline label/value rows with aligned colons and
 semibold labels; subject names left-aligned, other table columns centered, with
 fixed column proportions, neutral headers and thin borders. Data and A4 rules

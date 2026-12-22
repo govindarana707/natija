@@ -31,6 +31,8 @@ class StudentPortalTest extends TestCase
                 ->assertSee('Powered by')->assertSee('images/branding/natija-logo-compact.png', false)
                 ->assertSee('No login or account registration is required.');
             $html = $response->getContent();
+            $this->assertLessThan(strpos($html, '<div class="portal-shell'), strpos($html, '<header class="portal-public-header'));
+            $this->assertStringContainsString('class="portal-header portal-header-inner"', $html);
             $header = explode('</header>', explode('<header', $html)[1])[0];
             $this->assertStringContainsString('Staff Login', $header);
             $this->assertStringNotContainsString('Student results', $header);

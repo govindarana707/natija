@@ -11,6 +11,7 @@
 </head>
 <body>
     <a href="#portal-content" class="skip-link btn btn-primary">Skip to content</a>
+    @yield('portal-full-width-header')
     <div class="portal-shell @yield('portal-class')">
         @section('portal-header')
         <header class="portal-header"><a class="portal-brand" href="{{ route('preview.home') }}"><x-branding.logo /><span>{{ $preview['school'] }}</span></a><nav aria-label="Portal navigation"><a href="{{ route('preview.login') }}">Staff login</a><a href="{{ route('preview.results') }}">Student results</a>@yield('portal-nav')</nav></header>

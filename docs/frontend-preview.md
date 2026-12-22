@@ -1,5 +1,11 @@
 # Admin frontend preview
 
+Public header: full-width white background and bottom border, outside the padded
+page shell. Inner content retains the centered 1000px container; desktop height
+is 64px including border, with flexible mobile height. Form/content unchanged.
+Verification: 7 focused route tests (80 assertions), Pint, build and diff checks
+passed. No browser or visual checks performed.
+
 Public result refinement: `/` and `/results` share the result-first page with actual
 logo, Staff Login at right, centered school heading, white bordered header and
 Powered by NATIJA footer. Lookup, feedback and result summary share a 760px maximum

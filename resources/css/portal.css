@@ -43,7 +43,7 @@
 .portal-home .portal-footer { text-align: center; }
 
 .portal-public-header { background: var(--natija-surface); border-bottom: 1px solid var(--natija-border); }
-.portal-public-header .portal-header-inner { max-width: 1000px; height: 63px; margin-inline: auto; padding: 0 16px; border: 0; }
+.portal-public-header .portal-header-inner { display: flex; justify-content: space-between; align-items: center; width: 100%; height: 63px; padding: 0 24px; border: 0; }
 @media (max-width: 575.98px) {
-    .portal-public-header .portal-header-inner { height: auto; min-height: 63px; padding-block: 8px; }
+    .portal-public-header .portal-header-inner { height: auto; min-height: 63px; padding: 8px 16px; }
 }

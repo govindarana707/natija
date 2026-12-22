@@ -1,5 +1,10 @@
 # Admin frontend preview
 
+Public header placement: inner flex container now spans full width with 24px
+desktop/16px mobile horizontal padding. Branding and Staff Login sit at opposite
+edges; header height, branding and main content container remain unchanged.
+Five focused tests (88 assertions), build and diff checks passed; no visual checks.
+
 Public header branding: original logo displayed at 42px height with automatic
 width, 20px semibold NATIJA wordmark and 8–10px gaps. Redundant subtitle/separator
 removed; 64px desktop header, centered container and page content preserved.

@@ -9,6 +9,7 @@
     <p class="small text-secondary" data-marks-context></p>
     <p class="small text-secondary">Blank is missing, not zero. Marking a student absent clears their marks. Components with a zero maximum are not applicable. Edits remain in memory across scope changes; refresh clears them.</p>
     @if ($teacher)
+    <x-marks-transfer />
     <dialog data-marks-confirm class="border rounded p-3" aria-labelledby="marks-confirm-heading">
         <h2 id="marks-confirm-heading" class="fs-6">Submit Marks preview?</h2>
         <p class="small">Confirm to make this selected assignment's marks read-only until refresh. No official submission or database write occurs.</p>

@@ -1,5 +1,17 @@
 # Admin frontend preview
 
+F13.3 Excel UI preview: teacher marks entry includes Export Sample (prefilled
+identity/blank applicable marks columns shown in a dialog) and Import Marks.
+Selected filenames are checked for .xls/.xlsx only; contents are never read or
+uploaded. Synthetic scenarios demonstrate valid/absent rows, duplicate/unknown IDs,
+scope/configuration mismatch, invalid/maximum marks and missing students. Validation
+matches exact Student IDs, ignores supplied names and blocks partial application.
+Apply revalidates the current editable scope, replaces table marks in memory and
+never saves/submits automatically. Submitted scopes disable both controls.
+Actual XLSX generation/parsing, persistence and server validation remain deferred.
+Checks: 7 focused Laravel tests (59 assertions), 52 Node tests, build, JS syntax,
+Pint and diff checks passed. No browser automation, screenshots or visual checks.
+
 F13.3: `/teacher/marks-entry` reuses the shared admin marks form, component limits,
 validation and participant fixtures. Selections are restricted in the mock UI to
 Anita Thapa's assigned examination/class/section/subject. Progress and drafts stay

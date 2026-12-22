@@ -6,3 +6,4 @@
 .marks-page td:last-child { min-width: 170px; }
 .marks-page [aria-invalid="true"] { border-color: #b42318; }
 .marks-page .form-check-input:checked { background-color: var(--natija-primary); border-color: var(--natija-primary); }
+.marks-transfer-dialog { width: min(900px, calc(100% - 32px)); max-height: calc(100dvh - 32px); overflow: auto; color: var(--natija-text); }

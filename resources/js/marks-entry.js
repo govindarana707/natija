@@ -3,6 +3,7 @@ import { catalog } from './assignment-mocks';
 import { selectMarksScope, markEntryKey, inspectMarkEntry, prepareMarksAction } from './marks-entry-state';
 
 import { teacherMarksChoices, createTeacherMarksPreview } from './teacher-marks-state';
+import { initializeMarksTransfer } from './marks-transfer';
 
 const root = document.querySelector('[data-marks-ui]');
 if (root) {
@@ -55,6 +56,7 @@ if (root) {
         const disabled = scope.readonly || !scope.configuration || !scope.rows.length || inspectMarkEntry({}, scope.configuration).errors.configuration;
         root.querySelector('[data-save-marks]').disabled = Boolean(disabled);
         root.querySelector('[data-submit-marks]').disabled = Boolean(disabled);
+        if (teacherMode) for (const control of root.querySelectorAll('[data-export-sample], [data-import-marks]')) control.disabled = Boolean(disabled);
     }
     function render() {
         const scope = currentScope();
@@ -138,6 +140,7 @@ if (root) {
     root.querySelector('[data-submit-marks]').addEventListener('click', () => action(true));
     root.querySelector('[data-marks-form]').addEventListener('submit', event => { event.preventDefault(); action(false); });
     if (teacherMode) {
+        initializeMarksTransfer(root, { currentScope, entries, render });
         const dialog = root.querySelector('[data-marks-confirm]');
         root.querySelector('[data-cancel-submit]').addEventListener('click', () => dialog.close());
         root.querySelector('[data-confirm-submit]').addEventListener('click', () => { dialog.close(); action(true, true); });

@@ -11,7 +11,9 @@ class TeacherMarksTest extends TestCase
         config(['database.default' => 'unconfigured']);
         $response = $this->get('/teacher/marks-entry')->assertOk()->assertSee('data-teacher-marks', false)
             ->assertSee('Save Draft')->assertSee('Submit Marks')->assertSee('Confirm Submit')
-            ->assertSee('Theory')->assertSee('Practical')->assertSee('Absent')->assertSee('Roll No.');
+            ->assertSee('Theory')->assertSee('Practical')->assertSee('Absent')->assertSee('Roll No.')
+            ->assertSee('Export Sample')->assertSee('Import Marks')->assertSee('Apply Marks')
+            ->assertSee('File contents are never read or uploaded')->assertSee('Synthetic validation scenario');
         $html = $response->getContent();
         $this->assertStringNotContainsString('/admin/', $html);
         $this->assertMatchesRegularExpression('/href="[^" ]*\/teacher\/marks-entry"[^>]*aria-current="page"/', $html);

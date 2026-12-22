@@ -1,5 +1,13 @@
 # Admin frontend preview
 
+F10.1: `/login` is a local/testing-only shared Admin/Teacher mock interface with
+identifier/password validation states and a visibility toggle. An explicit outcome
+selector demonstrates responses, not authentication. Password values are never passed
+to preview helpers, compared, transmitted, logged or persisted; the field is cleared
+after attempts/page exit. No session or access grant is created, and POST has no handler.
+Checks passed: 32 Laravel tests (155 assertions), 34 Node tests, build, Pint and JS
+syntax checks. No browser automation, screenshots or visual checks were performed.
+
 F09.2: examination settings derive example grade labels from an existing mock
 marksheet, with percentage bounds and GPA values intentionally unset. Users can edit
 the presentation rows; structural validation checks complete numeric rows, increasing

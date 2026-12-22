@@ -84,3 +84,9 @@ Route::get('/admin/settings', function () {
 
     return view('admin.settings', ['preview' => require resource_path('data/admin-preview.php')]);
 })->name('admin.settings');
+
+Route::get('/login', function () {
+    abort_unless(app()->environment(['local', 'testing']), 404);
+
+    return view('portal.login', ['preview' => require resource_path('data/admin-preview.php')]);
+})->name('preview.login');

@@ -6,6 +6,7 @@
 @import './results.css';
 @import './marksheets.css';
 @import './reports.css';
+@import './portal.css';
 
 body {
     margin: 0;

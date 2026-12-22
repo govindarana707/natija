@@ -1,0 +1,13 @@
+.portal-shell { max-width: 1000px; margin: 0 auto; padding: 16px; }
+.portal-header { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding-bottom: 12px; border-bottom: 1px solid var(--natija-border); }
+.portal-brand { display: flex; align-items: center; gap: 12px; color: var(--natija-text); text-decoration: none; font-weight: 600; }
+.portal-brand .branding-logo { width: 52px; height: 52px; object-fit: contain; }
+.portal-header nav { display: flex; flex-wrap: wrap; gap: 12px; font-size: 13px; }
+.portal-header a { color: var(--natija-primary); }
+.portal-form { max-width: 440px; margin: 24px auto; padding: 20px; border: 1px solid var(--natija-border); border-radius: var(--natija-radius); background: var(--natija-surface); }
+.portal-form h1 { font-size: var(--natija-heading-size); font-weight: 600; }
+.portal-form .form-label { font-size: 13px; margin-bottom: 4px; }
+.portal-form .btn { font-size: 13px; min-height: 32px; }
+.portal-footer { margin-top: 20px; padding-top: 12px; border-top: 1px solid var(--natija-border); color: var(--natija-muted); font-size: 12px; }
+.portal-form [aria-invalid="true"] { border-color: #b42318; }
+@media (max-width: 575.98px) { .portal-header { flex-direction: column; align-items: start; } .portal-form { margin: 16px auto; padding: 16px; } }

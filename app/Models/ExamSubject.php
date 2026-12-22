@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class ExamSubject extends Model
@@ -39,5 +40,10 @@ class ExamSubject extends Model
     public function schedule(): HasOne
     {
         return $this->hasOne(ExamSchedule::class);
+    }
+
+    public function participantSubjects(): HasMany
+    {
+        return $this->hasMany(ParticipantSubject::class, 'exam_subject_id');
     }
 }

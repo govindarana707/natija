@@ -44,4 +44,9 @@ class Examination extends Model
     {
         return $this->hasMany(ExamClass::class, 'exam_id');
     }
+
+    public function participants(): HasMany
+    {
+        return $this->hasMany(ExamParticipant::class, 'exam_id');
+    }
 }

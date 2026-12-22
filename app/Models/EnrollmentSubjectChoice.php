@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class EnrollmentSubjectChoice extends Model
 {
@@ -46,5 +47,10 @@ class EnrollmentSubjectChoice extends Model
     public function selectedBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'selected_by');
+    }
+
+    public function participantSubjects(): HasMany
+    {
+        return $this->hasMany(ParticipantSubject::class, 'choice_id');
     }
 }

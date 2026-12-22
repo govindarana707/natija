@@ -106,8 +106,8 @@ return new class extends Migration
         $db->unprepared("CREATE TRIGGER trg_grading_policies_referenced BEFORE UPDATE ON grading_policies FOR EACH ROW
             BEGIN
                 IF EXISTS (SELECT 1 FROM exam_classes WHERE grading_policy_id=OLD.id) AND
-                    (NOT (NEW.id <=> OLD.id) OR NOT (NEW.name <=> OLD.name) OR NEW.version <> OLD.version
-                    OR NOT (NEW.policy_contract <=> OLD.policy_contract) OR NEW.rounding_mode <> OLD.rounding_mode
+                    (NOT (NEW.id <=> OLD.id) OR NOT (CAST(NEW.name AS BINARY) <=> CAST(OLD.name AS BINARY)) OR NEW.version <> OLD.version
+                    OR NOT (NEW.policy_contract <=> OLD.policy_contract) OR NOT (CAST(NEW.rounding_mode AS BINARY) <=> CAST(OLD.rounding_mode AS BINARY))
                     OR NEW.display_places <> OLD.display_places OR NOT (NEW.approved_by <=> OLD.approved_by)
                     OR NOT (NEW.approved_at <=> OLD.approved_at)) THEN
                     SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Referenced grading policy content is immutable';

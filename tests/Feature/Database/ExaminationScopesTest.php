@@ -98,6 +98,7 @@ class ExaminationScopesTest extends ExaminationDatabaseTestCase
         $this->rejected(fn () => DB::table('exam_classes')->where('id', $id)->update(['current_publication_id' => 123]), 3819, 'ck_exam_classes_publication_pending');
         DB::table('exam_classes')->where('id', $id)->update(['roster_confirmed_by' => $actor, 'roster_confirmed_at' => '2026-07-01 01:00:00.123456']);
         $this->rejected(fn () => DB::table('grading_policies')->where('id', $row['grading_policy_id'])->update(['policy_contract' => '{"changed":true}']), 1644, 'Referenced grading policy content is immutable');
+        $this->rejected(fn () => DB::table('grading_policies')->where('id', $row['grading_policy_id'])->update(['name' => 'synthetic policy']), 1644, 'Referenced grading policy content is immutable');
         $this->rejected(fn () => DB::table('grading_policies')->where('id', $row['grading_policy_id'])->delete(), 1451, 'fk_exam_classes_3');
         $model = ExamClass::findOrFail($id);
         $this->assertSame(2, $model->examination->examClasses->count());

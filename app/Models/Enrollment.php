@@ -78,4 +78,9 @@ class Enrollment extends Model
     {
         return $this->hasMany(EnrollmentSubjectChoice::class, 'enrollment_id');
     }
+
+    public function examParticipants(): HasMany
+    {
+        return $this->hasMany(ExamParticipant::class, 'enrollment_id');
+    }
 }

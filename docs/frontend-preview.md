@@ -1,5 +1,15 @@
 # Admin frontend preview
 
+F13.1: `/teacher/dashboard` is local/testing-only, reusing the admin layout with
+teacher sidebar/header overrides and existing compact components. Anita Thapa
+(TCH-005) assignments supply Class 10/A Social Studies and one configured pending
+exam entry. Draft/submission counts are zero; no stored teacher marks are invented.
+Remaining teacher modules explicitly remain pending and open preview notices.
+Logout returns to login without session changes. A validated Teacher success mock
+reveals a dashboard preview link; no authentication or authorization is established.
+Automated route/state regression tests, Vite build, JS syntax, Pint and diff checks
+passed. No browser automation, screenshots or visual checks performed.
+
 Staff Login refinement: shared fluid public header with one Back to Results link,
 viewport-centered responsive 400px card, configured school name and primary Login
 button. Empty validation messages stay hidden until submission. Mock outcome options

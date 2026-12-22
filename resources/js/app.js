@@ -13,6 +13,7 @@ import './marksheets';
 import './settings';
 import './exam-settings';
 import './login-preview';
+import './teacher-dashboard';
 import './student-portal';
 import Offcanvas from 'bootstrap/js/dist/offcanvas';
 import 'bootstrap/js/dist/collapse';

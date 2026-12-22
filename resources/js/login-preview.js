@@ -7,6 +7,7 @@ if (root) {
     const password = root.querySelector('#login-password');
     const toggle = root.querySelector('[data-toggle-password]');
     const feedback = root.querySelector('[data-login-feedback]');
+    const teacherLink = root.querySelector('[data-teacher-preview-link]');
     function hidePassword() { password.type = 'password'; toggle.textContent = 'Show'; toggle.setAttribute('aria-pressed', 'false'); }
     toggle.addEventListener('click', () => {
         const show = password.type === 'password'; password.type = show ? 'text' : 'password';
@@ -21,8 +22,9 @@ if (root) {
             root.querySelector(`#login-${key}-error`).textContent = result.errors[key] ?? '';
         }
         feedback.textContent = result.message;
+        teacherLink.hidden = !(result.ok && root.querySelector('#login-outcome')?.value === 'teacher');
         if (result.errors.identifier) identifier.focus(); else if (result.errors.password) password.focus();
     });
-    form.addEventListener('input', () => { feedback.textContent = ''; });
+    root.addEventListener('input', () => { feedback.textContent = ''; teacherLink.hidden = true; });
     window.addEventListener('pagehide', () => { password.value = ''; hidePassword(); });
 }

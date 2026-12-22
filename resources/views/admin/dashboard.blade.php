@@ -7,8 +7,8 @@
             <p class="page-subtitle">{{ $preview['examinations'][$preview['activeExamination']]['name'] }} ({{ $preview['year'] }}) — Marks entry in progress.</p>
         </div>
         <div class="dashboard-actions">
-            <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#preview-notice" data-preview-title="Enter Marks">Enter Marks</button>
-            <button type="button" class="btn btn-outline-primary" data-bs-toggle="modal" data-bs-target="#preview-notice" data-preview-title="Generate Result">Generate Result</button>
+            <a class="btn btn-primary" href="{{ route('admin.marks-entry') }}">Enter Marks</a>
+            <a class="btn btn-outline-primary" href="{{ route('admin.results') }}">Generate Result</a>
         </div>
     </div>
 
@@ -46,7 +46,7 @@
                 <ul class="pending-list">
                     @foreach ($preview['pendingWork'] as $task)
                         <li>
-                            <button type="button" data-bs-toggle="modal" data-bs-target="#preview-notice" data-preview-title="{{ $task['label'] }}">{{ $task['label'] }}</button>
+                            <a href="{{ $task['action'] === 'marks' ? route('admin.marks-entry') : route('admin.results').'#review' }}">{{ $task['label'] }}</a>
                             <span class="work-detail">@if ($task['action'] === 'marks'){{ $preview['examinations'][$task['examination']]['completed'] }}/{{ $preview['examinations'][$task['examination']]['total'] }} subjects @else Pending @endif</span>
                         </li>
                     @endforeach

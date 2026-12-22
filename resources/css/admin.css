@@ -62,8 +62,8 @@
 .pending-list, .activity-list { margin: 0; padding: 0; list-style: none; }
 .pending-list li { display: flex; align-items: center; gap: 10px; min-height: 42px; padding: 8px 0; border-bottom: 1px solid #edf0f3; }
 .pending-list li:last-child { border: 0; padding-bottom: 0; }
-.pending-list button { padding: 0; border: 0; background: none; color: var(--natija-text); font-size: 13px; text-align: left; line-height: 1.4; }
-.pending-list button:hover { color: var(--natija-primary); text-decoration: underline; }
+.pending-list a { color: var(--natija-text); font-size: 13px; text-align: left; line-height: 1.4; text-decoration: none; }
+.pending-list a:hover { color: var(--natija-primary); text-decoration: underline; }
 .work-detail { margin-left: auto; white-space: nowrap; color: var(--natija-muted); font-size: 12px; }
 .activity-list li { display: flex; align-items: start; gap: 12px; padding: 10px 0; border-bottom: 1px solid #edf0f3; }
 .activity-list li:last-child { border: 0; padding-bottom: 0; }

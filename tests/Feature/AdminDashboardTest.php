@@ -24,6 +24,18 @@ class AdminDashboardTest extends TestCase
         $this->get('/admin/dashboard')->assertNotFound();
     }
 
+    public function test_dashboard_actions_link_to_existing_previews(): void
+    {
+        $this->get('/admin/dashboard')->assertOk()
+            ->assertSee('href="'.route('admin.marks-entry').'"', false)
+            ->assertSee('href="'.route('admin.results').'"', false)
+            ->assertSee('href="'.route('admin.results').'#review"', false)
+            ->assertDontSee('data-preview-title="Enter Marks"', false)
+            ->assertDontSee('data-preview-title="Generate Result"', false);
+        $this->get('/admin/marks-entry')->assertOk();
+        $this->get('/admin/results')->assertOk()->assertSee('id="review"', false);
+    }
+
     public function test_dashboard_shows_consistent_examination_work_without_a_database(): void
     {
         config(['database.default' => 'unconfigured']);

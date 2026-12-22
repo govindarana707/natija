@@ -6,6 +6,15 @@ use PHPUnit\Framework\TestCase;
 
 class AdminPreviewDataTest extends TestCase
 {
+    public function test_preview_source_separators_are_valid_utf8(): void
+    {
+        foreach (['admin/academic-sessions.blade.php', 'layouts/admin.blade.php'] as $file) {
+            $source = file_get_contents(__DIR__.'/../../resources/views/'.$file);
+            $this->assertSame(1, preg_match('//u', $source), $file);
+            $this->assertStringContainsString(' · ', $source);
+        }
+    }
+
     public function test_mock_progress_and_pending_tasks_match_their_examination_states(): void
     {
         $preview = require __DIR__.'/../../resources/data/admin-preview.php';

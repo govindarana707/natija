@@ -1,6 +1,6 @@
 @extends('layouts.admin')
 @section('title', 'Academic Sessions')
-@section('preview-note', 'Sample data · Changes last until this page is refreshed. Dates use AD; calendar and status rules remain pending approval.')
+@section('preview-note', 'Sample data Â· Changes last until this page is refreshed. Dates use AD; calendar and status rules remain pending approval.')
 @section('content')
 <div data-sessions-ui>
     <div class="dashboard-heading">

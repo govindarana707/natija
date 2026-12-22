@@ -9,3 +9,7 @@ F15.2: pending work now names configured Social Studies; activities use Anita's
 Class 10 Social Studies and Sita's Class 9 Mathematics assignments without claiming
 saved marks. Assignment/examination fixtures and illustrative aggregate counts are
 unchanged. Cross-fixture Node checks, dashboard/unit tests and Pint passed.
+
+F15.3: replaced the two invalid single-byte middle dots with UTF-8 middle dots in
+the shared admin layout and sessions preview note. Text/layout are unchanged.
+Strict UTF-8 decoding, regression tests, focused route tests and Pint passed.

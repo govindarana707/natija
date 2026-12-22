@@ -104,3 +104,9 @@ Route::get('/teacher/dashboard', function () {
 
     return view('teacher.dashboard', ['preview' => require resource_path('data/admin-preview.php')]);
 })->name('teacher.dashboard');
+
+Route::get('/teacher/classes', function () {
+    abort_unless(app()->environment(['local', 'testing']), 404);
+
+    return view('teacher.classes', ['preview' => require resource_path('data/admin-preview.php')]);
+})->name('teacher.classes');

@@ -1,5 +1,13 @@
 # Admin frontend preview
 
+F13.2: `/teacher/classes` lists the existing preview teacher's assignments with
+session/class filters, assignment count and empty states. Student totals count
+distinct active enrollments matching session/class/section and existing identity
+fixtures. Read-only page; no assignment management or write routes. Sidebar active
+states now distinguish Dashboard and My Classes & Subjects. Five focused Laravel
+tests (47 assertions), four Node tests, JS syntax, Pint, build and diff checks
+passed. No browser automation, screenshots or visual checks performed.
+
 F13.1: `/teacher/dashboard` is local/testing-only, reusing the admin layout with
 teacher sidebar/header overrides and existing compact components. Anita Thapa
 (TCH-005) assignments supply Class 10/A Social Studies and one configured pending

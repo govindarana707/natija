@@ -49,7 +49,7 @@ class AdminDashboardTest extends TestCase
             ->assertSee('7/9 (78%)')
             ->assertSee('Final Examination (2083) — Marks entry in progress.')
             ->assertSee('Verify results: Second Terminal (Class 9)')
-            ->assertSee('Enter marks: Class 10 – Science')
+            ->assertSee('Enter marks: Class 10 – Social Studies')
             ->assertDontSee('Notifications:')
             ->assertDontSee('Results awaiting verification.');
     }

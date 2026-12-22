@@ -4,3 +4,8 @@ F15.1: dashboard Enter Marks/Generate Result and pending-work actions now link t
 existing marks-entry/results previews (verification uses `#review`). No placeholder
 modal triggers remain on those actions. Focused dashboard tests and Pint passed.
 Frontend freeze remains pending; no browser or visual checks performed.
+
+F15.2: pending work now names configured Social Studies; activities use Anita's
+Class 10 Social Studies and Sita's Class 9 Mathematics assignments without claiming
+saved marks. Assignment/examination fixtures and illustrative aggregate counts are
+unchanged. Cross-fixture Node checks, dashboard/unit tests and Pint passed.

@@ -16,12 +16,12 @@ return [
         'first-terminal' => ['name' => 'First Terminal', 'class' => 'Class 9', 'type' => 'Term', 'completed' => 9, 'total' => 9, 'percentage' => 100, 'status' => 'published'],
     ],
     'pendingWork' => [
-        ['examination' => 'final', 'action' => 'marks', 'label' => 'Enter marks: Class 10 – Science'],
+        ['examination' => 'final', 'action' => 'marks', 'label' => 'Enter marks: Class 10 – Social Studies'],
         ['examination' => 'second-terminal', 'action' => 'verification', 'label' => 'Verify results: Second Terminal (Class 9)'],
     ],
     'activities' => [
-        ['text' => 'Sita Shrestha entered Final Examination marks for Class 10 – Mathematics.', 'time' => '2 hours ago'],
+        ['text' => 'Anita Thapa opened the Final Examination marks-entry preview for Class 10 – Social Studies.', 'time' => '2 hours ago'],
         ['text' => 'Administrator processed Second Terminal results for Class 9. Verification pending.', 'time' => 'Yesterday'],
-        ['text' => 'Ramesh Karki updated the Final Examination marks draft for Class 10 – Science.', 'time' => '2 days ago'],
+        ['text' => 'Sita Shrestha reviewed her Class 9 – Mathematics teaching assignment.', 'time' => '2 days ago'],
     ],
 ];

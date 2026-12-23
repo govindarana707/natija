@@ -78,4 +78,14 @@ class ExamClass extends Model
     {
         return $this->hasMany(ResultRun::class, 'exam_class_id');
     }
+
+    public function publications(): HasMany
+    {
+        return $this->hasMany(Publication::class, 'exam_class_id');
+    }
+
+    public function currentPublication(): BelongsTo
+    {
+        return $this->belongsTo(Publication::class, 'current_publication_id');
+    }
 }

@@ -46,4 +46,9 @@ class ExamSubject extends Model
     {
         return $this->hasMany(ParticipantSubject::class, 'exam_subject_id');
     }
+
+    public function marksBatches(): HasMany
+    {
+        return $this->hasMany(MarksBatch::class, 'exam_subject_id');
+    }
 }

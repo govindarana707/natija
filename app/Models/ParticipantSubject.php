@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class ParticipantSubject extends Model
 {
@@ -54,5 +55,10 @@ class ParticipantSubject extends Model
     public function choice(): BelongsTo
     {
         return $this->belongsTo(EnrollmentSubjectChoice::class, 'choice_id');
+    }
+
+    public function marksEntry(): HasOne
+    {
+        return $this->hasOne(MarksEntry::class, 'participant_subject_id');
     }
 }

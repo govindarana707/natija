@@ -55,4 +55,9 @@ class Cohort extends Model
     {
         return $this->hasMany(ExamParticipant::class, 'cohort_id');
     }
+
+    public function marksBatches(): HasMany
+    {
+        return $this->hasMany(MarksBatch::class, 'cohort_id');
+    }
 }

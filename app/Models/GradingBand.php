@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class GradingBand extends Model
 {
@@ -23,5 +24,10 @@ class GradingBand extends Model
     public function gradingPolicy(): BelongsTo
     {
         return $this->belongsTo(GradingPolicy::class);
+    }
+
+    public function subjectResults(): HasMany
+    {
+        return $this->hasMany(SubjectResult::class, 'threshold_band_id');
     }
 }

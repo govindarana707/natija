@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class ResultRun extends Model
 {
@@ -41,5 +42,10 @@ class ResultRun extends Model
     public function verifiedBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'verified_by');
+    }
+
+    public function studentResults(): HasMany
+    {
+        return $this->hasMany(StudentResult::class, 'result_run_id');
     }
 }

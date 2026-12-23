@@ -79,4 +79,9 @@ class ExamParticipant extends Model
     {
         return $this->hasOne(ParticipantSymbol::class, 'participant_id')->where('is_current', true);
     }
+
+    public function studentResults(): HasMany
+    {
+        return $this->hasMany(StudentResult::class, 'participant_id');
+    }
 }

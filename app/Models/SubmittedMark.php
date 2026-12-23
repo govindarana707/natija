@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class SubmittedMark extends Model
 {
@@ -59,5 +60,10 @@ class SubmittedMark extends Model
     public function lastEditor(): BelongsTo
     {
         return $this->belongsTo(User::class, 'last_editor_id');
+    }
+
+    public function subjectResults(): HasMany
+    {
+        return $this->hasMany(SubjectResult::class, 'submitted_mark_id');
     }
 }

@@ -67,4 +67,9 @@ class ParticipantSubject extends Model
     {
         return $this->hasMany(SubmittedMark::class, 'participant_subject_id');
     }
+
+    public function subjectResults(): HasMany
+    {
+        return $this->hasMany(SubjectResult::class, 'participant_subject_id');
+    }
 }

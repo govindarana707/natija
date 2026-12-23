@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class MarksEntry extends Model
 {
@@ -66,5 +67,10 @@ class MarksEntry extends Model
     public function lastModifiedBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'last_modified_by');
+    }
+
+    public function submittedMarks(): HasMany
+    {
+        return $this->hasMany(SubmittedMark::class, 'marks_entry_id');
     }
 }

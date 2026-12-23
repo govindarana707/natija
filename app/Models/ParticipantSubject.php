@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class ParticipantSubject extends Model
@@ -60,5 +61,10 @@ class ParticipantSubject extends Model
     public function marksEntry(): HasOne
     {
         return $this->hasOne(MarksEntry::class, 'participant_subject_id');
+    }
+
+    public function submittedMarks(): HasMany
+    {
+        return $this->hasMany(SubmittedMark::class, 'participant_subject_id');
     }
 }

@@ -53,4 +53,14 @@ class MarksBatch extends Model
     {
         return $this->hasMany(MarksEntry::class, 'batch_id');
     }
+
+    public function submissions(): HasMany
+    {
+        return $this->hasMany(MarksSubmission::class, 'batch_id');
+    }
+
+    public function currentSubmission(): BelongsTo
+    {
+        return $this->belongsTo(MarksSubmission::class, 'current_submission_id');
+    }
 }

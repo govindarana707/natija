@@ -39,4 +39,9 @@ class GradingPolicy extends Model
     {
         return $this->hasMany(GradingBand::class);
     }
+
+    public function resultRuns(): HasMany
+    {
+        return $this->hasMany(ResultRun::class, 'grading_policy_id');
+    }
 }

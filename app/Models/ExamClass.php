@@ -73,4 +73,9 @@ class ExamClass extends Model
     {
         return $this->hasMany(MarksBatch::class, 'exam_class_id');
     }
+
+    public function resultRuns(): HasMany
+    {
+        return $this->hasMany(ResultRun::class, 'exam_class_id');
+    }
 }

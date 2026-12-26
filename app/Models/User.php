@@ -49,12 +49,19 @@ class User extends Authenticatable
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'must_change_password' => 'boolean',
+            'temporary_password_expires_at' => 'immutable_datetime',
             'auth_version' => 'integer',
             'password_changed_at' => 'immutable_datetime',
             'disabled_at' => 'immutable_datetime',
             'created_at' => 'immutable_datetime',
             'updated_at' => 'immutable_datetime',
         ];
+    }
+
+    public function temporaryPasswordIsExpired(): bool
+    {
+        return $this->must_change_password && ($this->temporary_password_expires_at === null
+            || $this->temporary_password_expires_at->lessThanOrEqualTo(now()));
     }
 
     public function teacher(): HasOne

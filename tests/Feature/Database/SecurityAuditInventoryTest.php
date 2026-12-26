@@ -23,6 +23,7 @@ class SecurityAuditInventoryTest extends SecurityDatabaseTestCase
 
     public function test_complete_inventory_against_approved_dictionary_and_constraint_matrices(): void
     {
+        $this->migrateFile('2026_12_23_000100_add_temporary_password_expiry_to_users.php');
         $dictionary = file_get_contents(base_path('docs/19-DATABASE-SCHEMA-AND-RELATIONSHIP-DESIGN.md'));
         $contracts = file_get_contents(base_path('docs/20-DATABASE-CONSTRAINTS-AND-INTEGRITY-DESIGN.md'));
         preg_match_all('/^### \d+\. `([^`]+)`[^\n]*\n(.*?)(?=^### |\z)/ms', $dictionary, $sections, PREG_SET_ORDER);
@@ -88,7 +89,7 @@ class SecurityAuditInventoryTest extends SecurityDatabaseTestCase
         $this->assertSame(45, (clone $constraints)->where('CONSTRAINT_TYPE', 'PRIMARY KEY')->count());
         $this->assertSame(72, (clone $constraints)->where('CONSTRAINT_TYPE', 'UNIQUE')->count());
         $this->assertSame(83, (clone $constraints)->where('CONSTRAINT_TYPE', 'FOREIGN KEY')->count());
-        $this->assertSame(124, (clone $constraints)->where('CONSTRAINT_TYPE', 'CHECK')->where('ENFORCED', 'YES')->count());
+        $this->assertSame(125, (clone $constraints)->where('CONSTRAINT_TYPE', 'CHECK')->where('ENFORCED', 'YES')->count());
         $this->assertSame(28, DB::table('information_schema.triggers')->where('TRIGGER_SCHEMA', $database)->count());
         $this->assertSame(46, DB::table('information_schema.tables')->where('TABLE_SCHEMA', $database)->where('TABLE_TYPE', 'BASE TABLE')->count());
         preg_match_all('/`((?:uq_[a-z0-9_]+|failed_jobs_uuid_unique))\(([^)]+)\)`/', $contracts, $unique, PREG_SET_ORDER);

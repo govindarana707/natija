@@ -18,6 +18,14 @@ The retained starter failed_jobs UUID UQ and ten same-row dictionary couplings a
 aligned explicitly in document 20. They change neither table/column inventory nor
 approved academic policy. Operational/TX/business-policy gates below remain open.
 
+## B02.2 approved temporary-password amendment
+
+Owner approval adds nullable UTC `users.temporary_password_expires_at` and its same-row CHECK.
+Current inventory is **45 tables / 500 columns / 125 CHECKs**; PK/UQ/FK counts are unchanged.
+B01.5's 499-column/124-CHECK figures remain historical evidence. Issue/reset expiry is exactly
+24 hours after issuance; expiry at or before now, or NULL on a temporary account, fails closed.
+Permanent passwords require NULL expiry. No automatic account/expiry backfill is authorized.
+
 ## 1. Scope and source-of-truth hierarchy
 
 Latest explicit owner clarifications → approved D01–D10/A01–A11 → applicable AGENTS.md
@@ -152,6 +160,7 @@ contract. Same-row and service predicates are separated in B01.3; no DDL is exec
 | `role` | VARCHAR(10) | No | � | Admin or Teacher, exactly one |
 | `status` | VARCHAR(10) | No | 'Active' | Active or Disabled |
 | `must_change_password` | TINYINT(1) | No | 1 | Temporary/reset password first-login gate |
+| `temporary_password_expires_at` | DATETIME(6) | Yes | NULL | UTC temporary credential expiry; 24 hours after issuance/reset, NULL for permanent passwords |
 | `password_changed_at` | DATETIME(6) | Yes | NULL | UTC successful password update |
 | `auth_version` | BIGINT UNSIGNED | No | 1 | Session revocation epoch |
 | `disabled_at` | DATETIME(6) | Yes | NULL | Disable timestamp |

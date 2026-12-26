@@ -23,6 +23,13 @@ conflict. No existing index is renamed to make the documentation appear consiste
 Future authorization, transactions, algorithms and operational evidence are still
 required; constraint tests are not proof that these services exist.
 
+## B02.2 owner-approved amendment
+
+Current inventory: **45 tables / 500 columns / 125 enforced CHECKs**. The additional
+nullable UTC temporary-password expiry is approved explicitly for 24-hour issuance/reset,
+exact-boundary rejection and fail-closed missing expiry. No existing account is backfilled.
+The B01.5 counts above are historical. PK/UQ/FK counts and lock ordering are unchanged.
+
 ## 1. Enforcement layers and evidence boundaries
 
 - **DB:** typed/nullability/default fields, explicit PK/UQ/FK keys, STORED generated
@@ -336,6 +343,16 @@ predicates. Retain the FK protections and data-preserving rollback guards.
 
 Tables without a named predicate above rely on PK/UQ/FK/types/nullability and explicit
 TX/IMM contracts; this is intentional, not an implicit CHECK that reads parent data.
+
+### B02.2 temporary-password expiry
+
+| CHECK name | Table | Predicate |
+| --- | --- | --- |
+| `ck_users_temporary_expiry` | `users` | `must_change_password=1 OR temporary_password_expires_at IS NULL` |
+
+Expiry comparison with the current UTC instant is a service/middleware rule, not a
+time-dependent CHECK. Temporary NULL expiry is retained for pre-existing accounts but
+fails authentication closed. A successful permanent change clears expiry atomically.
 
 ## 5. Conditional uniqueness and composite alignment
 

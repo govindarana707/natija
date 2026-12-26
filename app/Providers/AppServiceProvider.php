@@ -2,10 +2,12 @@
 
 namespace App\Providers;
 
+use App\Authorization\AcademicRecordReads;
 use App\Authorization\StaffPermissions;
 use App\Http\Requests\StaffLoginRequest;
 use App\Models\TeacherAssignment;
 use App\Models\User;
+use App\Policies\AcademicRecordPolicy;
 use App\Policies\TeacherAssignmentPolicy;
 use App\Policies\UserPolicy;
 use App\Session\StaffDatabaseSessionHandler;
@@ -34,6 +36,10 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         Gate::policy(User::class, UserPolicy::class);
+        foreach (array_keys(AcademicRecordReads::FIELDS) as $resource) {
+            Gate::policy($resource, AcademicRecordPolicy::class);
+        }
+        Gate::define('read-academic-records', fn (User $actor, mixed $resource = null, mixed $scope = null): bool => AcademicRecordReads::canRead($actor, $resource, $scope));
         Gate::policy(TeacherAssignment::class, TeacherAssignmentPolicy::class);
         foreach (array_keys(StaffPermissions::ROLE_ABILITIES) as $ability) {
             Gate::define($ability, fn (User $user): bool => StaffPermissions::allows($user, $ability));

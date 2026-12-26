@@ -4,12 +4,23 @@ namespace App\Http\Controllers;
 
 use App\Authorization\AcademicRecordReads;
 use App\Http\Requests\AcademicSessionIndexRequest;
+use App\Http\Requests\StoreAcademicSessionRequest;
 use App\Models\AcademicSession;
 use App\Models\SchoolProfile;
+use App\Services\Academic\CreatePlannedSession;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\View\View;
 
 class AcademicSessionController extends Controller
 {
+    public function store(StoreAcademicSessionRequest $request, CreatePlannedSession $creator): RedirectResponse
+    {
+        abort_unless(app()->environment(['local', 'testing']), 404);
+        $creator->create($request->user()->id, $request->session()->get('staff_auth_version'), $request->validated());
+
+        return redirect()->route('admin.academic-sessions')->with('sessionCreated', 'Academic session created in Planned status.');
+    }
+
     public function index(AcademicSessionIndexRequest $request): View
     {
         // The surrounding staff portal still contains local/testing-only previews.

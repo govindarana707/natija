@@ -115,14 +115,14 @@ class AcademicRecordAuthorizationTest extends StaffLifecycleTestCase
             Cohort::class => ['id', 'class_offering_id', 'section_id'], SubjectOffering::class => ['id', 'class_offering_id', 'subject_id']];
     }
 
-    public function test_admin_has_explicit_record_reads_but_no_academic_mutations_or_global_bypass(): void
+    public function test_admin_has_explicit_reads_and_only_approved_session_creation_without_global_bypass(): void
     {
         foreach ($this->records as $resource => $record) {
             $this->assertTrue(Gate::forUser($this->admin)->allows('read-academic-records', [$resource]));
             $this->assertTrue(Gate::forUser($this->admin)->allows('view', [$record]));
             $this->assertNotNull(AcademicRecordReads::query($resource, $this->admin)->find($record->getKey()));
             foreach (['create', 'update', 'delete', 'forceDelete', 'restore'] as $ability) {
-                $this->assertFalse(Gate::forUser($this->admin)->allows($ability, $record));
+                $this->assertSame($resource === AcademicSession::class && $ability === 'create', Gate::forUser($this->admin)->allows($ability, $record));
                 $this->assertFalse(Gate::forUser($this->owner)->allows($ability, $record));
             }
         }

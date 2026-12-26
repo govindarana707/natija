@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Authorization\StaffPermissions;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -13,11 +14,14 @@ class EnsureStaffSession
     {
         $user = $request->user();
         $version = $request->session()->get('staff_auth_version');
-        if (! is_int($version) || ! $user || $user->status !== 'Active' || ! in_array($user->role, ['Admin', 'Teacher'], true)
+        $unsupported = $user && ! StaffPermissions::supported($user);
+        if (! is_int($version) || ! $user || $user->status !== 'Active' || $unsupported
             || $version !== $user->auth_version || $user->temporaryPasswordIsExpired()) {
             Auth::guard('web')->logout();
             $request->session()->invalidate();
             $request->session()->regenerateToken();
+
+            abort_if($unsupported, 403);
 
             return redirect()->route('preview.login');
         }

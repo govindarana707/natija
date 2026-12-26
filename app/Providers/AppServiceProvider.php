@@ -2,13 +2,17 @@
 
 namespace App\Providers;
 
+use App\Authorization\StaffPermissions;
 use App\Http\Requests\StaffLoginRequest;
+use App\Models\User;
+use App\Policies\UserPolicy;
 use App\Session\StaffDatabaseSessionHandler;
 use App\Validation\FailClosedPasswordVerifier;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Contracts\Validation\UncompromisedVerifier;
 use Illuminate\Http\Client\Factory;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 
@@ -27,6 +31,10 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        Gate::policy(User::class, UserPolicy::class);
+        foreach (array_keys(StaffPermissions::ROLE_ABILITIES) as $ability) {
+            Gate::define($ability, fn (User $user): bool => StaffPermissions::allows($user, $ability));
+        }
         RateLimiter::for('staff-login', fn (Request $request): array => [
             Limit::perMinute(5)->by('staff-identifier:'.hash('sha256', StaffLoginRequest::normalizeIdentifier($request->input('identifier')).'|'.$request->ip())),
             Limit::perMinute(20)->by('staff-ip:'.$request->ip()),

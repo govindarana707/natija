@@ -2,9 +2,26 @@
 
 **Status:** finalized documentation contract based on owner-approved D01–D10/A01–A11
 and the latest clarifications. **Schema source:** [B01.2](19-DATABASE-SCHEMA-AND-RELATIONSHIP-DESIGN.md),
-commit `4a4754f`. **45 tables / 499 columns; no implementation.**
-This file adds constraint, transaction, authorization and test contracts; it does
+commit `4a4754f`. **45 tables / 499 columns; current implementation evidence is recorded below.**
+The original B01.3 task added constraint, transaction, authorization and test contracts; it did
 not create migrations/models/triggers, modify data or revise the frozen frontend.
+
+## B01.5 semantic documentation alignment
+
+Original B01.3 no-implementation statements below describe that design task only.
+The implementation and current verification are recorded in
+[database completion](21-DATABASE-FOUNDATION-COMPLETION.md). Current schema inventory:
+45 approved tables / 499 columns / 45 PKs / 72 UQs / 83 FKs / 124 named CHECKs;
+the Laravel migration ledger is excluded. The original 114 CHECKs remain, with ten
+explicit dictionary-derived same-row couplings listed below. This alignment uses
+the B01.5 owner authorization; it introduces no academic rules or schema changes.
+
+The existing failed_jobs UUID key keeps its framework name failed_jobs_uuid_unique,
+as document 19 explicitly requires the starter table unchanged. Its columns and
+uniqueness are unchanged; the earlier uq_failed_jobs_1 spelling was a naming-only
+conflict. No existing index is renamed to make the documentation appear consistent.
+Future authorization, transactions, algorithms and operational evidence are still
+required; constraint tests are not proof that these services exist.
 
 ## 1. Enforcement layers and evidence boundaries
 
@@ -26,7 +43,7 @@ enforced. All future schema tests require a disposable MySQL database and separa
 Every listed UQ is required, not a non-unique FK workaround. Generated NULL guards
 permit many historical/inactive records but only the approved active scope. The
 framework's string primary keys are retained. Constraint naming: PK is PRIMARY;
-UQs use `uq_<table>_<ordinal>`, ordinal in listed order, all under MySQL's identifier limit.
+Domain UQs use `uq_<table>_<ordinal>`, ordinal in listed order, all under MySQL's identifier limit. The inherited failed_jobs UUID UQ retains its framework name.
 Do not create another identical index when an existing starter/PK/UQ index already covers it.
 
 | Table | PK | Required UQs |
@@ -75,7 +92,7 @@ Do not create another identical index when an existing starter/PK/UQ index alrea
 | `cache_locks` | `(key)` | None beyond PK |
 | `jobs` | `(id)` | None beyond PK |
 | `job_batches` | `(id)` | None beyond PK |
-| `failed_jobs` | `(id)` | `uq_failed_jobs_1(uuid)` |
+| `failed_jobs` | `(id)` | `failed_jobs_uuid_unique(uuid)` |
 
 ## 3. Final foreign-key matrix
 
@@ -294,6 +311,28 @@ migration DDL. These expressions have been reviewed structurally, not executed.
 | `ck_audit_events_actor_kind` | `audit_events` | `actor_kind IN ('Staff','System')` |
 | `ck_student_results_pass_gpa` | `student_results` | `result_status <> 'Pass' OR (weighted_grade_sum IS NOT NULL AND credit_sum IS NOT NULL AND gpa_display IS NOT NULL)` |
 | `ck_subject_results_complete_grade` | `subject_results` | `(result_status NOT IN ('Pass','NG')) OR (subject_obtained IS NOT NULL AND grade_code IS NOT NULL AND ((result_status='NG' AND grade_code='NG' AND grade_point IS NULL) OR (result_status='Pass' AND grade_code<>'NG' AND grade_point IS NOT NULL AND component_passed=1)))` |
+
+### B01.5 aligned dictionary predicates (114 baseline + 10 = 124)
+
+These are already-required dictionary/decision couplings, not new thresholds,
+calculation rules or workflow exceptions. B01.5 aligns their names explicitly:
+
+| CHECK name | Table | Predicate |
+| --- | --- | --- |
+| `ck_audit_events_staff_actor` | `audit_events` | `actor_kind<>'Staff' OR actor_id IS NOT NULL` |
+| `ck_exam_classes_confirmation_pair` | `exam_classes` | `(roster_confirmed_by IS NULL) = (roster_confirmed_at IS NULL)` |
+| `ck_exam_participants_roll_snapshot` | `exam_participants` | `roll_snapshot IS NULL OR REGEXP_LIKE(roll_snapshot,'^[1-9][0-9]{0,3}$','c')` |
+| `ck_grading_bands_ng_code` | `grading_bands` | `is_ng = (grade_code='NG')` |
+| `ck_marks_imports_cancel_actor_pair` | `marks_imports` | `(cancelled_by IS NULL) = (cancelled_at IS NULL)` |
+| `ck_marks_imports_versions` | `marks_imports` | `expected_draft_revision>=1 AND expected_configuration_revision>=1 AND expected_roster_revision>=1` |
+| `ck_marks_submissions_review_pair` | `marks_submissions` | `(reviewed_by IS NULL) = (reviewed_at IS NULL)` |
+| `ck_result_runs_verification_actor` | `result_runs` | `(verified_by IS NULL) = (verified_at IS NULL)` |
+| `ck_result_runs_verified_source` | `result_runs` | `verified_source_revision IS NULL OR verified_source_revision=source_revision` |
+| `ck_student_results_unfinished_gpa` | `student_results` | `result_status NOT IN ('Incomplete','Invalid') OR gpa_display IS NULL` |
+
+Temporary NULL-pointer CHECKs used during dependency staging are absent once the
+scoped current-submission/current-publication FKs exist; they are not final schema
+predicates. Retain the FK protections and data-preserving rollback guards.
 
 Tables without a named predicate above rely on PK/UQ/FK/types/nullability and explicit
 TX/IMM contracts; this is intentional, not an implicit CHECK that reads parent data.
@@ -566,7 +605,7 @@ future schema enforcement tests are still required; no global/server settings ch
 ## 14. Completion and remaining gates
 
 Documentation baseline is complete for the approved decisions: 45 PKs, 72 explicit
-UQs, 83 FKs and 114 named CHECK predicates above, plus explicit TX/IMM/OPS contracts.
+UQs, 83 FKs and the original 114 named CHECK predicates, plus explicit TX/IMM/OPS contracts. B01.5 aligns ten dictionary predicates above, bringing the current named matrix to 124.
 Source-of-truth counts/columns/keys/types, constraint-name uniqueness/length, generated
 guards, code/participation/cancellation coverage, local links and staged whitespace
 are checked without creating a schema.

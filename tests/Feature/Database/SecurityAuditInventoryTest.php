@@ -91,7 +91,7 @@ class SecurityAuditInventoryTest extends SecurityDatabaseTestCase
         $this->assertSame(124, (clone $constraints)->where('CONSTRAINT_TYPE', 'CHECK')->where('ENFORCED', 'YES')->count());
         $this->assertSame(28, DB::table('information_schema.triggers')->where('TRIGGER_SCHEMA', $database)->count());
         $this->assertSame(46, DB::table('information_schema.tables')->where('TABLE_SCHEMA', $database)->where('TABLE_TYPE', 'BASE TABLE')->count());
-        preg_match_all('/`(uq_[a-z0-9_]+)\(([^)]+)\)`/', $contracts, $unique, PREG_SET_ORDER);
+        preg_match_all('/`((?:uq_[a-z0-9_]+|failed_jobs_uuid_unique))\(([^)]+)\)`/', $contracts, $unique, PREG_SET_ORDER);
         $actualUnique = [];
         $uniqueRows = DB::select("SELECT CONSTRAINT_NAME AS name,TABLE_NAME AS table_name,COLUMN_NAME AS column_name FROM information_schema.key_column_usage WHERE CONSTRAINT_SCHEMA=DATABASE() AND CONSTRAINT_NAME IN (SELECT CONSTRAINT_NAME FROM information_schema.table_constraints WHERE CONSTRAINT_SCHEMA=DATABASE() AND CONSTRAINT_TYPE='UNIQUE') ORDER BY CONSTRAINT_NAME,ORDINAL_POSITION");
         foreach ($uniqueRows as $row) {
@@ -106,7 +106,7 @@ class SecurityAuditInventoryTest extends SecurityDatabaseTestCase
                 $this->assertSame($wanted, $actualUnique[$row[1]], $row[1]);
             }
         }
-        $this->assertSame(['uq_failed_jobs_1'], $nameDifferences);
+        $this->assertSame([], $nameDifferences);
         $this->assertSame(['uuid'], $actualUnique['failed_jobs_uuid_unique']);
         preg_match_all('/^\| `(fk_[a-z0-9_]+)` \| `([^(`]+)\(([^)]+)\)` \| `([^(`]+)\(([^)]+)\)` \| (RESTRICT|CASCADE) \|/m', $contracts, $foreign, PREG_SET_ORDER);
         $actualForeign = [];
@@ -130,7 +130,8 @@ class SecurityAuditInventoryTest extends SecurityDatabaseTestCase
         $this->assertSame([], array_values(array_diff($expectedChecks, $actualChecks)));
         $extraChecks = array_values(array_diff($actualChecks, $expectedChecks));
         sort($extraChecks);
-        fwrite(STDOUT, "\nINVENTORY ".json_encode(['tables' => count($actual), 'columns' => count($columns), 'column_discrepancies' => $differences, 'missing_logical_indexes' => $indexDifferences, 'retained_framework_unique_name' => 'failed_jobs_uuid_unique (approved logical key uuid; doc20 name uq_failed_jobs_1)', 'supplemental_checks' => $extraChecks])."\n");
+        $this->assertSame([], $extraChecks, 'Every implemented CHECK must be aligned in the approved matrix.');
+        fwrite(STDOUT, "\nINVENTORY ".json_encode(['tables' => count($actual), 'columns' => count($columns), 'column_discrepancies' => $differences, 'missing_logical_indexes' => $indexDifferences, 'retained_framework_unique_name' => 'failed_jobs_uuid_unique (retained framework name aligned in docs/20)', 'supplemental_checks' => $extraChecks])."\n");
         $this->assertSame([], $differences, 'Column discrepancies are printed in inventory; reconcile rather than silently amend contracts.');
         $this->assertSame([], $indexDifferences, 'Missing approved logical indexes are printed in inventory.');
     }

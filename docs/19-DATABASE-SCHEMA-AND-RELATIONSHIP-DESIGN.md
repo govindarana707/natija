@@ -1,10 +1,22 @@
 # B01.2 — Final Approved Database Schema and Relationship Design
 
-**Status:** finalized documentation baseline; no implementation or database writes.
+**Status:** finalized design baseline; current implementation evidence is recorded below.
 **Authority:** owner approval of D01–D10 and A01–A11 plus the latest finalization clarifications.
 **Source baseline:** `ba73f68`; frontend tag `v0.1.0-frontend` stays unchanged.
 Physical constraints/transactions are elaborated in the separately committed B01.3 document
-`20-DATABASE-CONSTRAINTS-AND-INTEGRITY-DESIGN.md`. No migration/model/service is implemented.
+`20-DATABASE-CONSTRAINTS-AND-INTEGRITY-DESIGN.md`. The original B01.2 task implemented no migrations/models/services.
+
+## B01.5 implementation/evidence alignment
+
+The no-implementation/no-write statements in this document describe its original
+B01.2 authoring boundary, not the current repository. B01.4.1-B01.4.6 implemented
+the approved 45 tables and 499 columns. B01.5 verifies that implementation in owned
+isolated MySQL only; see [database completion](21-DATABASE-FOUNDATION-COMPLETION.md).
+No development migration or service implementation is implied by this evidence.
+
+The retained starter failed_jobs UUID UQ and ten same-row dictionary couplings are
+aligned explicitly in document 20. They change neither table/column inventory nor
+approved academic policy. Operational/TX/business-policy gates below remain open.
 
 ## 1. Scope and source-of-truth hierarchy
 

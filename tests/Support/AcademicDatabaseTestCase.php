@@ -45,6 +45,11 @@ abstract class AcademicDatabaseTestCase extends TestCase
             'strict' => true, 'engine' => 'InnoDB', 'timezone' => '+00:00',
         ]]);
         DB::setDefaultConnection('academic_testing');
+        $this->initializeFoundation();
+    }
+
+    protected function initializeFoundation(): void
+    {
         foreach (glob(database_path('migrations/0001_*.php')) as $path) {
             $migration = require $path;
             $migration->up();

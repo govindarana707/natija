@@ -41,6 +41,12 @@ Callers must not bypass the layer with raw attributes, override visibility, broa
 
 ## Deliberate permission gates and deferred dependencies
 
+**Subsequent owner approval:** the scoped Teacher roster field contract is now approved
+in documents 19/20 and [33](33-B03-FOUNDATION-CLOSURE-AND-B04-PLAN.md). The paragraph below
+records the historical B03.2 decision. Code still denies raw Student/Enrollment reads;
+roster projection and export enforcement require their corresponding functional tasks.
+This documentation update neither enables reads nor changes the recorded test results.
+
 No general Teacher Student/Enrollment read-field list or enrollment-segment selection rule was found in the approved contracts. The exam-bound ID/name export requirement in document 19 D09 does not authorize a general student-master lookup, DOB/contact/guardian disclosure or historical enrollment browsing. Therefore Teacher Student/Enrollment reads stay denied pending explicit approval. This is the requested fail-closed behavior, not an invented roster rule or a schema blocker.
 
 Roll reservations, optional-subject choices, official profile edits, assignment CRUD, examinations, marks, imports, result runs, publication, assets and public/PDF grants are outside the model registry. Their permissions depend on approved lifecycle/roster/ownership/retention services and will be added only with their own implementation authorization. No speculative policies or academic mutation services are introduced here.
@@ -53,4 +59,4 @@ Existing frontend mocks and real staff account/password routes remain unchanged.
 - Pint, syntax/UTF-8 for all four task PHP files, documentation links and diff checks passed. Owned test-schema cleanup inventory: **zero remaining**. No full regression, browser or visual checks were performed.
 - All writes were synthetic fixtures in owned isolated MySQL schemas. No development/production data mutation or deployment occurred. Unrelated work and frontend freeze preserved.
 
-No implementation blocker remains. Teacher Student/Enrollment field permissions are an explicit approval gate; actual endpoint enforcement remains deferred. Stop after B03.2.
+No implementation blocker remained at B03.2 completion. The later owner approval resolves the scoped roster-field requirement; actual roster/endpoint/export enforcement remains deferred under document 33. This report does not claim that enforcement was implemented. Stop after B03.2.

@@ -462,6 +462,27 @@ foreign_key_checks or use INSERT IGNORE/REPLACE to hide integrity failures.
 | Public result/PDF | Guest with exact exam/symbol/current-DOB lookup and per-result session grant | Current publication only, generic errors/rate limit; 15-minute token/session/identity/epoch guards. Own rank only. |
 | Profile/identity | Admin official edits; Teacher read-only official profile, own password through real future auth service | Audited identity changes, no credential logging. Students are not accounts. |
 
+### Approved Teacher roster projection
+
+New owner approval permits permanent Student ID, full name, roll number, class and
+section only for an authorized assigned roster. Symbol number requires an authorized
+examination context. Subject applicability and marks information remain within the
+assigned scope; class membership does not grant access to other-subject data.
+
+Deny student DOB, address, guardian details, personal phone, email and private photo
+paths; deny unrestricted student search, historical enrollment browsing and student
+identity/enrollment mutations. Other unapproved student/result fields remain denied.
+Use identical row/field restrictions for Excel outputs, including hidden data.
+Revalidate authenticated Active account, auth_version, completed mandatory change,
+linked Teacher, current effective assignment, resource scope and applicable roster
+server-side on every request. Preview/export URLs or previously cached grants cannot
+replace these checks; recheck at generation/download/apply as relevant.
+
+This approval is documented, not an endpoint/policy implementation. Current raw
+Student/Enrollment Teacher reads remain denied until authorized roster integration.
+The functional-module permission and negative-test obligations are recorded in
+[B03 closure/B04 plan](33-B03-FOUNDATION-CLOSURE-AND-B04-PLAN.md).
+
 Authorization uses the confirmed exam roster, not a requirement that its original enrollment is still Active after transfer. Frozen participation remains valid; account/assignment/exam-state checks still apply.
 
 A Returned flag alone does not authorize a teacher to bypass Completed/Archived

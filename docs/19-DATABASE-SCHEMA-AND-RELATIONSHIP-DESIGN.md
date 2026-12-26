@@ -26,6 +26,28 @@ B01.5's 499-column/124-CHECK figures remain historical evidence. Issue/reset exp
 24 hours after issuance; expiry at or before now, or NULL on a temporary account, fails closed.
 Permanent passwords require NULL expiry. No automatic account/expiry backfill is authorized.
 
+## B03 approved Teacher student-data contract
+
+Owner approval at B03 foundation reconciliation permits only an authorized assigned
+roster projection: permanent Student ID, full name, roll number, class and section.
+A symbol number is allowed only within an authorized examination context. Subject
+applicability and marks information are limited to the assigned scope.
+
+Teacher student-data responses must exclude DOB, address, guardian details, personal
+phone, email and private photo paths. No unrestricted student search, historical
+enrollment browsing or student identity/enrollment mutations are permitted. Apply
+the same row scope and field restrictions to Excel, including hidden columns/sheets;
+revalidate permissions server-side on every request. Do not turn a roster permission
+into general Student/Enrollment master access or a cross-subject marks grant.
+
+Use the approved roster/applicability rules for the functional context; confirmed exam
+participation is not replaced by current enrollment after a transfer. Student-field
+restrictions do not change approved Admin rights or a Teacher's own official profile
+rights. Public result/PDF grants remain separate contracts. This is requirements
+approval only: implementation stays fail-closed until scoped roster endpoints/exports
+are authorized and tested. See [closure and module exit plan](33-B03-FOUNDATION-CLOSURE-AND-B04-PLAN.md).
+No schema, dictionary column, constraint or algorithm requirement changes.
+
 ## 1. Scope and source-of-truth hierarchy
 
 Latest explicit owner clarifications → approved D01–D10/A01–A11 → applicable AGENTS.md

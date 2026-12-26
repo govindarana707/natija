@@ -105,7 +105,7 @@ class StaffAuthenticationTest extends AcademicDatabaseTestCase
         $this->login()->assertRedirect(route('staff.password-required'));
         $this->assertAuthenticatedAs($user);
         $this->get('/staff/password-change-required')->assertOk()->assertSee('Password change required');
-        foreach (['/staff', '/teacher/dashboard', '/teacher/marks-entry', '/admin/dashboard'] as $url) {
+        foreach (['/staff', '/teacher/dashboard', '/teacher/marks-entry', '/admin/dashboard', '/staff/accounts'] as $url) {
             $this->get($url)->assertRedirect(route('staff.password-required'));
         }
         $this->post('/logout')->assertRedirect('/login');

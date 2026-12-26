@@ -18,6 +18,7 @@
                 <a class="dropdown-item" href="{{ route('teacher.profile') }}">Account settings</a>
                 @else
                 <a class="dropdown-item" href="{{ route('staff.password.edit') }}">Account settings</a>
+                <a class="dropdown-item" href="{{ route('staff.accounts') }}">Staff accounts</a>
                 @endif
                 <form method="POST" action="{{ route('staff.logout') }}">@csrf<button class="dropdown-item" type="submit">Logout</button></form>
             </div>

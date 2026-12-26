@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\StaffAccountController;
 use App\Http\Controllers\StaffPasswordController;
 use App\Http\Controllers\StaffSessionController;
 use App\Http\Middleware\EnsureStaffRole;
@@ -136,3 +137,10 @@ Route::get('/teacher/profile', function () {
 
     return view('teacher.profile', ['preview' => require resource_path('data/admin-preview.php')]);
 })->middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':Teacher'])->name('teacher.profile');
+
+Route::middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':Admin'])->group(function () {
+    Route::get('/staff/accounts', [StaffAccountController::class, 'index'])->name('staff.accounts');
+    Route::post('/staff/accounts', [StaffAccountController::class, 'store'])->middleware('throttle:6,1')->name('staff.accounts.store');
+    Route::post('/staff/accounts/{user}/reset', [StaffAccountController::class, 'reset'])->whereNumber('user')->middleware('throttle:6,1')->name('staff.accounts.reset');
+    Route::post('/staff/accounts/{user}/status', [StaffAccountController::class, 'status'])->whereNumber('user')->name('staff.accounts.status');
+});

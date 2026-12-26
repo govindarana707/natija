@@ -24,3 +24,9 @@ document.querySelectorAll('[data-staff-password-toggle]').forEach(button => {
     });
     window.addEventListener('pagehide', () => { input.value = ''; input.type = 'password'; });
 });
+
+document.querySelectorAll('[data-staff-confirm]').forEach(button => {
+    button.closest('form').addEventListener('submit', event => {
+        if (!window.confirm(button.dataset.staffConfirm)) event.preventDefault();
+    });
+});

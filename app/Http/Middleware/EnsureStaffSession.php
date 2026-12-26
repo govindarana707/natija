@@ -26,6 +26,9 @@ class EnsureStaffSession
             return redirect()->route('staff.password-required');
         }
 
-        return $next($request);
+        $response = $next($request);
+        $response->headers->set('Cache-Control', 'no-store, private');
+
+        return $response;
     }
 }

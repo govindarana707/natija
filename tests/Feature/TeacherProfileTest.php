@@ -6,7 +6,7 @@ use Tests\Support\StaffPreviewTestCase;
 
 class TeacherProfileTest extends StaffPreviewTestCase
 {
-    public function test_read_only_profile_and_password_preview_load_without_database(): void
+    public function test_read_only_profile_and_real_password_form_load_without_database(): void
     {
         config(['database.default' => 'unconfigured']);
         $response = $this->get('/teacher/profile')->assertOk()->assertSee('Personal information')
@@ -33,7 +33,7 @@ class TeacherProfileTest extends StaffPreviewTestCase
         $this->get('/teacher/profile')->assertNotFound();
     }
 
-    public function test_teacher_account_settings_uses_profile_and_admin_menu_is_unchanged(): void
+    public function test_teacher_account_settings_keeps_profile_and_admin_links_to_real_password_form(): void
     {
         foreach (['dashboard', 'classes', 'marks-entry', 'submitted-marks', 'profile'] as $page) {
             $this->get('/teacher/'.$page)->assertOk()

@@ -11,6 +11,7 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        $middleware->trimStrings(except: ['username']);
         $middleware->redirectGuestsTo(fn () => route('preview.login'));
         $middleware->redirectUsersTo(fn () => route('staff.home'));
     })

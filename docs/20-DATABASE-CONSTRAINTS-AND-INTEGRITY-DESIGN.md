@@ -628,9 +628,9 @@ guards, code/participation/cancellation coverage, local links and staged whitesp
 are checked without creating a schema.
 
 Remaining material service gates are exactly document 19 section 15: bulk-promotion
-partial-success contract, unapproved lifecycle bypass/role replacement, temporary
-password expiry value, gender vocabulary, final academic retention duration and
-whether missing roll blocks roster readiness. They do not reopen approved NG,
+partial-success contract, unapproved lifecycle bypass/role replacement, gender
+vocabulary, final academic retention duration and
+whether missing roll blocks roster readiness. B02.2 resolves temporary-password expiry at 24 hours. They do not reopen approved NG,
 numbering, comparability, corrected-DOB or algorithm requirements. No such policy
 is silently invented, and no schema/data change is performed to work around it.
 

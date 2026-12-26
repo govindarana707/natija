@@ -12,8 +12,9 @@ class EnsureStaffSession
     public function handle(Request $request, Closure $next): Response
     {
         $user = $request->user();
-        if (! $user || $user->status !== 'Active' || ! in_array($user->role, ['Admin', 'Teacher'], true)
-            || $request->session()->get('staff_auth_version') !== $user->auth_version) {
+        $version = $request->session()->get('staff_auth_version');
+        if (! is_int($version) || ! $user || $user->status !== 'Active' || ! in_array($user->role, ['Admin', 'Teacher'], true)
+            || $version !== $user->auth_version || $user->temporaryPasswordIsExpired()) {
             Auth::guard('web')->logout();
             $request->session()->invalidate();
             $request->session()->regenerateToken();
@@ -21,7 +22,7 @@ class EnsureStaffSession
             return redirect()->route('preview.login');
         }
 
-        if ($user->must_change_password && ! $request->routeIs('staff.password-required', 'staff.logout')) {
+        if ($user->must_change_password && ! $request->routeIs('staff.password-required', 'staff.password.edit', 'staff.password.update', 'staff.logout')) {
             return redirect()->route('staff.password-required');
         }
 

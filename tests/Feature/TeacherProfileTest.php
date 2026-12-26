@@ -12,14 +12,15 @@ class TeacherProfileTest extends StaffPreviewTestCase
         $response = $this->get('/teacher/profile')->assertOk()->assertSee('Personal information')
             ->assertSee('Professional information')->assertSee('Account details')
             ->assertSee('Current password')->assertSee('New password')->assertSee('Confirm password')
-            ->assertSee('Change Password (Preview)')->assertSee('no credentials are stored')
-            ->assertSee('The current password is not verified');
+            ->assertSee('Change Password')->assertSee('signed-in account password')
+            ->assertSee('method="POST" action="'.route('staff.password.update').'"', false);
         $html = $response->getContent();
         $this->assertMatchesRegularExpression('/href="[^" ]*\/teacher\/profile"[^>]*aria-current="page"/', $html);
         $this->assertStringNotContainsString('/admin/', $html);
         $this->assertSame(3, substr_count($html, 'type="password"'));
         preg_match('/<main\b[^>]*>(.*?)<\/main>/s', $html, $main);
-        $this->assertDoesNotMatchRegularExpression('/<input[^>]*\sname=/', $main[1]);
+        $this->assertStringContainsString('name="current_password"', $main[1]);
+        $this->assertStringNotContainsString('data-password-form', $main[1]);
         $this->assertStringNotContainsString('aria-invalid="true"', $html);
     }
 
@@ -43,7 +44,7 @@ class TeacherProfileTest extends StaffPreviewTestCase
         $this->get('/teacher/profile')->assertOk()->assertSee('id="change-password-heading"', false);
         $this->signInPreviewAs('Admin');
         $this->get('/admin/dashboard')->assertOk()
-            ->assertSee('data-preview-title="Account settings"', false)
+            ->assertSee('href="'.route('staff.password.edit').'"', false)
             ->assertDontSee('<a class="dropdown-item" href="'.route('teacher.profile').'">Account settings</a>', false);
     }
 }

@@ -6,8 +6,9 @@
 @section('portal-footer')Powered by <strong>NATIJA</strong>@endsection
 @section('content')
 <section class="portal-form portal-login-card" aria-labelledby="password-required-heading">
-    <h1 id="password-required-heading">Password change required</h1>
-    <p class="small">Your temporary password must be changed before portal access is allowed. The password-change workflow is not available in this increment.</p>
+    <h1 id="password-required-heading">{{ auth()->user()->must_change_password ? 'Password change required' : 'Change password' }}</h1>
+    <p class="small">Use at least 12 characters. Passphrases are welcome. Common or compromised passwords are rejected. Temporary passwords expire after 24 hours.</p>
+    <x-staff.password-form />
     <form method="POST" action="{{ route('staff.logout') }}">@csrf<button class="btn btn-primary w-100" type="submit">Logout</button></form>
 </section>
 @endsection

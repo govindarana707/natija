@@ -1452,7 +1452,7 @@ Where the former question had no recommendation or value, do not invent one:
   Schema preserves correlation/lineage and supports either contract.
 - No exception list for reverse/skip exam lifecycle or staff role replacement was
   specified. Normal forward paths remain the only authorized paths; do not add
-  bypass endpoints. Temporary password expiry/recovery timing needs an approved value.
+  bypass endpoints. B02.2 approves 24-hour temporary passwords and admin-controlled reset; no public recovery-token flow is introduced.
 - Gender labels and final academic/audit/metadata/private-asset retention duration
   were not enumerated. Keep bounded gender text and no automatic academic purge;
   confirmed cleanup/log/backup periods already apply.

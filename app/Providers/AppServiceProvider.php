@@ -4,7 +4,10 @@ namespace App\Providers;
 
 use App\Http\Requests\StaffLoginRequest;
 use App\Session\StaffDatabaseSessionHandler;
+use App\Validation\FailClosedPasswordVerifier;
 use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Contracts\Validation\UncompromisedVerifier;
+use Illuminate\Http\Client\Factory;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
@@ -16,7 +19,7 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        $this->app->extend(UncompromisedVerifier::class, fn ($verifier, $app) => new FailClosedPasswordVerifier($app->make(Factory::class), 5));
     }
 
     /**

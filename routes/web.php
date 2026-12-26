@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\StaffPasswordController;
 use App\Http\Controllers\StaffSessionController;
 use App\Http\Middleware\EnsureStaffRole;
 use App\Http\Middleware\EnsureStaffSession;
@@ -93,6 +94,8 @@ Route::get('/admin/settings', function () {
 Route::get('/login', [StaffSessionController::class, 'create'])->middleware('guest')->name('preview.login');
 Route::post('/login', [StaffSessionController::class, 'store'])->middleware(['guest', 'throttle:staff-login'])->name('staff.login');
 Route::middleware(['auth', EnsureStaffSession::class])->group(function () {
+    Route::get('/staff/password', [StaffPasswordController::class, 'edit'])->name('staff.password.edit');
+    Route::post('/staff/password', [StaffPasswordController::class, 'update'])->middleware('throttle:6,1')->name('staff.password.update');
     Route::get('/staff', [StaffSessionController::class, 'home'])->name('staff.home');
     Route::get('/staff/password-change-required', [StaffSessionController::class, 'passwordRequired'])->name('staff.password-required');
     Route::post('/logout', [StaffSessionController::class, 'destroy'])->name('staff.logout');

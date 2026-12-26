@@ -24,8 +24,8 @@ class StaffSessionController extends Controller
         $column = str_contains($data['identifier'], '@') ? 'email' : 'username';
         $valid = Auth::guard('web')->attemptWhen([
             $column => $data['identifier'], 'password' => $data['password'], 'status' => 'Active',
-        ], fn (User $user): bool => $user->role === 'Admin'
-            || ($user->role === 'Teacher' && $user->teacher()->exists()));
+        ], fn (User $user): bool => ! $user->temporaryPasswordIsExpired() && ($user->role === 'Admin'
+            || ($user->role === 'Teacher' && $user->teacher()->exists())));
 
         if (! $valid) {
             throw ValidationException::withMessages(['identifier' => 'The supplied credentials are invalid.']);

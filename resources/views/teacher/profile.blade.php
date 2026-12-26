@@ -1,6 +1,6 @@
 @extends('layouts.admin')
 @section('title', 'My Profile')
-@section('preview-note', 'Teacher frontend preview / Official profile information is read-only. No authentication, credentials storage, database writes or actual password changes.')
+@section('preview-note', 'Teacher profile information is a read-only synthetic preview. Password changes affect the signed-in account.')
 @section('sidebar')<x-teacher.sidebar />@endsection
 @section('staff-header')<x-admin.header :school="$preview['school']" :year="$preview['year']" role="Teacher" :dashboard="route('teacher.dashboard')" />@endsection
 @section('content')
@@ -16,17 +16,9 @@
         @endforeach
     </div>
     <x-admin.panel title="Change Password" heading-id="change-password-heading">
-        <p class="small text-secondary">Simulation only. Use made-up passwords. The current password is not verified, no credentials are stored, and no password is changed. All password fields clear after each attempt, Cancel or page exit.</p>
-        <form data-password-form novalidate autocomplete="off">
-            <div class="row g-3">
-                @foreach (['current' => 'Current password', 'new' => 'New password', 'confirm' => 'Confirm password'] as $key => $label)
-                <div class="col-md-4"><label class="form-label" for="profile-password-{{ $key }}">{{ $label }}</label><div class="input-group input-group-sm"><input type="password" class="form-control" id="profile-password-{{ $key }}" required autocomplete="off" aria-describedby="profile-password-{{ $key }}-error"><button type="button" class="btn btn-outline-secondary" data-password-toggle="{{ $key }}" aria-controls="profile-password-{{ $key }}" aria-label="Toggle {{ strtolower($label) }} visibility" aria-pressed="false">Show</button></div><p class="small text-danger mt-1 mb-0" id="profile-password-{{ $key }}-error"></p></div>
-                @endforeach
-            </div>
-            <p class="small mt-2" role="status" aria-live="polite" data-password-feedback></p>
-            <div class="d-flex gap-2"><button type="submit" class="btn btn-sm btn-primary">Change Password (Preview)</button><button type="button" class="btn btn-sm btn-outline-secondary" data-cancel-password>Cancel</button></div>
-        </form>
+        <p class="small text-secondary">This form changes the signed-in account password. Official profile information above remains a synthetic preview.</p>
+        <x-staff.password-form />
     </x-admin.panel>
-    <noscript><p>Enable JavaScript to display synthetic profile information and simulate password validation. No password is submitted.</p></noscript>
+    <noscript><p>Enable JavaScript to display synthetic profile information. Password changes use server-side validation.</p></noscript>
 </div>
 @endsection

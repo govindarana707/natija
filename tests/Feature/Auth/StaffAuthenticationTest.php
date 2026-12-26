@@ -12,12 +12,19 @@ class StaffAuthenticationTest extends AcademicDatabaseTestCase
 {
     private const PASSWORD = 'synthetic-password-only';
 
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->migrateFile('2026_12_23_000100_add_temporary_password_expiry_to_users.php');
+    }
+
     private function staff(string $role = 'Admin', array $changes = []): User
     {
         $user = User::forceCreate(array_replace([
             'name' => 'Synthetic Staff', 'username' => 'test.staff', 'email' => 'staff@example.test',
             'password' => Hash::make(self::PASSWORD), 'role' => $role,
             'status' => 'Active', 'must_change_password' => false,
+            'temporary_password_expires_at' => ($changes['must_change_password'] ?? false) ? now()->addHours(24) : null,
         ], $changes));
         if ($role === 'Teacher') {
             Teacher::forceCreate([

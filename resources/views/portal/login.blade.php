@@ -13,6 +13,6 @@
         <div class="mb-3"><label class="form-label" for="login-password">Password</label><div class="input-group input-group-sm"><input id="login-password" name="password" class="form-control @error('password') is-invalid @enderror" type="password" required maxlength="1024" autocomplete="current-password" aria-describedby="login-password-error" @error('password') aria-invalid="true" @enderror><button type="button" class="btn btn-outline-secondary" data-toggle-password aria-controls="login-password" aria-pressed="false">Show</button></div><p class="small text-danger mt-1 mb-0" id="login-password-error">@error('password'){{ $message }}@enderror</p></div>
         <button type="submit" class="btn btn-primary w-100">Login</button>
     </form>
-    <p class="small text-secondary mt-3 mb-0">For administrators and teachers only. Students can view published results without an account.</p>
+    <p class="small text-secondary mt-3 mb-0">Temporary passwords expire after 24 hours; ask an administrator for a reset if needed. For administrators and teachers only. Students can view published results without an account.</p>
 </section>
 @endsection

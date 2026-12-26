@@ -17,7 +17,7 @@
                 @if ($role === 'Teacher')
                 <a class="dropdown-item" href="{{ route('teacher.profile') }}">Account settings</a>
                 @else
-                <button class="dropdown-item" type="button" data-bs-toggle="modal" data-bs-target="#preview-notice" data-preview-title="Account settings">Account settings</button>
+                <a class="dropdown-item" href="{{ route('staff.password.edit') }}">Account settings</a>
                 @endif
                 <form method="POST" action="{{ route('staff.logout') }}">@csrf<button class="dropdown-item" type="submit">Logout</button></form>
             </div>

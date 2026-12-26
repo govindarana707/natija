@@ -4,7 +4,9 @@ namespace App\Providers;
 
 use App\Authorization\StaffPermissions;
 use App\Http\Requests\StaffLoginRequest;
+use App\Models\TeacherAssignment;
 use App\Models\User;
+use App\Policies\TeacherAssignmentPolicy;
 use App\Policies\UserPolicy;
 use App\Session\StaffDatabaseSessionHandler;
 use App\Validation\FailClosedPasswordVerifier;
@@ -32,6 +34,7 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         Gate::policy(User::class, UserPolicy::class);
+        Gate::policy(TeacherAssignment::class, TeacherAssignmentPolicy::class);
         foreach (array_keys(StaffPermissions::ROLE_ABILITIES) as $ability) {
             Gate::define($ability, fn (User $user): bool => StaffPermissions::allows($user, $ability));
         }

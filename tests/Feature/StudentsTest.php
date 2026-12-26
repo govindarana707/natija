@@ -2,9 +2,9 @@
 
 namespace Tests\Feature;
 
-use Tests\TestCase;
+use Tests\Support\StaffPreviewTestCase;
 
-class StudentsTest extends TestCase
+class StudentsTest extends StaffPreviewTestCase
 {
     public function test_students_preview_loads_without_database_access(): void
     {

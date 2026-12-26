@@ -2,9 +2,9 @@
 
 namespace Tests\Feature;
 
-use Tests\TestCase;
+use Tests\Support\StaffPreviewTestCase;
 
-class TeacherClassesTest extends TestCase
+class TeacherClassesTest extends StaffPreviewTestCase
 {
     public function test_read_only_page_and_active_navigation_without_database(): void
     {
@@ -16,7 +16,8 @@ class TeacherClassesTest extends TestCase
             $html = $response->getContent();
             $this->assertMatchesRegularExpression('/href="[^" ]*\/teacher\/classes"[^>]*aria-current="page"/', $html);
             $this->assertDoesNotMatchRegularExpression('/href="[^" ]*\/teacher\/dashboard"[^>]*aria-current="page"/', $html);
-            $this->assertStringNotContainsString('<form', $html);
+            preg_match('/<main\b[^>]*>(.*?)<\/main>/s', $html, $main);
+            $this->assertStringNotContainsString('<form', $main[1]);
             $this->assertStringNotContainsString('/admin/', $html);
         }
     }

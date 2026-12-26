@@ -2,9 +2,9 @@
 
 namespace Tests\Feature;
 
-use Tests\TestCase;
+use Tests\Support\StaffPreviewTestCase;
 
-class TeacherProfileTest extends TestCase
+class TeacherProfileTest extends StaffPreviewTestCase
 {
     public function test_read_only_profile_and_password_preview_load_without_database(): void
     {
@@ -18,7 +18,8 @@ class TeacherProfileTest extends TestCase
         $this->assertMatchesRegularExpression('/href="[^" ]*\/teacher\/profile"[^>]*aria-current="page"/', $html);
         $this->assertStringNotContainsString('/admin/', $html);
         $this->assertSame(3, substr_count($html, 'type="password"'));
-        $this->assertDoesNotMatchRegularExpression('/<input[^>]*\sname=/', $html);
+        preg_match('/<main\b[^>]*>(.*?)<\/main>/s', $html, $main);
+        $this->assertDoesNotMatchRegularExpression('/<input[^>]*\sname=/', $main[1]);
         $this->assertStringNotContainsString('aria-invalid="true"', $html);
     }
 
@@ -40,6 +41,7 @@ class TeacherProfileTest extends TestCase
         }
 
         $this->get('/teacher/profile')->assertOk()->assertSee('id="change-password-heading"', false);
+        $this->signInPreviewAs('Admin');
         $this->get('/admin/dashboard')->assertOk()
             ->assertSee('data-preview-title="Account settings"', false)
             ->assertDontSee('<a class="dropdown-item" href="'.route('teacher.profile').'">Account settings</a>', false);

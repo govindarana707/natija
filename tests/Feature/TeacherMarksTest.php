@@ -2,9 +2,9 @@
 
 namespace Tests\Feature;
 
-use Tests\TestCase;
+use Tests\Support\StaffPreviewTestCase;
 
-class TeacherMarksTest extends TestCase
+class TeacherMarksTest extends StaffPreviewTestCase
 {
     public function test_teacher_marks_page_reuses_form_and_has_active_teacher_navigation(): void
     {

@@ -6,6 +6,6 @@
         <x-admin.nav-item label="Marks Entry" :href="route('teacher.marks-entry')" :active="request()->routeIs('teacher.marks-entry')" />
         <x-admin.nav-item label="Submitted Marks" :href="route('teacher.submitted-marks')" :active="request()->routeIs('teacher.submitted-marks')" />
         <x-admin.nav-item label="My Profile" :href="route('teacher.profile')" :active="request()->routeIs('teacher.profile')" />
-        <x-admin.nav-item label="Logout" :href="route('preview.login')" />
+        <form method="POST" action="{{ route('staff.logout') }}">@csrf<button class="nav-item-button" type="submit">Logout</button></form>
     </nav>
 </aside>

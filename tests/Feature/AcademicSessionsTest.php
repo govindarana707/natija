@@ -2,9 +2,9 @@
 
 namespace Tests\Feature;
 
-use Tests\TestCase;
+use Tests\Support\StaffPreviewTestCase;
 
-class AcademicSessionsTest extends TestCase
+class AcademicSessionsTest extends StaffPreviewTestCase
 {
     public function test_sessions_preview_loads_without_a_database(): void
     {

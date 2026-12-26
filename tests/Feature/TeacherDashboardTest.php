@@ -2,11 +2,11 @@
 
 namespace Tests\Feature;
 
-use Tests\TestCase;
+use Tests\Support\StaffPreviewTestCase;
 
-class TeacherDashboardTest extends TestCase
+class TeacherDashboardTest extends StaffPreviewTestCase
 {
-    public function test_teacher_preview_loads_without_login_or_database(): void
+    public function test_teacher_preview_loads_with_synthetic_staff_session_without_database(): void
     {
         config(['database.default' => 'unconfigured']);
         foreach (['local', 'testing'] as $environment) {
@@ -27,10 +27,11 @@ class TeacherDashboardTest extends TestCase
         $this->get('/teacher/dashboard')->assertNotFound();
     }
 
-    public function test_login_offers_hidden_teacher_preview_link_without_authentication_handler(): void
+    public function test_teacher_navigation_uses_a_csrf_protected_post_logout(): void
     {
-        $this->get('/login')->assertOk()->assertSee('href="'.route('teacher.dashboard').'"', false)
-            ->assertSee('data-teacher-preview-link hidden', false);
-        $this->post('/login', [])->assertStatus(405);
+        $this->get('/teacher/dashboard')->assertOk()
+            ->assertSee('method="POST" action="'.route('staff.logout').'"', false)
+            ->assertSee('name="_token"', false)
+            ->assertDontSee('data-teacher-preview-link', false);
     }
 }

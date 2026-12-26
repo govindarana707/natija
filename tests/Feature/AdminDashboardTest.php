@@ -2,9 +2,9 @@
 
 namespace Tests\Feature;
 
-use Tests\TestCase;
+use Tests\Support\StaffPreviewTestCase;
 
-class AdminDashboardTest extends TestCase
+class AdminDashboardTest extends StaffPreviewTestCase
 {
     public function test_local_preview_renders_the_shared_admin_navigation(): void
     {

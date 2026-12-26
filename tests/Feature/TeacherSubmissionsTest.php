@@ -2,9 +2,9 @@
 
 namespace Tests\Feature;
 
-use Tests\TestCase;
+use Tests\Support\StaffPreviewTestCase;
 
-class TeacherSubmissionsTest extends TestCase
+class TeacherSubmissionsTest extends StaffPreviewTestCase
 {
     public function test_submitted_marks_page_is_read_only_and_has_teacher_navigation(): void
     {
@@ -14,8 +14,9 @@ class TeacherSubmissionsTest extends TestCase
             ->assertSee('Correct Marks')->assertSee('read-only preview')->assertSee('Alternative snapshot');
         $html = $response->getContent();
         $this->assertStringNotContainsString('/admin/', $html);
-        $this->assertStringNotContainsString('<input', $html);
-        $this->assertStringNotContainsString('<form', $html);
+        preg_match('/<main\b[^>]*>(.*?)<\/main>/s', $html, $main);
+        $this->assertStringNotContainsString('<form', $main[1]);
+        $this->assertStringNotContainsString('<input', $main[1]);
         $this->assertMatchesRegularExpression('/href="[^" ]*\/teacher\/submitted-marks"[^>]*aria-current="page"/', $html);
         $this->get('/teacher/marks-entry?returned=returned')->assertOk()->assertSee('data-teacher-marks', false);
     }

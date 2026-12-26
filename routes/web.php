@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\AcademicSessionController;
 use App\Http\Controllers\StaffAccountController;
 use App\Http\Controllers\StaffPasswordController;
 use App\Http\Controllers\StaffSessionController;
@@ -21,11 +22,8 @@ Route::get('/admin/dashboard', function () {
     return view('admin.dashboard', ['preview' => require resource_path('data/admin-preview.php')]);
 })->middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':Admin'])->name('admin.dashboard');
 
-Route::get('/admin/academic-sessions', function () {
-    abort_unless(app()->environment(['local', 'testing']), 404);
-
-    return view('admin.academic-sessions', ['preview' => require resource_path('data/admin-preview.php')]);
-})->middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':Admin'])->name('admin.academic-sessions');
+Route::get('/admin/academic-sessions', [AcademicSessionController::class, 'index'])
+    ->middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':Admin'])->name('admin.academic-sessions');
 
 Route::get('/admin/classes', function () {
     abort_unless(app()->environment(['local', 'testing']), 404);

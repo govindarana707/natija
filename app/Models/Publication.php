@@ -45,4 +45,14 @@ class Publication extends Model
     {
         return $this->belongsTo(User::class, 'published_by');
     }
+
+    public function lookupKeys(): HasMany
+    {
+        return $this->hasMany(ResultLookupKey::class, 'publication_id');
+    }
+
+    public function accessGrants(): HasMany
+    {
+        return $this->hasMany(ResultAccessGrant::class, 'publication_id');
+    }
 }

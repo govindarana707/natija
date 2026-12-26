@@ -14,6 +14,8 @@ class StudentResult extends Model
 
     protected $fillable = [];
 
+    protected $hidden = ['comparability_signature'];
+
     protected function casts(): array
     {
         return [
@@ -52,5 +54,15 @@ class StudentResult extends Model
     public function subjectResults(): HasMany
     {
         return $this->hasMany(SubjectResult::class, 'student_result_id');
+    }
+
+    public function lookupKeys(): HasMany
+    {
+        return $this->hasMany(ResultLookupKey::class, 'student_result_id');
+    }
+
+    public function accessGrants(): HasMany
+    {
+        return $this->hasMany(ResultAccessGrant::class, 'student_result_id');
     }
 }

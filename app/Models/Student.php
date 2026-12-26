@@ -38,4 +38,9 @@ class Student extends Model
     {
         return $this->hasMany(ExamParticipant::class, 'student_id');
     }
+
+    public function resultAccessGrants(): HasMany
+    {
+        return $this->hasMany(ResultAccessGrant::class, 'student_id');
+    }
 }

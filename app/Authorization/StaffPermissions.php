@@ -21,7 +21,7 @@ class StaffPermissions
 
     public static function eligible(User $user): bool
     {
-        return self::supported($user) && $user->status === 'Active'
+        return $user->getKey() !== null && self::supported($user) && $user->status === 'Active'
             && is_int($user->auth_version) && $user->auth_version >= 1
             && is_bool($user->must_change_password) && ! $user->temporaryPasswordIsExpired();
     }

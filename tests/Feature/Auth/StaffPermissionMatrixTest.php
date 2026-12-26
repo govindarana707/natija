@@ -20,14 +20,17 @@ class StaffPermissionMatrixTest extends TestCase
     {
         foreach (['Admin', 'Teacher', 'Student', 'SuperAdmin', 'admin', ''] as $role) {
             $actor = $this->principal($role);
-            foreach (StaffPermissions::ROLE_ABILITIES as $ability => $roles) {
-                $this->assertSame(in_array($role, $roles, true), Gate::forUser($actor)->allows($ability), $role.':'.$ability);
+            $expected = ['access-admin-portal' => $role === 'Admin',
+                'access-teacher-portal' => $role === 'Teacher', 'manage-staff-accounts' => $role === 'Admin'];
+            foreach ($expected as $ability => $allowed) {
+                $this->assertSame($allowed, Gate::forUser($actor)->allows($ability), $role.':'.$ability);
             }
             $this->assertFalse(Gate::forUser($actor)->allows('unregistered-permission'));
             $this->assertFalse(Gate::forUser($actor)->allows('publish-results'));
             $this->assertFalse(Gate::forUser($actor)->allows('delete', $actor));
             $this->assertFalse(Gate::forUser($actor)->allows('update', $actor));
         }
+        $this->assertSame(['access-admin-portal', 'access-teacher-portal', 'manage-staff-accounts'], array_keys(StaffPermissions::ROLE_ABILITIES));
         $this->assertFalse(Gate::forUser(null)->allows('access-admin-portal'));
         $this->assertFalse(Gate::forUser(null)->allows('create', User::class));
     }
@@ -53,6 +56,7 @@ class StaffPermissionMatrixTest extends TestCase
         $empty = $this->principal('Admin');
         $empty->id = null;
         $this->assertFalse(Gate::forUser($empty)->allows('updatePassword', $empty));
+        $this->assertFalse(Gate::forUser($empty)->allows('manage-staff-accounts'));
     }
 
     public function test_active_and_mandatory_password_boundaries_are_part_of_permission_evaluation(): void

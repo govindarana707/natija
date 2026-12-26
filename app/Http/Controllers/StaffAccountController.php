@@ -12,6 +12,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
@@ -19,6 +20,7 @@ class StaffAccountController extends Controller
 {
     public function index(Request $request): View
     {
+        Gate::authorize('viewAny', User::class);
         $filters = $request->validate(['search' => ['nullable', 'string', 'max:100']]);
         $accounts = User::query()->when($filters['search'] ?? null, function ($query, $search) {
             $query->where(fn ($q) => $q->where('username', 'like', '%'.$search.'%')->orWhere('name', 'like', '%'.$search.'%'));

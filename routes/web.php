@@ -5,6 +5,7 @@ use App\Http\Controllers\StaffPasswordController;
 use App\Http\Controllers\StaffSessionController;
 use App\Http\Middleware\EnsureStaffRole;
 use App\Http\Middleware\EnsureStaffSession;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
@@ -134,6 +135,7 @@ Route::get('/teacher/submitted-marks', function () {
 
 Route::get('/teacher/profile', function () {
     abort_unless(app()->environment(['local', 'testing']), 404);
+    Gate::authorize('view', request()->user());
 
     return view('teacher.profile', ['preview' => require resource_path('data/admin-preview.php')]);
 })->middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':Teacher'])->name('teacher.profile');

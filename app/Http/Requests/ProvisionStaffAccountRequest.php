@@ -2,7 +2,9 @@
 
 namespace App\Http\Requests;
 
+use App\Models\User;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 
@@ -20,7 +22,7 @@ class ProvisionStaffAccountRequest extends FormRequest
 
     public function authorize(): bool
     {
-        return $this->user()?->role === 'Admin';
+        return Gate::allows('create', User::class);
     }
 
     public function rules(): array

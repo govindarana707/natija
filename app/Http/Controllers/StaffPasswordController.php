@@ -5,13 +5,17 @@ namespace App\Http\Controllers;
 use App\Http\Requests\ChangeStaffPasswordRequest;
 use App\Services\Staff\PasswordLifecycle;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\View\View;
 
 class StaffPasswordController extends Controller
 {
-    public function edit(): View
+    public function edit(Request $request): View
     {
+        Gate::authorize('updatePassword', $request->user());
+
         return view('portal.password-required');
     }
 

@@ -4,6 +4,7 @@ namespace App\Services\Staff;
 
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -17,8 +18,8 @@ class PasswordLifecycle
 
         return DB::transaction(function () use ($id, $version, $current, $hash): User {
             $user = User::whereKey($id)->lockForUpdate()->firstOrFail();
-            abort_unless($user->status === 'Active' && in_array($user->role, ['Admin', 'Teacher'], true)
-                && $user->auth_version === $version && ! $user->temporaryPasswordIsExpired(), 403);
+            abort_unless($user->auth_version === $version, 403);
+            Gate::forUser($user)->authorize('updatePassword', $user);
             if (! Hash::check($current, $user->password)) {
                 throw ValidationException::withMessages(['current_password' => 'The current password is incorrect.']);
             }

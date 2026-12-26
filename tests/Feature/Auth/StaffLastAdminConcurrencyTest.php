@@ -33,6 +33,8 @@ echo "READY\n"; fflush(STDOUT);
 try {
     app(App\Services\Staff\StaffAccounts::class)->status((int)$argv[1], 1, (int)$argv[2], 'Disabled');
     echo 'UPDATED';
+} catch (Illuminate\Auth\Access\AuthorizationException $error) {
+    echo 'DENIED:403';
 } catch (Symfony\Component\HttpKernel\Exception\HttpExceptionInterface $error) {
     echo 'DENIED:'.$error->getStatusCode();
 } catch (Throwable $error) {

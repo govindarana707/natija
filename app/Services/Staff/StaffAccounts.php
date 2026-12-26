@@ -8,6 +8,7 @@ use App\Models\User;
 use App\Rules\StaffPassword;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
@@ -33,8 +34,8 @@ class StaffAccounts
         $users = User::whereIn('id', array_unique(array_filter([...$ids, $actorId, $targetId])))
             ->orderBy('id')->lockForUpdate()->get()->keyBy('id');
         $actor = $users->get($actorId);
-        abort_unless($actor && $actor->role === 'Admin' && $actor->status === 'Active'
-            && ! $actor->must_change_password && $actor->auth_version === $version, 403);
+        abort_unless($actor && $actor->auth_version === $version, 403);
+        Gate::forUser($actor)->authorize('manage-staff-accounts');
         $target = $targetId === null ? null : $users->get($targetId);
         abort_if($targetId !== null && ! $target, 404);
 
@@ -47,6 +48,7 @@ class StaffAccounts
         try {
             $user = DB::transaction(function () use ($actorId, $version, $data, $hash): User {
                 [$actor] = $this->lockScope($actorId, $version);
+                Gate::forUser($actor)->authorize('create', User::class);
                 $teacher = null;
                 if ($data['role'] === 'Teacher') {
                     $teacher = Teacher::whereKey($data['teacher_id'])->lockForUpdate()->first();
@@ -82,6 +84,7 @@ class StaffAccounts
         [$plain, $hash] = $this->temporaryPassword();
         $user = DB::transaction(function () use ($actorId, $version, $targetId, $hash): User {
             [$actor, $target] = $this->lockScope($actorId, $version, $targetId);
+            Gate::forUser($actor)->authorize('resetPassword', $target);
             $before = StaffAudit::snapshot($target);
             $target->forceFill([
                 'password' => $hash, 'must_change_password' => true, 'temporary_password_expires_at' => now()->addHours(24),
@@ -102,6 +105,7 @@ class StaffAccounts
 
         return DB::transaction(function () use ($actorId, $version, $targetId, $status): User {
             [$actor, $target, $users] = $this->lockScope($actorId, $version, $targetId);
+            Gate::forUser($actor)->authorize('updateStatus', $target);
             if ($target->status === $status) {
                 return $target;
             }

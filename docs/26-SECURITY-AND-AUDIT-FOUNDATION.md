@@ -31,3 +31,22 @@ joins; approved FKs here are individual references, not an invented composite ke
 Group 1 focused verification: 3 MySQL tests / 112 assertions passed. The existing
 internal comparability digest is also hidden from StudentResult serialization.
 Pint, affected syntax and diff checks passed; no live session rows were changed.
+
+## Group 2 - Import metadata and cancellation
+
+001500 adds marks_imports, its model and batch/actor relationships. Size/row limits,
+status/application/cancellation timestamps and bounded 24-hour cleanup metadata
+are checked in SQL. Dictionary supplements require positive expected revisions and
+paired cancellation actor/time. Request identity, file checksum and source metadata
+cannot be retargeted; Applied/Cancelled are terminal and prior actor/time evidence
+is retained. Cleanup bookkeeping remains possible without undoing terminal state.
+No trigger writes marks, parses files or applies an import.
+
+File checksum and private artifact paths are hidden from serialization. No file is
+created, uploaded or removed by this foundation. Actual safe-path handling,
+permission/assignment checks, source-revision equality, XLSX validation, complete
+preview, transactional apply and the 24-hour deletion job remain future services.
+
+Group 2 focused verification: 2 MySQL tests / 98 assertions passed; Pint, syntax
+and diff checks passed. Empty rollback/reapplication and populated history guards
+were tested; cancellation left stored marks unchanged.

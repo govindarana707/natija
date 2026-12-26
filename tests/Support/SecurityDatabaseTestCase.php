@@ -45,4 +45,9 @@ abstract class SecurityDatabaseTestCase extends ResultDatabaseTestCase
     {
         return ['session_id' => $session, 'token_digest' => str_repeat("\x81", 32), 'publication_id' => $f['publication'], 'student_result_id' => $f['studentResult'], 'student_id' => $f['student'], 'identity_revision' => 1, 'grant_epoch' => 1, 'issued_at' => '2026-07-17 03:00:00.123456', 'expires_at' => '2026-07-17 03:15:00.123456'];
     }
+
+    protected function importRow(array $f): array
+    {
+        return ['batch_id' => $f['batch'], 'requested_by' => $f['actor'], 'request_key' => '00000000-0000-4000-8000-000000000001', 'template_version' => 'synthetic-v1', 'expected_draft_revision' => 1, 'expected_configuration_revision' => 1, 'expected_roster_revision' => 1, 'metadata_snapshot' => '{"synthetic_fixture":true}', 'source_name' => 'synthetic-marks.xlsx', 'file_checksum' => str_repeat("\x82", 32), 'size_bytes' => 100, 'row_count' => 1, 'private_path' => 'tmp/synthetic.xlsx', 'validation_report_path' => 'tmp/synthetic-report.json', 'created_at' => '2026-07-17 03:00:00.123456', 'delete_after' => '2026-07-18 03:00:00.123456'];
+    }
 }

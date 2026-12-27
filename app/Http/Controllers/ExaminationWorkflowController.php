@@ -7,12 +7,23 @@ use App\Models\Examination;
 use App\Models\SchoolProfile;
 use App\Services\Examinations\ExaminationRoster;
 use App\Services\Examinations\ExaminationScheduling;
+use App\Services\Examinations\ExaminationSymbols;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 
 class ExaminationWorkflowController extends Controller
 {
+    public function symbols(Request $request, string $exam, string $class, ExaminationSymbols $service)
+    {
+        $this->guard();
+        $data = $request->validate(['expected_revision' => ['required', 'integer', 'min:1'], 'participant_id' => ['required', 'integer', 'min:1'], 'current_symbol_id' => ['required', 'integer', 'min:0'], 'mode' => ['required', Rule::in(['Manual', 'Automatic'])], 'symbol' => ['nullable', 'required_if:mode,Manual', 'prohibited_if:mode,Automatic', 'string', 'max:30'], 'reason' => ['required', 'string', 'max:500'], 'confirmed' => ['required', 'accepted']]);
+        abort_if(array_diff(array_keys($request->all()), ['_token', ...array_keys($data)]) !== [], 422);
+        $service->allocate($request->user()->id, $request->session()->get('staff_auth_version'), (int) $exam, (int) $class, $data);
+
+        return redirect()->route('admin.examinations.workflow', [$exam, $class])->with('workflowSaved', 'Symbol recorded; historical reservations are preserved.');
+    }
+
     public function schedule(Request $request, string $exam, string $class, ExaminationScheduling $service)
     {
         $this->guard();
@@ -40,7 +51,10 @@ class ExaminationWorkflowController extends Controller
         $subjects = $class->examSubjects()->with('schedule')->orderBy('code_snapshot')->orderBy('id')->paginate(25, ['*'], 'subjects_page')->appends($filters);
         abort_if($subjects->currentPage() > $subjects->lastPage(), 404);
 
-        return view('admin.examination-workflow', compact('exam', 'class', 'participants', 'subjects') + ['preview' => ['school' => SchoolProfile::find(1)?->name ?? 'NATIJA', 'year' => AcademicSession::where('status', 'Active')->value('label') ?? 'Not set']]);
+        $symbolsEditable = in_array($exam->status, ['Draft', 'Scheduled', 'In Progress', 'Marks Entry'], true)
+            && ! $exam->examClasses()->where(fn ($q) => $q->whereHas('resultRuns')->orWhereHas('publications'))->exists();
+
+        return view('admin.examination-workflow', compact('exam', 'class', 'participants', 'subjects', 'symbolsEditable') + ['preview' => ['school' => SchoolProfile::find(1)?->name ?? 'NATIJA', 'year' => AcademicSession::where('status', 'Active')->value('label') ?? 'Not set']]);
     }
 
     public function roster(Request $request, string $exam, string $class, ExaminationRoster $service)

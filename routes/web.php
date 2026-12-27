@@ -181,3 +181,5 @@ Route::middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':A
     Route::post('/admin/examinations/{exam}/classes/{class}/roster', [\App\Http\Controllers\ExaminationWorkflowController::class, 'roster'])->whereNumber('exam')->whereNumber('class')->name('admin.examinations.roster');
 });
 Route::post('/admin/examinations/{exam}/classes/{class}/schedule', [\App\Http\Controllers\ExaminationWorkflowController::class, 'schedule'])->whereNumber('exam')->whereNumber('class')->middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':Admin'])->name('admin.examinations.schedule');
+
+Route::post('/admin/examinations/{exam}/classes/{class}/symbols', [\App\Http\Controllers\ExaminationWorkflowController::class, 'symbols'])->whereNumber('exam')->whereNumber('class')->middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':Admin'])->name('admin.examinations.symbols');

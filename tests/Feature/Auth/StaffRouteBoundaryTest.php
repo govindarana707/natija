@@ -23,7 +23,7 @@ class StaffRouteBoundaryTest extends TestCase
                 $count++;
             }
         }
-        $this->assertSame(57, $count);
+        $this->assertSame(58, $count);
         $this->get('/logout')->assertStatus(405);
         $this->post('/register', [])->assertNotFound();
     }

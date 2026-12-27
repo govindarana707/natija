@@ -22,6 +22,9 @@ class ExaminationsTest extends ExaminationDatabaseTestCase
         parent::setUp();
         $this->withoutVite();
         $this->migrateFile('2026_12_22_000600_create_exam_configuration_and_schedules.php');
+        foreach (['2026_12_22_000700_create_exam_roster_and_symbols.php', '2026_12_22_000800_create_grading_bands.php', '2026_12_22_000900_create_marks_batches_and_entries.php', '2026_12_22_001000_create_marks_submissions_and_snapshots.php', '2026_12_22_001100_create_result_runs.php', '2026_12_22_001200_create_student_and_subject_results.php', '2026_12_22_001300_create_publications_and_current_pointer.php'] as $migration) {
+            $this->migrateFile($migration);
+        }
         $this->migrateFile('2026_12_22_001600_create_audit_events.php');
         $this->migrateFile('2026_12_23_000100_add_temporary_password_expiry_to_users.php');
         SchoolProfile::create(['name' => 'Synthetic School', 'address' => 'Test', 'phone' => '000', 'principal_name' => 'Synthetic Principal']);

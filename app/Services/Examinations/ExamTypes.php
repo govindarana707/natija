@@ -41,7 +41,8 @@ class ExamTypes
         } catch (QueryException $e) {
             if (($e->errorInfo[1] ?? null) === 1062) {
                 throw ValidationException::withMessages(['name' => 'This examination type already exists.']);
-            }throw $e;
+            }
+            throw $e;
         }
     }
 }

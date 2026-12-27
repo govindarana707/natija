@@ -5,6 +5,7 @@ namespace App\Policies;
 use App\Authorization\AcademicRecordReads;
 use App\Authorization\StaffPermissions;
 use App\Models\AcademicSession;
+use App\Models\Examination;
 use App\Models\ExamType;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Model;
@@ -24,6 +25,11 @@ class ExaminationPolicy
     public function create(User $actor): bool
     {
         return $this->viewAny($actor);
+    }
+
+    public function configure(User $actor, Examination $exam): bool
+    {
+        return $this->view($actor, $exam) && $exam->status === 'Draft' && $exam->configuration_locked_at === null;
     }
 
     public function update(User $actor, Model $record): bool

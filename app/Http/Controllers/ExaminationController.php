@@ -9,6 +9,7 @@ use App\Models\Examination;
 use App\Models\ExamType;
 use App\Models\GradingPolicy;
 use App\Models\SchoolProfile;
+use App\Services\Examinations\ConfigureExamination;
 use App\Services\Examinations\CreateExamination;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -56,11 +57,25 @@ class ExaminationController extends Controller
         $this->guard();
         $exam = Examination::findOrFail($exam);
         Gate::authorize('view', $exam);
-        $request->validate(['page' => ['sometimes', 'integer', 'min:1', 'max:1000000']]);
-        $classes = $exam->examClasses()->with(['classOffering.schoolClass:id,name', 'gradingPolicy:id,name,version'])->withCount('examSubjects')->orderBy('id')->paginate(15);
+        $filters = $request->validate(['page' => ['sometimes', 'integer', 'min:1', 'max:1000000'], 'exam_class_id' => ['nullable', 'integer', 'min:1'], 'edit_subject' => ['nullable', 'integer', 'min:1'], 'subjects_page' => ['sometimes', 'integer', 'min:1', 'max:1000000']]);
+        $classes = $exam->examClasses()->with(['classOffering.schoolClass:id,name', 'gradingPolicy:id,name,version'])->withCount('examSubjects')->orderBy('id')->paginate(15)->appends($filters);
         abort_if($classes->currentPage() > $classes->lastPage(), 404);
 
-        return view('admin.examination-details', compact('exam', 'classes') + $this->choices());
+        $selectedClass = isset($filters['exam_class_id']) ? $exam->examClasses()->whereKey($filters['exam_class_id'])->firstOrFail() : null;
+        $subjects = null;
+        $editingSubject = null;
+        $subjectChoices = collect();
+        if ($selectedClass) {
+            $subjects = $selectedClass->examSubjects()->orderBy('code_snapshot')->orderBy('id')->paginate(15, ['*'], 'subjects_page')->appends($filters);
+            abort_if($subjects->currentPage() > $subjects->lastPage(), 404);
+            $subjectChoices = $selectedClass->classOffering->subjectOfferings()->select(['id', 'subject_id', 'requirement_kind'])->where('is_active', true)->whereHas('subject', fn ($q) => $q->where('is_active', true))->whereDoesntHave('examSubjects', fn ($q) => $q->where('exam_class_id', $selectedClass->id))->with('subject:id,code,name')->orderBy('subject_id')->limit(500)->get();
+            $editingSubject = isset($filters['edit_subject']) ? $selectedClass->examSubjects()->whereKey($filters['edit_subject'])->firstOrFail() : null;
+        } else {
+            abort_if(isset($filters['edit_subject']), 404);
+        }
+        $editable = app(ConfigureExamination::class)->available($exam) && in_array($exam->session->status, ['Planned', 'Active'], true);
+
+        return view('admin.examination-details', compact('exam', 'classes', 'selectedClass', 'subjects', 'editingSubject', 'subjectChoices', 'editable') + $this->choices());
     }
 
     private function guard(): void

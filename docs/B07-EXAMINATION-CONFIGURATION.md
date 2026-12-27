@@ -15,3 +15,27 @@ Admin-only real listing/search, session/class/type/status filters, deterministic
 Client-controlled code/status/revisions and unsupported fields are rejected. Seven approved states are displayed accurately, but no status-changing endpoint is exposed: roster/scheduling/marks/result readiness belongs to deferred services and cannot be replaced by client readiness flags. Roster finalization, scheduling and symbols remain outside this batch. Existing local/testing route restrictions remain.
 
 Verification: 8 focused type/header/route tests passed (372 assertions), including multi-class scope, duplicate names, decimal-independent header validation, invalid policy, audit rollback, exhausted/stale sequence, two-connection lock contention, Teacher denial, stale session and production restriction. A route-controller import integration defect found by these checks was corrected. No development database changes or browser checks.
+
+## Class and subject configuration
+
+Admin-only additions use exact exam/session/class/curriculum relationships. Each class pins an existing explicitly approved Active policy. Subject code/name, compulsory/optional requirement and credit hours are copied from the active curriculum offering; clients cannot override them. Theory-only, practical-only and combined components accept explicit positive maxima and pass marks from zero through the corresponding maximum, with at most two decimal places. Unused component pairs remain NULL. Full marks remain the existing MySQL generated value, with no application grading calculation.
+
+Writes use school/actor/session, offering/curriculum, examination and ordered class/subject locks, optimistic exam/subject revisions, bounded transaction retries and atomic audit records. No MAX+1, INSERT IGNORE, destructive deletion, schema changes or identifier reuse. Parent identifiers are pre-read only to plan locks and revalidated before mutation. Marks/roster checks use current locking reads inside mutations, rather than an earlier repeatable-read snapshot.
+
+Configuration is unavailable outside Draft or historical sessions, after a configured lock, roster/history creation, or any exam-wide marks-entry/submission/result/publication evidence. Even a blank marks-entry row with a missing legacy lock flag blocks every class. Future marks/roster services must acquire the same examination lock and set the global configuration lock atomically; this batch does not implement those services or an exceptional correction bypass. Existing subject snapshots are retained when component limits change; revisions advance and stale forms fail.
+
+The existing compact Blade layout/components are retained. Examination listing and details no longer execute the synthetic examination DOM controller. Shared mock fixture/state modules remain available to the intentionally deferred preview modules. Class and subject lists are paginated; selectors are bounded (100 sessions/types/policies, 500 offerings/curriculum options), with up to 100 classes per creation request. These are request/UI bounds, not invented academic rules.
+
+## Deferred dependencies and readiness
+
+- No lifecycle mutation is enabled without approved atomic readiness services. The seven-state normal path is displayed, client status fields are rejected, and no fake readiness flag or automatic transition is accepted. Owner clarification was requested; roster/scheduling/marks/result readiness remains unresolved for this batch.
+- No grading policy provisioning/activation, thresholds or calculations are implemented. An approved Active policy must already exist before examination/class creation; absence is an explicit setup blocker rather than a fabricated default.
+- Roster confirmation/applicability, symbol allocation/year locking, scheduling/conflicts, controlled post-lock corrections, marking, processing, ranking, verification/publication and their negative authorization tests remain assigned to their corresponding later modules.
+- No development/production writes, browser checks, public portal changes or deployment. Implementation was isolated from the main checkout's ongoing Teacher changes; origin/main contains the separate reviewed commits, while that checkout was not overwritten.
+
+## Final verification
+
+- `NATIJA_MYSQL_TESTS=1 php artisan test --compact tests/Feature/ExaminationConfigurationTest.php tests/Feature/ExaminationsTest.php tests/Feature/ExaminationTypesManagementTest.php tests/Feature/Auth/StaffRouteBoundaryTest.php`: **13 passed / 560 assertions**, no skips. Uses only owned disposable loopback MySQL schemas. Covers component/scope validation, multi-class creation, snapshots, duplicate/stale revisions, exam-wide marking history, audit rollback, identifier exhaustion/reconciliation, two-connection allocation/configuration lock contention, role/session and production restrictions.
+- Pint, affected PHP syntax, strict UTF-8, `git diff --check`, JavaScript syntax, Blade compilation and `npm run build`: passed. The Examinations sidebar remains active for details/configuration/types routes.
+- No full regression run or browser/visual checks, as requested. No migrations, schema changes, dependencies, seeding or development database mutations.
+- Examination configuration is implemented within the stated gates; this is not closure of the full B07 lifecycle/roster/scheduling module.

@@ -63,7 +63,8 @@ class CreateExamination
         } catch (QueryException $e) {
             if (($e->errorInfo[1] ?? null) === 1062) {
                 throw ValidationException::withMessages(['name' => 'Duplicate examination name or identifier; refresh and retry.']);
-            }throw $e;
+            }
+            throw $e;
         }
     }
 

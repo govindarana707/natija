@@ -143,12 +143,7 @@ Route::get('/teacher/submitted-marks', function () {
     return view('teacher.submitted-marks', ['preview' => require resource_path('data/admin-preview.php')]);
 })->middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':Teacher'])->name('teacher.submitted-marks');
 
-Route::get('/teacher/profile', function () {
-    abort_unless(app()->environment(['local', 'testing']), 404);
-    Gate::authorize('view', request()->user());
-
-    return view('teacher.profile', ['preview' => require resource_path('data/admin-preview.php')]);
-})->middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':Teacher'])->name('teacher.profile');
+Route::get('/teacher/profile', [\App\Http\Controllers\TeacherProfileController::class, 'show'])->middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':Teacher'])->name('teacher.profile');
 
 Route::middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':Admin'])->group(function () {
     Route::get('/staff/accounts', [StaffAccountController::class, 'index'])->name('staff.accounts');

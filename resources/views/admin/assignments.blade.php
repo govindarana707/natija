@@ -1,5 +1,6 @@
 @extends('layouts.admin')
 @section('title', 'Subject Assignments')
+@section('preview-note', 'Official assignment records / Historical responsibility is preserved.')
 @section('content')
 <div class="subjects-page" data-academic-structure>
     <div class="dashboard-heading"><div><h1 class="page-title">Subject Assignments</h1><p class="page-subtitle">Teacher responsibility and retained assignment history.</p></div><a class="btn btn-primary" href="{{ route('admin.assignments.create') }}">Add Assignment</a></div>

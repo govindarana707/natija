@@ -9,7 +9,7 @@ class AssignmentsTest extends TeacherManagementTestCase
 {
     public function test_official_listing_filters_history_pagination_and_projection(): void
     {
-        $this->get('/admin/teacher-assignments')->assertOk()->assertSee('No assignments match this selection.');
+        $this->get('/admin/teacher-assignments')->assertOk()->assertSee('No assignments match this selection.')->assertDontSee('Frontend preview · Sample data');
         $session = $this->academicSession();
         [$offering, $cohort] = $this->scope($session);
         $subject = $this->subjectOffering($offering);

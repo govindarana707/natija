@@ -12,6 +12,7 @@ use App\Models\MarksBatch;
 use App\Models\SchoolProfile;
 use App\Models\TeacherAssignment;
 use App\Services\Marks\MarksEntryService;
+use App\Services\Marks\MarksSubmissionService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 
@@ -84,12 +85,16 @@ class MarksEntryController extends Controller
         return view($teacher ? 'teacher.marks-entry' : 'admin.marks-entry', compact('filters', 'teacher', 'examOptions', 'offeringOptions', 'subjectOptions', 'cohortOptions', 'subject', 'cohort', 'batch', 'rows', 'scope', 'total', 'complete', 'editable') + ['preview' => ['school' => SchoolProfile::find(1)?->name ?? 'NATIJA', 'year' => AcademicSession::where('status', 'Active')->value('label') ?? 'Not set']]);
     }
 
-    public function save(SaveMarksRequest $request, MarksEntryService $service)
+    public function save(SaveMarksRequest $request, MarksEntryService $service, MarksSubmissionService $submissions)
     {
         $this->guard($request);
         $data = $request->validated();
-        $service->save($request->user()->id, $request->session()->get('staff_auth_version'), $data);
+        if ($data['action'] === 'submit') {
+            $submissions->submit($request->user()->id, $request->session()->get('staff_auth_version'), $data);
+        } else {
+            $service->save($request->user()->id, $request->session()->get('staff_auth_version'), $data);
+        }
 
-        return redirect()->route($request->user()->role === 'Admin' ? 'admin.marks-entry' : 'teacher.marks-entry', array_intersect_key($data,array_flip(['exam_id', 'class_offering_id', 'cohort_id', 'exam_subject_id'])))->with('marksSaved','Draft request completed. Saved values remain separate from missing marks and explicit absence.');
+        return redirect()->route($request->user()->role === 'Admin' ? 'admin.marks-entry' : 'teacher.marks-entry', array_intersect_key($data, array_flip(['exam_id', 'class_offering_id', 'cohort_id', 'exam_subject_id'])))->with('marksSaved', $data['action'] === 'submit' ? 'Marks submitted and locked. Immutable submission history is preserved.' : 'Draft request completed. Saved values remain separate from missing marks and explicit absence.');
     }
 }

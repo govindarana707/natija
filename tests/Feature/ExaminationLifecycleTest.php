@@ -80,6 +80,6 @@ class ExaminationLifecycleTest extends ExaminationWorkflowTestCase
         $this->assertSame($revision, $this->expected());
         $this->assertDatabaseHas('examinations', ['id' => $this->f['exam'], 'status' => 'Draft']);
         $this->admin->forceFill(['role' => 'Teacher'])->save();
-        $this->postJson($this->url(),$this->target('Scheduled'))->assertForbidden();
+        $this->postJson($this->url(), $this->target('Scheduled'))->assertForbidden();
     }
 }

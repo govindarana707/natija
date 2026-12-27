@@ -15,6 +15,7 @@ use App\Http\Controllers\SubjectController;
 use App\Http\Controllers\TeacherAssignmentController;
 use App\Http\Controllers\TeacherController;
 use App\Http\Controllers\TeacherExaminationController;
+use App\Http\Controllers\TeacherMarksSubmissionController;
 use App\Http\Controllers\TeacherProfileController;
 use App\Http\Controllers\TeacherRosterController;
 use App\Http\Middleware\EnsureStaffRole;
@@ -133,11 +134,7 @@ Route::get('/teacher/classes/{assignment}/roster', [TeacherRosterController::cla
 
 Route::get('/teacher/marks-entry', [MarksEntryController::class, 'index'])->middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':Teacher'])->name('teacher.marks-entry');
 
-Route::get('/teacher/submitted-marks', function () {
-    abort_unless(app()->environment(['local', 'testing']), 404);
-
-    return view('teacher.submitted-marks', ['preview' => require resource_path('data/admin-preview.php')]);
-})->middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':Teacher'])->name('teacher.submitted-marks');
+Route::get('/teacher/submitted-marks', [TeacherMarksSubmissionController::class, 'index'])->middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':Teacher'])->name('teacher.submitted-marks');
 
 Route::get('/teacher/profile', [TeacherProfileController::class, 'show'])->middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':Teacher'])->name('teacher.profile');
 
@@ -191,3 +188,5 @@ Route::post('/admin/examinations/{exam}/transition', [ExaminationController::cla
 
 Route::post('/admin/marks-entry', [MarksEntryController::class, 'save'])->middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':Admin'])->name('admin.marks-entry.save');
 Route::post('/teacher/marks-entry', [MarksEntryController::class, 'save'])->middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':Teacher'])->name('teacher.marks-entry.save');
+
+Route::get('/teacher/submitted-marks/{submission}', [TeacherMarksSubmissionController::class, 'show'])->whereNumber('submission')->middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':Teacher'])->name('teacher.submitted-marks.show');

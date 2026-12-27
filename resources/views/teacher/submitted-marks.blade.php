@@ -1,27 +1,14 @@
 @extends('layouts.admin')
-@section('title', 'Submitted Marks')
-@section('preview-note', 'Synthetic submitted marks snapshots / Read-only, no authorization, verification or submission processing. Changes in Marks Entry are a separate page-memory sandbox.')
+@section('title','Submitted Marks')
+@section('preview-note','Official submission revisions / Read-only snapshots within your current assignments.')
 @section('sidebar')<x-teacher.sidebar />@endsection
 @section('staff-header')<x-admin.header :school="$preview['school']" :year="$preview['year']" role="Teacher" :dashboard="route('teacher.dashboard')" />@endsection
 @section('content')
-<div data-teacher-submissions data-correction-url="{{ route('teacher.marks-entry') }}">
-    <div class="dashboard-heading"><div><h1 class="page-title">Submitted Marks</h1><p class="page-subtitle">Assigned teaching scope / Read-only mock snapshots</p></div></div>
-    <details class="small mb-3"><summary>Synthetic preview options</summary><label class="form-label mt-2" for="submission-example">Alternative snapshot</label><select class="form-select form-select-sm" id="submission-example"><option value="submitted">Submitted example</option><option value="verified">Verified example</option><option value="returned">Returned example</option><option value="empty">No submissions example</option></select><p class="text-secondary mt-2 mb-0">Examples are alternative states of one synthetic submission, not a transition history or saved Marks Entry submissions.</p></details>
-    <div class="compact-filters dashboard-panel mb-3">
-        @foreach (['exam' => 'Examination', 'class' => 'Class', 'subject' => 'Subject', 'status' => 'Status'] as $key => $label)
-        <div class="{{ $key === 'exam' || $key === 'subject' ? 'filter-search' : 'filter-status' }}"><label class="form-label" for="submission-{{ $key }}">{{ $label }}</label><select class="form-select form-select-sm" id="submission-{{ $key }}"></select></div>
-        @endforeach
-    </div>
-    <x-admin.panel title="Submitted entries" heading-id="submissions-heading"><x-slot:count><span data-submission-count aria-live="polite"></span></x-slot:count>
-        <div class="table-responsive"><table class="table table-sm align-middle mb-0"><thead><tr><th scope="col">Examination</th><th scope="col">Class</th><th scope="col">Section</th><th scope="col">Subject</th><th scope="col">Students</th><th scope="col">Submission date</th><th scope="col">Status</th><th scope="col">Action</th></tr></thead><tbody data-submission-rows></tbody></table></div>
-    </x-admin.panel>
-    <dialog class="border rounded p-3 marks-transfer-dialog" data-submission-dialog aria-labelledby="submission-detail-heading">
-        <h2 class="fs-6" id="submission-detail-heading">Submitted student marks — read-only preview</h2>
-        <p class="small" data-submission-context></p>
-        <p class="small" data-submission-remarks hidden></p>
-        <div class="table-responsive"><table class="table table-sm align-middle"><thead><tr><th scope="col">Student ID</th><th scope="col">Roll No.</th><th scope="col">Name</th><th scope="col">Theory</th><th scope="col">Practical</th><th scope="col">Absent</th></tr></thead><tbody data-submission-students></tbody></table></div>
-        <div class="d-flex gap-2"><button type="button" class="btn btn-sm btn-outline-secondary" data-close-submission>Close</button><a class="btn btn-sm btn-primary" data-correct-marks hidden>Correct Marks</a></div>
-    </dialog>
-    <noscript><p>Enable JavaScript to view synthetic submitted marks and use filters.</p></noscript>
-</div>
+<div class="dashboard-heading"><div><h1 class="page-title">Submitted Marks</h1><p class="page-subtitle">Current submitted revisions for your authorized teaching scopes.</p></div></div>
+<form method="GET" class="compact-filters dashboard-panel">
+<div class="filter-status"><label class="form-label" for="submission-exam">Examination</label><select id="submission-exam" name="exam_id" class="form-select form-select-sm"><option value="">All assigned examinations</option>@foreach($choices->pluck('examClass.examination')->unique('id') as $exam)<option value="{{ $exam->id }}" @selected(($filters['exam_id']??'')==$exam->id)>{{ $exam->name }}</option>@endforeach</select></div>
+<div class="filter-status"><label class="form-label" for="submission-class">Class</label><select id="submission-class" name="class_offering_id" class="form-select form-select-sm"><option value="">All assigned classes</option>@foreach($choices->pluck('examClass.classOffering')->unique('id') as $offering)<option value="{{ $offering->id }}" @selected(($filters['class_offering_id']??'')==$offering->id)>{{ $offering->schoolClass->name }}</option>@endforeach</select></div>
+<div class="filter-search"><label class="form-label" for="submission-subject">Subject</label><select id="submission-subject" name="exam_subject_id" class="form-select form-select-sm"><option value="">All assigned subjects</option>@foreach($choices as $subject)<option value="{{ $subject->id }}" @selected(($filters['exam_subject_id']??'')==$subject->id)>{{ $subject->examClass->examination->code }} / {{ $subject->name_snapshot }}</option>@endforeach</select></div>
+<div class="filter-status"><label class="form-label" for="submission-status">Status</label><select id="submission-status" name="status" class="form-select form-select-sm"><option value="">All statuses</option>@foreach(['Submitted','Verified','Returned'] as $status)<option @selected(($filters['status']??'')===$status)>{{ $status }}</option>@endforeach</select></div><button class="btn btn-sm btn-primary">Filter</button><a class="btn btn-sm btn-outline-secondary" href="{{ route('teacher.submitted-marks') }}">Reset</a></form>
+<x-admin.panel title="Submissions" heading-id="teacher-submissions"><x-slot:count>{{ $batches->total() }} matching submissions</x-slot:count><div class="table-responsive"><table class="table table-sm align-middle"><thead><tr><th>Examination</th><th>Class</th><th>Section</th><th>Subject</th><th>Students</th><th>Submitted (Kathmandu)</th><th>Status</th><th>Action</th></tr></thead><tbody>@forelse($batches as $batch)<tr><td>{{ $batch->examClass->examination->name }}</td><td>{{ $batch->classOffering->schoolClass->name }}</td><td>{{ $batch->cohort->section?->name??'Sectionless' }}</td><td>{{ $batch->examSubject->code_snapshot }} / {{ $batch->examSubject->name_snapshot }}</td><td>{{ $batch->currentSubmission->marks_count }}</td><td>{{ $batch->currentSubmission->submitted_at->setTimezone('Asia/Kathmandu')->format('Y-m-d H:i:s') }}</td><td>{{ $batch->currentSubmission->status }}</td><td><a href="{{ route('teacher.submitted-marks.show',$batch->current_submission_id) }}">View</a></td></tr>@empty<tr><td colspan="8">No submitted marks match your current assignment scope.</td></tr>@endforelse</tbody></table></div><x-admin.pagination :paginator="$batches" /></x-admin.panel>
 @endsection

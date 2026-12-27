@@ -36,6 +36,7 @@ $oldRow = collect(is_array(old('rows'))?old('rows'):[])->first(fn($r)=>is_array(
 @if($editable && $total>0)<div class="dashboard-actions mt-3"><button class="btn btn-primary" type="submit">Save Draft</button></div>@endif
 </form>
 <progress class="mt-2" max="{{ max(1,$total) }}" value="{{ $complete }}" aria-label="Completed marks rows"></progress><p class="small text-secondary">{{ $complete }} / {{ $total }} rows complete. Only applicable components count; completeness does not imply a passing result. Excel import/export remains deferred.</p>
+@include('components.marks-submission')
 <x-admin.pagination :paginator="$rows" /></x-admin.panel>
 @else<p class="small text-secondary mt-3">Select an examination subject and cohort to load the authorized roster.</p>@endif
 </div>

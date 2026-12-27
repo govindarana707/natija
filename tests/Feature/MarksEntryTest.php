@@ -78,6 +78,6 @@ class MarksEntryTest extends MarksWorkflowTestCase
         $this->assertSame('0.00', MarksEntry::sole()->theory_mark);
         $this->post($this->marksUrl(), $stale)->assertRedirect();
         $this->postJson($this->marksUrl(), $stale)->assertConflict();
-        $this->postJson($this->marksUrl(),$this->draft(['expected_revision' => 0]))->assertConflict();
+        $this->postJson($this->marksUrl(), $this->draft(['expected_revision' => 0]))->assertConflict();
     }
 }

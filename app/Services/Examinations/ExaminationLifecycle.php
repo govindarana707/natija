@@ -63,7 +63,7 @@ class ExaminationLifecycle
         });
     }
 
-    private function valid(bool $condition,string $message): void
+    private function valid(bool $condition, string $message): void
     {
         if (! $condition) {
             throw ValidationException::withMessages(['readiness' => $message]);

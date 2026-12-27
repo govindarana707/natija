@@ -5,6 +5,7 @@ namespace App\Authorization;
 use App\Models\AcademicSession;
 use App\Models\Cohort;
 use App\Models\ExamSubject;
+use App\Models\MarksBatch;
 use App\Models\TeacherAssignment;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
@@ -12,6 +13,17 @@ use Illuminate\Support\Facades\DB;
 
 class MarksAccess
 {
+    public static function batches(User $actor): Builder
+    {
+        $query = MarksBatch::query()->join('exam_subjects as bs', 'bs.id', '=', 'marks_batches.exam_subject_id')->select('marks_batches.*')
+            ->whereExists(self::subjects($actor)->whereColumn('exam_subjects.id', 'marks_batches.exam_subject_id')->selectRaw('1')->toBase());
+        if ($actor->role !== 'Admin') {
+            $query->whereExists(TeacherAssignment::currentFor($actor)->whereColumn('teacher_assignments.class_offering_id', 'marks_batches.class_offering_id')->whereColumn('teacher_assignments.cohort_id', 'marks_batches.cohort_id')->whereColumn('teacher_assignments.subject_offering_id', 'bs.subject_offering_id')->selectRaw('1')->toBase());
+        }
+
+        return $query;
+    }
+
     public static function subjects(User $actor): Builder
     {
         $query = ExamSubject::query();

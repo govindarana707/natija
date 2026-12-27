@@ -72,7 +72,7 @@ class InitialGradingPolicyTest extends ExaminationDatabaseTestCase
                 DB::table($table)->update($table === 'grading_policies' ? ['display_places' => 3] : ['grade_point' => '3.99']);
                 $this->fail('Expected immutable referenced grading evidence');
             } catch (QueryException $e) {
-                $this->assertStringContainsString('immutable',$e->getMessage());
+                $this->assertStringContainsString('immutable', $e->getMessage());
             }
         }
     }

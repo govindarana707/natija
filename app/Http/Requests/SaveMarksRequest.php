@@ -21,7 +21,7 @@ class SaveMarksRequest extends FormRequest
             $rules[$key] = ['required', 'integer', 'min:1'];
         }
 
-        return $rules + ['action' => ['required', Rule::in(['save'])], 'batch_revision' => ['required', 'integer', 'min:0'], 'rows' => ['required', 'array', 'min:1', 'max:1000'],
+        return $rules + ['action' => ['required', Rule::in(['save', 'submit'])], 'confirmed' => ['required_if:action,submit', 'accepted_if:action,submit'], 'batch_revision' => ['required', 'integer', 'min:0'], 'rows' => ['required_if:action,save', 'prohibited_if:action,submit', 'array', 'min:1', 'max:1000'],
             'rows.*' => ['array:participant_subject_id,expected_revision,theory_mark,practical_mark,theory_absent,practical_absent'],
             'rows.*.participant_subject_id' => ['required', 'integer', 'min:1', 'distinct'], 'rows.*.expected_revision' => ['required', 'integer', 'min:0'],
             'rows.*.theory_mark' => ['nullable'], 'rows.*.practical_mark' => ['nullable'], 'rows.*.theory_absent' => ['sometimes', 'boolean'], 'rows.*.practical_absent' => ['sometimes', 'boolean']];

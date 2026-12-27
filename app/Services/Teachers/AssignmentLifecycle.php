@@ -26,7 +26,9 @@ class AssignmentLifecycle
             abort_unless($actor && $actor->auth_version === $version, 403);
             Gate::forUser($actor)->authorize('create', TeacherAssignment::class);
             $hint = TeacherAssignment::findOrFail($id);
-            $teacher = Teacher::whereKey($hint->teacher_id)->lockForUpdate()->firstOrFail();
+            $teachers = Teacher::whereIn('id', [$hint->teacher_id, $data['replacement_teacher_id'] ?? $hint->teacher_id])->orderBy('id')->lockForUpdate()->get()->keyBy('id');
+            $teacher = $teachers->get($hint->teacher_id);
+            abort_unless($teacher, 409);
             $session = AcademicSession::whereKey(ClassOffering::whereKey($hint->class_offering_id)->value('session_id'))->lockForUpdate()->firstOrFail();
             $offering = ClassOffering::whereKey($hint->class_offering_id)->lockForUpdate()->firstOrFail();
             $cohort = Cohort::whereKey($hint->cohort_id)->where('class_offering_id', $offering->id)->lockForUpdate()->firstOrFail();
@@ -35,7 +37,35 @@ class AssignmentLifecycle
             abort_unless($row->only(['teacher_id', 'class_offering_id', 'cohort_id', 'subject_offering_id']) === $hint->only(['teacher_id', 'class_offering_id', 'cohort_id', 'subject_offering_id']), 409);
             abort_unless($row->updated_at->format('Y-m-d H:i:s.u') === $data['expected_updated_at'], 409, 'Assignment changed. Refresh before retrying.');
             if (in_array($data['action'], ['end', 'reassign'], true)) {
-                abort(409, 'Marks readiness and locked correction services are unavailable. No responsibility was changed.');
+                app(AssignmentMarksReadiness::class)->check($row->class_offering_id, $row->cohort_id, $row->subject_offering_id, $data['action'] === 'end');
+                $handoff = now('UTC')->toImmutable();
+                $today = $handoff->setTimezone('Asia/Kathmandu')->toDateString();
+                abort_unless($row->status === 'Active' && $row->starts_at < $handoff && ($row->ends_at === null || $row->ends_at > $handoff), 409, 'Assignment is not currently effective.');
+                if ($session->status !== 'Active' || $today < $session->starts_on->toDateString() || $today > $session->ends_on->toDateString() || $offering->status !== 'Active' || $cohort->status !== 'Active' || ! $subject->is_active) {
+                    throw ValidationException::withMessages(['assignment' => 'Active academic scope and current session dates are required.']);
+                }
+                $replacement = null;
+                $before = $row->only(['status', 'ends_at', 'teacher_id']);
+                if ($data['action'] === 'reassign') {
+                    $next = $teachers->get((int) $data['replacement_teacher_id']);
+                    if (! $next || $next->id === $teacher->id || $next->employment_status !== 'Active') {
+                        throw ValidationException::withMessages(['replacement_teacher_id' => 'Select a different Active replacement teacher.']);
+                    }
+                    $overlap = TeacherAssignment::where('cohort_id', $row->cohort_id)->where('subject_offering_id', $row->subject_offering_id)->whereKeyNot($row->id)->where('status', '<>', 'Cancelled')->where(fn ($q) => $q->whereNull('ends_at')->orWhere('ends_at', '>', $handoff));
+                    if ($row->ends_at) {
+                        $overlap->where('starts_at', '<', $row->ends_at);
+                    }
+                    if ($overlap->lockForUpdate()->first()) {
+                        throw ValidationException::withMessages(['assignment' => 'Another responsibility overlaps the handoff interval.']);
+                    }
+                    $replacement = new TeacherAssignment;
+                    $replacement->forceFill($row->only(['class_offering_id', 'cohort_id', 'subject_offering_id', 'ends_at']) + ['teacher_id' => $next->id, 'starts_at' => $handoff, 'status' => 'Active', 'reason' => $data['reason'], 'assigned_by' => $actor->id]);
+                }
+                $row->forceFill(['status' => 'Ended', 'ends_at' => $handoff])->save();
+                $replacement?->save();
+                AuditEvent::forceCreate(['actor_id' => $actor->id, 'actor_kind' => 'Staff', 'action' => 'teacher.assignment_'.$data['action'], 'entity_type' => 'TeacherAssignment', 'entity_id' => $row->id, 'correlation_id' => (string) Str::uuid(), 'before_data' => $before, 'after_data' => ['status' => 'Ended', 'handoff_at' => $handoff->format('Y-m-d H:i:s.u'), 'replacement_assignment_id' => $replacement?->id, 'reason' => $data['reason']], 'occurred_at' => $handoff]);
+
+                return;
             }
             abort_unless($row->status === 'Planned', 409, 'Only a Planned assignment may be activated or cancelled.');
             if ($data['action'] === 'activate') {

@@ -21,7 +21,7 @@ class AssignmentLifecycleTest extends TeacherManagementTestCase
 
     private function payload(TeacherAssignment $row, string $action = 'activate'): array
     {
-        return ['action' => $action, 'reason' => 'Confirmed synthetic action', 'confirmed' => 1, 'expected_updated_at' => $row->updated_at->format('Y-m-d H:i:s.u')];
+        return ['action' => $action, 'reason' => 'Confirmed synthetic action', 'confirmed' => 1, 'expected_updated_at' => $row->updated_at->format('Y-m-d H:i:s.u')] + ($action === 'reassign' ? ['replacement_teacher_id' => $row->teacher_id] : []);
     }
 
     public function test_explicit_activation_preserves_scope_and_history_and_defers_ending(): void

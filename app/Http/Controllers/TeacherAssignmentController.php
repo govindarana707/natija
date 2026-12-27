@@ -24,7 +24,7 @@ class TeacherAssignmentController extends Controller
     {
         abort_unless(app()->environment(['local', 'testing']), 404);
         Gate::authorize('create', TeacherAssignment::class);
-        $data = $request->validate(['action' => ['required', Rule::in(['activate', 'cancel', 'end', 'reassign'])], 'expected_updated_at' => ['required', 'date_format:Y-m-d H:i:s.u'], 'reason' => ['required', 'string', 'max:500', 'not_regex:/[\x00-\x1F\x7F]/u'], 'confirmed' => ['required', 'accepted']]);
+        $data = $request->validate(['action' => ['required', Rule::in(['activate', 'cancel', 'end', 'reassign'])], 'expected_updated_at' => ['required', 'date_format:Y-m-d H:i:s.u'], 'reason' => ['required', 'string', 'max:500', 'not_regex:/[\x00-\x1F\x7F]/u'], 'confirmed' => ['required', 'accepted'], 'replacement_teacher_id' => ['nullable', 'required_if:action,reassign', 'prohibited_unless:action,reassign', 'integer', 'min:1']]);
         abort_if(array_diff(array_keys($request->all()), ['_token', ...array_keys($data)]) !== [], 422);
         $service->change($request->user()->id, $request->session()->get('staff_auth_version'), (int) $assignment, $data);
 
@@ -79,6 +79,7 @@ class TeacherAssignmentController extends Controller
         abort_if($assignments->currentPage() > $assignments->lastPage(), 404);
 
         return view('admin.assignments', compact('assignments', 'total', 'filters') + [
+            'eligibleTeachers' => Teacher::select(['id', 'teacher_code', 'full_name'])->where('employment_status', 'Active')->orderBy('full_name')->orderBy('id')->limit(500)->get(),
             'sessions' => AcademicSession::select(['id', 'label'])->orderByDesc('starts_on')->orderByDesc('id')->limit(100)->get(),
             'preview' => ['school' => SchoolProfile::find(1)?->name ?? 'NATIJA', 'year' => AcademicSession::where('status', 'Active')->value('label') ?? 'Not set'],
         ]);

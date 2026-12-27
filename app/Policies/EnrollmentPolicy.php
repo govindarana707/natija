@@ -18,4 +18,9 @@ class EnrollmentPolicy extends AcademicRecordPolicy
     {
         return $this->create($actor) && $enrollment->status === 'Pending';
     }
+
+    public function withdraw(User $actor, Enrollment $enrollment): bool
+    {
+        return $this->create($actor) && $enrollment->status === 'Active';
+    }
 }

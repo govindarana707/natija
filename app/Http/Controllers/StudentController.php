@@ -6,6 +6,7 @@ use App\Authorization\AcademicRecordReads;
 use App\Http\Requests\CorrectStudentRequest;
 use App\Http\Requests\RegisterStudentRequest;
 use App\Http\Requests\StudentEnrollmentRequest;
+use App\Http\Requests\WithdrawEnrollmentRequest;
 use App\Models\AcademicSession;
 use App\Models\Cohort;
 use App\Models\Enrollment;
@@ -16,6 +17,7 @@ use App\Models\Student;
 use App\Services\Students\CorrectStudent;
 use App\Services\Students\EnrollStudent;
 use App\Services\Students\RegisterStudent;
+use App\Services\Students\WithdrawEnrollment;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -62,6 +64,14 @@ class StudentController extends Controller
         $service->apply($request->user()->id, $request->session()->get('staff_auth_version'), (int) $student, $request->validated());
 
         return redirect()->route('admin.students.show', $student)->with('studentRegistered', 'Identity correction recorded. Permanent ID and history preserved.');
+    }
+
+    public function withdraw(WithdrawEnrollmentRequest $request, WithdrawEnrollment $service, string $student, string $enrollment): RedirectResponse
+    {
+        abort_unless(app()->environment(['local', 'testing']), 404);
+        $service->apply($request->user()->id, $request->session()->get('staff_auth_version'), (int) $student, (int) $enrollment, $request->validated());
+
+        return redirect()->route('admin.students.show', $student)->with('studentRegistered', 'Withdrawal recorded. Historical references and roll reservations preserved.');
     }
 
     public function index(Request $request, ?string $student = null): View

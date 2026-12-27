@@ -167,3 +167,5 @@ Route::post('/admin/students/{student}/enrollments/{enrollment}/activate', [Stud
 
 Route::get('/admin/students/{student}/correct', [StudentController::class, 'correctionForm'])->whereNumber('student')->middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':Admin'])->name('admin.students.correct');
 Route::patch('/admin/students/{student}/identity', [StudentController::class, 'correct'])->whereNumber('student')->middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':Admin'])->name('admin.students.identity.update');
+
+Route::post('/admin/students/{student}/enrollments/{enrollment}/withdraw', [StudentController::class, 'withdraw'])->whereNumber('student')->whereNumber('enrollment')->middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':Admin'])->name('admin.students.enrollment.withdraw');

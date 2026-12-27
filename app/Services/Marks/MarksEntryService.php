@@ -26,12 +26,15 @@ use Illuminate\Validation\ValidationException;
 
 class MarksEntryService
 {
-    public function withScope(int $actorId, int $version, array $data, callable $work): mixed
+    public function withScope(int $actorId, int $version, array $data, callable $work, bool $review = false): mixed
     {
-        return DB::transaction(function () use ($actorId, $version, $data, $work) {
+        return DB::transaction(function () use ($actorId, $version, $data, $work, $review) {
             abort_unless(SchoolProfile::whereKey(1)->lockForUpdate()->first(), 409);
             $actor = User::whereKey($actorId)->lockForUpdate()->first();
             abort_unless($actor && $actor->auth_version === $version, 403);
+            if ($review) {
+                Gate::forUser($actor)->authorize('review', MarksBatch::class);
+            }
             $hint = MarksAccess::subjects($actor)->whereKey($data['exam_subject_id'])->first();
             abort_unless($hint, 403);
             $hintCohort = MarksAccess::cohorts($actor, $hint)->whereKey($data['cohort_id'])->first();
@@ -62,9 +65,9 @@ class MarksEntryService
             $this->valid($roster->isNotEmpty(), 'No applicable students in this examination scope.');
             $batch = MarksBatch::where('exam_subject_id', $subject->id)->where('cohort_id', $cohort->id)->lockForUpdate()->first();
             abort_unless(($batch?->draft_revision ?? 0) === (int) $data['batch_revision'], 409, 'Draft changed. Refresh before retrying.');
-            abort_unless(! $batch || in_array($batch->status, ['Pending', 'Draft', 'Returned'], true), 409, 'Submitted/Verified marks are read-only.');
+            abort_unless($review ? $batch?->status === 'Submitted' : (! $batch || in_array($batch->status, ['Pending', 'Draft', 'Returned'], true)), 409, 'Submission is not eligible for this operation.');
             if ($batch?->current_submission_id) {
-                abort_unless($batch->currentSubmission?->status === 'Returned', 409, 'Current submission is locked.');
+                abort_unless($batch->currentSubmission?->status === ($review ? 'Submitted' : 'Returned'), 409, 'Current submission is locked.');
             }
             if ($batch?->status === 'Returned') {
                 abort_unless($batch->current_submission_id !== null, 409, 'Missing return review history.');

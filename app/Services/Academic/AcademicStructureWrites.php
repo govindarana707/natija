@@ -41,6 +41,9 @@ class AcademicStructureWrites
                 $record->name = $name;
                 if ($kind === 'subject') {
                     $record->code = mb_strtoupper(Normalizer::normalize(trim($data['code']), Normalizer::FORM_C));
+                    if (mb_strlen($record->code) > 30) {
+                        throw ValidationException::withMessages(['code' => 'The normalized code must not exceed 30 characters.'])->errorBag('subjectMaster');
+                    }
                 } else {
                     $record->name_normalized = mb_strtolower(preg_replace('/\s+/u', ' ', $name));
                 }

@@ -2,7 +2,11 @@
 
 namespace Tests\Feature;
 
+use App\Models\AcademicSession;
+use App\Models\ClassOffering;
+use App\Models\SchoolClass;
 use App\Models\SchoolProfile;
+use App\Models\Section;
 use App\Models\Subject;
 use App\Models\SubjectOffering;
 use App\Models\User;
@@ -66,5 +70,32 @@ class SubjectsTest extends AcademicDatabaseTestCase
         $this->admin->save();
         $this->postJson('/admin/subject-offerings', $data)->assertForbidden();
         $this->assertDatabaseCount('audit_events', 1);
+    }
+
+    public function test_academic_routes_integrate_without_rewriting_referenced_records(): void
+    {
+        $this->post('/admin/academic-sessions', ['label' => '2083', 'starts_on' => '2026-04-14', 'ends_on' => '2027-04-13'])->assertRedirect();
+        $session = AcademicSession::sole();
+        $this->post('/admin/academic-masters/class', ['name' => 'Class 9'])->assertRedirect();
+        $this->post('/admin/academic-masters/section', ['name' => 'A'])->assertRedirect();
+        $class = SchoolClass::sole();
+        $section = Section::sole();
+        $this->post('/admin/class-offerings', ['session_id' => $session->id, 'class_id' => $class->id, 'section_mode' => 'Sectioned'])->assertRedirect();
+        $offering = ClassOffering::sole();
+        $this->post('/admin/class-offerings/'.$offering->id.'/cohorts', ['session_id' => $session->id, 'section_id' => $section->id])->assertRedirect();
+        $this->post('/admin/academic-masters/subject', ['name' => 'Science', 'code' => 'SCI'])->assertRedirect();
+        $subject = Subject::sole();
+        $this->post('/admin/subject-offerings', ['session_id' => $session->id, 'class_offering_id' => $offering->id, 'subject_id' => $subject->id, 'requirement_kind' => 'Compulsory', 'credit_hours' => '4.00'])->assertRedirect();
+        $this->patchJson('/admin/academic-sessions/'.$session->id, ['label' => 'Changed', 'starts_on' => '2026-04-14', 'ends_on' => '2027-04-13'])->assertUnprocessable();
+        $this->patchJson('/admin/academic-masters/subject/'.$subject->id, ['name' => 'Changed', 'code' => 'NEW'])->assertForbidden();
+        $this->get('/admin/subjects?session_id='.$session->id.'&class_id='.$class->id)->assertOk()->assertSee('4.00');
+        $this->assertDatabaseCount('audit_events', 7);
+    }
+
+    public function test_canonical_code_expansion_fails_validation_without_writes(): void
+    {
+        $this->postJson('/admin/academic-masters/subject', ['name' => 'Expansion', 'code' => str_repeat("\u{00df}", 30)])->assertUnprocessable();
+        $this->assertDatabaseCount('subjects', 0);
+        $this->assertDatabaseCount('audit_events',0);
     }
 }

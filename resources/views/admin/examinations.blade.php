@@ -2,6 +2,7 @@
 @section('title','Examinations')
 @section('preview-note','Database-backed examination configuration. Roster confirmation, scheduling and symbol allocation are deferred.')
 @section('content')
+@include('admin.partials.initial-grading-policy')
 <div class="dashboard-heading"><div><h1 class="page-title">Examinations</h1><p class="page-subtitle">Manage examination setup and academic scope.</p></div><a class="btn btn-sm btn-outline-primary" href="{{ route('admin.exam-types') }}">Examination Types</a></div>
 @if($errors->any())<div class="alert alert-danger" role="alert">{{ $errors->first() }}</div>@endif
 <form method="GET" class="compact-filters dashboard-panel">

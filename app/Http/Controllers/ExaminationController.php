@@ -11,6 +11,7 @@ use App\Models\GradingPolicy;
 use App\Models\SchoolProfile;
 use App\Services\Examinations\ConfigureExamination;
 use App\Services\Examinations\CreateExamination;
+use App\Services\Examinations\ProvisionInitialGradingPolicy;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -19,6 +20,17 @@ use Illuminate\View\View;
 
 class ExaminationController extends Controller
 {
+    public function provisionGradingPolicy(Request $request, ProvisionInitialGradingPolicy $service): RedirectResponse
+    {
+        $this->guard();
+        Gate::authorize('provisionGradingPolicy', Examination::class);
+        $data = $request->validate(['confirmed' => ['required', 'accepted'], 'reason' => ['required', 'string', 'max:500']]);
+        abort_if(array_diff(array_keys($request->all()), ['_token', ...array_keys($data)]) !== [], 422);
+        $service->provision($request->user()->id, $request->session()->get('staff_auth_version'), $data['reason']);
+
+        return redirect()->route('admin.examinations')->with('examSaved', 'Approved initial grading policy is available. Existing policies and examinations were preserved.');
+    }
+
     public const STATUSES = ['Draft', 'Scheduled', 'In Progress', 'Marks Entry', 'Processing', 'Completed', 'Archived'];
 
     public function index(Request $request): View

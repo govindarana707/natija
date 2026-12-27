@@ -191,3 +191,5 @@ Route::middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':T
     Route::get('/teacher/examinations', [TeacherExaminationController::class, 'index'])->name('teacher.examinations');
     Route::get('/teacher/examinations/{assignment}/subjects/{subject}/roster', [TeacherExaminationController::class, 'roster'])->whereNumber('assignment')->whereNumber('subject')->name('teacher.examinations.roster');
 });
+
+Route::post('/admin/grading-policies/initial', [ExaminationController::class, 'provisionGradingPolicy'])->middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':Admin'])->name('admin.grading.initial');

@@ -14,6 +14,11 @@ use Illuminate\Database\Eloquent\Model;
 
 class ExaminationPolicy
 {
+    public function provisionGradingPolicy(User $actor): bool
+    {
+        return $this->viewAny($actor);
+    }
+
     public function viewAssigned(User $actor, ExamSubject $subject): bool
     {
         return TeacherAssignment::currentFor($actor)->where('class_offering_id', $subject->class_offering_id)->where('subject_offering_id', $subject->subject_offering_id)->exists();

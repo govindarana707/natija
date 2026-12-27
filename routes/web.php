@@ -165,3 +165,10 @@ Route::get('/admin/students/{student}/correct', [StudentController::class, 'corr
 Route::patch('/admin/students/{student}/identity', [StudentController::class, 'correct'])->whereNumber('student')->middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':Admin'])->name('admin.students.identity.update');
 
 Route::post('/admin/students/{student}/enrollments/{enrollment}/withdraw', [StudentController::class, 'withdraw'])->whereNumber('student')->whereNumber('enrollment')->middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':Admin'])->name('admin.students.enrollment.withdraw');
+
+Route::middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':Admin'])->group(function () {
+    Route::get('/admin/exam-types', [ExamTypeController::class, 'index'])->name('admin.exam-types');
+    Route::post('/admin/exam-types', [ExamTypeController::class, 'save'])->name('admin.exam-types.store');
+    Route::get('/admin/exam-types/{type}/edit', [ExamTypeController::class, 'index'])->whereNumber('type')->name('admin.exam-types.edit');
+    Route::patch('/admin/exam-types/{type}', [ExamTypeController::class, 'save'])->whereNumber('type')->name('admin.exam-types.update');
+});

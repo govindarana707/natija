@@ -9,6 +9,10 @@ use App\Models\AcademicSession;
 use App\Models\ClassOffering;
 use App\Models\Cohort;
 use App\Models\Enrollment;
+use App\Models\ExamClass;
+use App\Models\Examination;
+use App\Models\ExamSubject;
+use App\Models\ExamType;
 use App\Models\SchoolClass;
 use App\Models\Section;
 use App\Models\Student;
@@ -21,6 +25,7 @@ use App\Policies\AcademicRecordPolicy;
 use App\Policies\AcademicSessionPolicy;
 use App\Policies\AcademicStructurePolicy;
 use App\Policies\EnrollmentPolicy;
+use App\Policies\ExaminationPolicy;
 use App\Policies\StudentPolicy;
 use App\Policies\TeacherAssignmentPolicy;
 use App\Policies\TeacherPolicy;
@@ -51,6 +56,10 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         Gate::policy(User::class, UserPolicy::class);
+        foreach ([ExamType::class, Examination::class, ExamClass::class, ExamSubject::class] as $resource) {
+            Gate::policy($resource, ExaminationPolicy::class);
+        }
+
         foreach (array_keys(AcademicRecordReads::FIELDS) as $resource) {
             Gate::policy($resource, AcademicRecordPolicy::class);
         }

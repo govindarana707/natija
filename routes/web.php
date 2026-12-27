@@ -175,3 +175,8 @@ Route::middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':A
 });
 
 Route::post('/admin/teacher-assignments/{assignment}/lifecycle', [\App\Http\Controllers\TeacherAssignmentController::class, 'lifecycle'])->whereNumber('assignment')->middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':Admin'])->name('admin.assignments.lifecycle');
+
+Route::middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':Admin'])->group(function () {
+    Route::get('/admin/examinations/{exam}/classes/{class}/workflow', [\App\Http\Controllers\ExaminationWorkflowController::class, 'show'])->whereNumber('exam')->whereNumber('class')->name('admin.examinations.workflow');
+    Route::post('/admin/examinations/{exam}/classes/{class}/roster', [\App\Http\Controllers\ExaminationWorkflowController::class, 'roster'])->whereNumber('exam')->whereNumber('class')->name('admin.examinations.roster');
+});

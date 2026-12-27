@@ -6,10 +6,13 @@ use App\Authorization\AcademicRecordReads;
 use App\Authorization\StaffPermissions;
 use App\Http\Requests\StaffLoginRequest;
 use App\Models\AcademicSession;
+use App\Models\SchoolClass;
+use App\Models\Section;
 use App\Models\TeacherAssignment;
 use App\Models\User;
 use App\Policies\AcademicRecordPolicy;
 use App\Policies\AcademicSessionPolicy;
+use App\Policies\AcademicStructurePolicy;
 use App\Policies\TeacherAssignmentPolicy;
 use App\Policies\UserPolicy;
 use App\Session\StaffDatabaseSessionHandler;
@@ -42,6 +45,9 @@ class AppServiceProvider extends ServiceProvider
             Gate::policy($resource, AcademicRecordPolicy::class);
         }
         Gate::policy(AcademicSession::class, AcademicSessionPolicy::class);
+        foreach ([SchoolClass::class, Section::class] as $resource) {
+            Gate::policy($resource, AcademicStructurePolicy::class);
+        }
         Gate::define('read-academic-records', fn (User $actor, mixed $resource = null, mixed $scope = null): bool => AcademicRecordReads::canRead($actor, $resource, $scope));
         Gate::policy(TeacherAssignment::class, TeacherAssignmentPolicy::class);
         foreach (array_keys(StaffPermissions::ROLE_ABILITIES) as $ability) {

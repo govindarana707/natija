@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AcademicSessionController;
+use App\Http\Controllers\AcademicStructureController;
 use App\Http\Controllers\StaffAccountController;
 use App\Http\Controllers\StaffPasswordController;
 use App\Http\Controllers\StaffSessionController;
@@ -34,11 +35,12 @@ Route::post('/admin/academic-sessions', [AcademicSessionController::class, 'stor
 Route::get('/admin/academic-sessions', [AcademicSessionController::class, 'index'])
     ->middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':Admin'])->name('admin.academic-sessions');
 
-Route::get('/admin/classes', function () {
-    abort_unless(app()->environment(['local', 'testing']), 404);
-
-    return view('admin.classes', ['preview' => require resource_path('data/admin-preview.php')]);
-})->middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':Admin'])->name('admin.classes');
+Route::middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':Admin'])->group(function () {
+    Route::get('/admin/classes', [AcademicStructureController::class, 'index'])->name('admin.classes');
+    Route::post('/admin/academic-masters/{kind}', [AcademicStructureController::class, 'save'])->whereIn('kind', ['class', 'section'])->name('admin.masters.store');
+    Route::get('/admin/academic-masters/{kind}/{master}/edit', [AcademicStructureController::class, 'edit'])->whereIn('kind', ['class', 'section'])->whereNumber('master')->name('admin.masters.edit');
+    Route::patch('/admin/academic-masters/{kind}/{master}', [AcademicStructureController::class, 'save'])->whereIn('kind', ['class', 'section'])->whereNumber('master')->name('admin.masters.update');
+});
 
 Route::get('/admin/subjects', function () {
     abort_unless(app()->environment(['local', 'testing']), 404);

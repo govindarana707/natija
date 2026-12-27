@@ -21,3 +21,7 @@ Focused verification across this batch: seven listing/registration cases passed 
 Read-only follow-up found no remaining matching isolated test schemas; none were deleted manually. No development records, schema or credentials were changed. Manual verification remains owner-operated: open /admin/teachers as Admin, inspect filters/details, then Add Teacher and confirm the generated ID and separate empty account/assignment panels.
 
 Deferred: assignment management, employment lifecycle, official profile corrections and private photo handling; B05 downstream readiness/progression and historical gates remain as recorded in document 41. B06 as a whole is not closed. No new business-policy blocker affects these completed profile slices.
+
+## B06.3 Assignment directory
+
+Reconciled against remote B07 type, Draft examination and class/subject configuration commits; those completed operations are retained. Admin-only assignment history now uses projected database records, literal teacher/subject search, session/status filters, deterministic pagination, counts and empty states. No private profile paths, assignment reasons, actor metadata or credentials are projected. Existing assignment-scoped Teacher policies are preserved; the separate administrative listing ability does not grant Teacher mutation access. Two isolated MySQL cases passed (35 assertions), including historical rows, sectionless display, pagination, role/session denial and production restrictions. No browser checks or development writes.

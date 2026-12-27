@@ -2,11 +2,18 @@
 
 namespace App\Policies;
 
+use App\Authorization\AcademicRecordReads;
+use App\Models\Teacher;
 use App\Models\TeacherAssignment;
 use App\Models\User;
 
 class TeacherAssignmentPolicy
 {
+    public function listAdministrative(User $actor): bool
+    {
+        return $actor->role === 'Admin' && AcademicRecordReads::canRead($actor, Teacher::class);
+    }
+
     public function viewAny(User $actor, mixed $scope = null): bool
     {
         return TeacherAssignment::query()->accessibleTo($actor, $scope)->exists();

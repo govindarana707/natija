@@ -27,10 +27,15 @@ class MarksDecimal
 
     public static function configuration(ExamSubject $subject): array
     {
+        return self::configurationValues($subject->only(['theory_max', 'theory_pass', 'practical_max', 'practical_pass']));
+    }
+
+    public static function configurationValues(array $values): array
+    {
         $out = [];
         foreach (['theory', 'practical'] as $component) {
-            $max = self::cents($subject->{$component.'_max'}, 'configuration');
-            $pass = self::cents($subject->{$component.'_pass'}, 'configuration');
+            $max = self::cents($values[$component.'_max'] ?? null, 'configuration');
+            $pass = self::cents($values[$component.'_pass'] ?? null, 'configuration');
             if (($max === null) !== ($pass === null) || ($max !== null && ($max <= 0 || $pass > $max))) {
                 throw ValidationException::withMessages(['configuration' => 'Invalid component maximum/pass configuration.']);
             }

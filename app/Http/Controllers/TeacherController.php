@@ -3,10 +3,13 @@
 namespace App\Http\Controllers;
 
 use App\Authorization\AcademicRecordReads;
+use App\Http\Requests\RegisterTeacherRequest;
 use App\Models\AcademicSession;
 use App\Models\SchoolProfile;
 use App\Models\Teacher;
 use App\Models\User;
+use App\Services\Teachers\RegisterTeacher;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
@@ -14,6 +17,21 @@ use Illuminate\View\View;
 
 class TeacherController extends Controller
 {
+    public function create(Request $request): View
+    {
+        Gate::authorize('create', Teacher::class);
+
+        return $this->index($request)->with('registering', true);
+    }
+
+    public function store(RegisterTeacherRequest $request, RegisterTeacher $service): RedirectResponse
+    {
+        abort_unless(app()->environment(['local', 'testing']), 404);
+        $teacher = $service->register($request->user()->id, $request->session()->get('staff_auth_version'), $request->validated());
+
+        return redirect()->route('admin.teachers.show', $teacher)->with('teacherRegistered', 'Teacher profile registered. No account, credentials or assignments were created.');
+    }
+
     public function index(Request $request, ?string $teacher = null): View
     {
         abort_unless(app()->environment(['local', 'testing']), 404);

@@ -13,4 +13,9 @@ class TeacherPolicy extends AcademicRecordPolicy
     {
         return StaffPermissions::allows($actor, 'access-admin-portal') && $teacher->getKey() !== null && AcademicRecordReads::query(Teacher::class, $actor)->whereKey($teacher->id)->exists();
     }
+
+    public function create(User $actor): bool
+    {
+        return StaffPermissions::allows($actor, 'access-admin-portal') && AcademicRecordReads::canRead($actor, Teacher::class);
+    }
 }

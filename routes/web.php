@@ -165,3 +165,6 @@ Route::get('/admin/students/{student}/correct', [StudentController::class, 'corr
 Route::patch('/admin/students/{student}/identity', [StudentController::class, 'correct'])->whereNumber('student')->middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':Admin'])->name('admin.students.identity.update');
 
 Route::post('/admin/students/{student}/enrollments/{enrollment}/withdraw', [StudentController::class, 'withdraw'])->whereNumber('student')->whereNumber('enrollment')->middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':Admin'])->name('admin.students.enrollment.withdraw');
+
+Route::get('/admin/teachers/create', [TeacherController::class, 'create'])->middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':Admin'])->name('admin.teachers.create');
+Route::post('/admin/teachers', [TeacherController::class, 'store'])->middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':Admin'])->name('admin.teachers.store');

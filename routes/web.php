@@ -4,17 +4,20 @@ use App\Http\Controllers\AcademicSessionController;
 use App\Http\Controllers\AcademicStructureController;
 use App\Http\Controllers\ExaminationConfigurationController;
 use App\Http\Controllers\ExaminationController;
+use App\Http\Controllers\ExaminationWorkflowController;
 use App\Http\Controllers\ExamTypeController;
 use App\Http\Controllers\StaffAccountController;
 use App\Http\Controllers\StaffPasswordController;
 use App\Http\Controllers\StaffSessionController;
 use App\Http\Controllers\StudentController;
 use App\Http\Controllers\SubjectController;
+use App\Http\Controllers\TeacherAssignmentController;
 use App\Http\Controllers\TeacherController;
+use App\Http\Controllers\TeacherExaminationController;
+use App\Http\Controllers\TeacherProfileController;
 use App\Http\Controllers\TeacherRosterController;
 use App\Http\Middleware\EnsureStaffRole;
 use App\Http\Middleware\EnsureStaffSession;
-use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
@@ -63,9 +66,9 @@ Route::get('/admin/students/{student}', [StudentController::class, 'index'])->mi
 Route::get('/admin/teachers', [TeacherController::class, 'index'])->middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':Admin'])->name('admin.teachers');
 Route::get('/admin/teachers/{teacher}', [TeacherController::class, 'index'])->whereNumber('teacher')->middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':Admin'])->name('admin.teachers.show');
 
-Route::get('/admin/teacher-assignments/create', [\App\Http\Controllers\TeacherAssignmentController::class, 'create'])->middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':Admin'])->name('admin.assignments.create');
-Route::post('/admin/teacher-assignments', [\App\Http\Controllers\TeacherAssignmentController::class, 'store'])->middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':Admin'])->name('admin.assignments.store');
-Route::get('/admin/teacher-assignments', [\App\Http\Controllers\TeacherAssignmentController::class, 'index'])->middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':Admin'])->name('admin.assignments');
+Route::get('/admin/teacher-assignments/create', [TeacherAssignmentController::class, 'create'])->middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':Admin'])->name('admin.assignments.create');
+Route::post('/admin/teacher-assignments', [TeacherAssignmentController::class, 'store'])->middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':Admin'])->name('admin.assignments.store');
+Route::get('/admin/teacher-assignments', [TeacherAssignmentController::class, 'index'])->middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':Admin'])->name('admin.assignments');
 
 Route::middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':Admin'])->group(function () {
     Route::get('/admin/examinations', [ExaminationController::class, 'index'])->name('admin.examinations');
@@ -143,7 +146,7 @@ Route::get('/teacher/submitted-marks', function () {
     return view('teacher.submitted-marks', ['preview' => require resource_path('data/admin-preview.php')]);
 })->middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':Teacher'])->name('teacher.submitted-marks');
 
-Route::get('/teacher/profile', [\App\Http\Controllers\TeacherProfileController::class, 'show'])->middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':Teacher'])->name('teacher.profile');
+Route::get('/teacher/profile', [TeacherProfileController::class, 'show'])->middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':Teacher'])->name('teacher.profile');
 
 Route::middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':Admin'])->group(function () {
     Route::get('/staff/accounts', [StaffAccountController::class, 'index'])->name('staff.accounts');
@@ -174,12 +177,17 @@ Route::middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':A
     Route::patch('/admin/exam-types/{type}', [ExamTypeController::class, 'save'])->whereNumber('type')->name('admin.exam-types.update');
 });
 
-Route::post('/admin/teacher-assignments/{assignment}/lifecycle', [\App\Http\Controllers\TeacherAssignmentController::class, 'lifecycle'])->whereNumber('assignment')->middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':Admin'])->name('admin.assignments.lifecycle');
+Route::post('/admin/teacher-assignments/{assignment}/lifecycle', [TeacherAssignmentController::class, 'lifecycle'])->whereNumber('assignment')->middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':Admin'])->name('admin.assignments.lifecycle');
 
 Route::middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':Admin'])->group(function () {
-    Route::get('/admin/examinations/{exam}/classes/{class}/workflow', [\App\Http\Controllers\ExaminationWorkflowController::class, 'show'])->whereNumber('exam')->whereNumber('class')->name('admin.examinations.workflow');
-    Route::post('/admin/examinations/{exam}/classes/{class}/roster', [\App\Http\Controllers\ExaminationWorkflowController::class, 'roster'])->whereNumber('exam')->whereNumber('class')->name('admin.examinations.roster');
+    Route::get('/admin/examinations/{exam}/classes/{class}/workflow', [ExaminationWorkflowController::class, 'show'])->whereNumber('exam')->whereNumber('class')->name('admin.examinations.workflow');
+    Route::post('/admin/examinations/{exam}/classes/{class}/roster', [ExaminationWorkflowController::class, 'roster'])->whereNumber('exam')->whereNumber('class')->name('admin.examinations.roster');
 });
-Route::post('/admin/examinations/{exam}/classes/{class}/schedule', [\App\Http\Controllers\ExaminationWorkflowController::class, 'schedule'])->whereNumber('exam')->whereNumber('class')->middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':Admin'])->name('admin.examinations.schedule');
+Route::post('/admin/examinations/{exam}/classes/{class}/schedule', [ExaminationWorkflowController::class, 'schedule'])->whereNumber('exam')->whereNumber('class')->middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':Admin'])->name('admin.examinations.schedule');
 
-Route::post('/admin/examinations/{exam}/classes/{class}/symbols', [\App\Http\Controllers\ExaminationWorkflowController::class, 'symbols'])->whereNumber('exam')->whereNumber('class')->middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':Admin'])->name('admin.examinations.symbols');
+Route::post('/admin/examinations/{exam}/classes/{class}/symbols', [ExaminationWorkflowController::class, 'symbols'])->whereNumber('exam')->whereNumber('class')->middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':Admin'])->name('admin.examinations.symbols');
+
+Route::middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':Teacher'])->group(function () {
+    Route::get('/teacher/examinations', [TeacherExaminationController::class, 'index'])->name('teacher.examinations');
+    Route::get('/teacher/examinations/{assignment}/subjects/{subject}/roster', [TeacherExaminationController::class, 'roster'])->whereNumber('assignment')->whereNumber('subject')->name('teacher.examinations.roster');
+});

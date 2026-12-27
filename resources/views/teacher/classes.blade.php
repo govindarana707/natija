@@ -4,7 +4,7 @@
 @section('sidebar')<x-teacher.sidebar />@endsection
 @section('staff-header')<x-admin.header :school="$preview['school']" :year="$preview['year']" role="Teacher" :dashboard="route('teacher.dashboard')" />@endsection
 @section('content')
-<div><div class="dashboard-heading"><div><h1 class="page-title">My Classes &amp; Subjects</h1><p class="page-subtitle">Current assigned teaching scopes.</p></div></div>
+<div><div class="dashboard-heading"><div><h1 class="page-title">My Classes &amp; Subjects</h1><p class="page-subtitle">Current assigned teaching scopes.</p></div><a class="btn btn-sm btn-outline-secondary" href="{{ route('teacher.examinations') }}">Examinations</a></div>
 @if($errors->any())<div class="alert alert-danger" role="alert">{{ $errors->first() }}</div>@endif
 <form class="compact-filters dashboard-panel mb-3" method="GET" action="{{ route('teacher.classes') }}">
 <div class="filter-status"><label class="form-label" for="teacher-session">Academic session</label><select id="teacher-session" name="session_id" class="form-select form-select-sm"><option value="">All assigned sessions</option>@foreach($options->pluck('classOffering.session')->unique('id') as $session)<option value="{{ $session->id }}" @selected(($filters['session_id']??'')==$session->id)>{{ $session->label }}</option>@endforeach</select></div>

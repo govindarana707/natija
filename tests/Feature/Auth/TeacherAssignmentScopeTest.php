@@ -113,7 +113,7 @@ class TeacherAssignmentScopeTest extends StaffLifecycleTestCase
         $this->assertScope($this->admin, $this->context, []);
         $this->assertScope(null, $this->context, []);
         foreach (['create', 'update', 'delete'] as $ability) {
-            $this->assertFalse(Gate::forUser($this->admin)->allows($ability, $this->assignment));
+            $this->assertSame($ability === 'create', Gate::forUser($this->admin)->allows($ability, $this->assignment));
             $this->assertFalse(Gate::forUser($this->owner)->allows($ability, $this->assignment));
         }
         $this->assertSame($before, DB::table('teacher_assignments')->orderBy('id')->get()->toJson());

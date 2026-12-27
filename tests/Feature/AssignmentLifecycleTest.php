@@ -71,6 +71,6 @@ class AssignmentLifecycleTest extends TeacherManagementTestCase
         $this->post($url, $this->payload($row, 'cancel'))->assertRedirect();
         $this->assertSame('Cancelled', $row->fresh()->status);
         $this->postJson($url, $this->payload($row->fresh()))->assertConflict();
-        $this->assertDatabaseCount('teacher_assignments',1);
+        $this->assertDatabaseCount('teacher_assignments', 1);
     }
 }

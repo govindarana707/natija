@@ -30,9 +30,9 @@ class TeacherAssignment extends Model
         }
         $now = now('UTC')->format('Y-m-d H:i:s.u');
 
-        return $query->where('teacher_assignments.status', 'Active')->where('teacher_assignments.starts_at', '<=', $now)
+        return $query->whereRaw('CAST(teacher_assignments.status AS BINARY) = ?', ['Active'])->where('teacher_assignments.starts_at', '<=', $now)
             ->where(fn (Builder $dates) => $dates->whereNull('teacher_assignments.ends_at')->orWhere('teacher_assignments.ends_at', '>', $now))
-            ->whereHas('teacher', fn (Builder $teacher) => $teacher->where('user_id', $actor->getKey())->whereHas('user', fn (Builder $account) => $account->whereKey($actor->getKey())->whereRaw('CAST(users.role AS BINARY) = ?', ['Teacher'])->whereRaw('CAST(users.status AS BINARY) = ?', ['Active'])->where('must_change_password', 0)->where('auth_version', $actor->auth_version)));
+            ->whereHas('teacher', fn (Builder $teacher) => $teacher->where('user_id', $actor->getKey())->whereRaw('CAST(teachers.employment_status AS BINARY) = ?', ['Active'])->whereHas('user', fn (Builder $account) => $account->whereKey($actor->getKey())->whereRaw('CAST(users.role AS BINARY) = ?', ['Teacher'])->whereRaw('CAST(users.status AS BINARY) = ?', ['Active'])->where('must_change_password', 0)->where('auth_version', $actor->auth_version)));
     }
 
     public function scopeAccessibleTo(Builder $query, ?User $actor, mixed $scope = null): Builder

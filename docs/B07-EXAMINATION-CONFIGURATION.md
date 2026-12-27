@@ -47,3 +47,9 @@ Later status supersedes the earlier deferred roster paragraph. Admin preparation
 Optional choices use the fixed Kathmandu reference-date midnight instant and half-open effective intervals. No choice groups/count limits are inferred. Zero choices require explicit Admin confirmation; the schema has no reliable confirmation field, so affected optional finalization remains deferred without inventing an audit/storage convention. Nonzero unambiguous approved choices and compulsory-only classes proceed independently.
 
 Verification: first focused run included existing database integrity and route checks (9 passed, one synthetic audit fixture failed for omitted correlation_id). Fixture corrected; new roster suite rechecked: 4 passed /106 assertions. Covers preparation, exclusion/restoration, frozen history, optional confirmation gate/valid choices, historical evidence, roles, revisions and atomic audit rollback. No full regression, browser checks, schema changes or development writes.
+
+## Scheduling
+
+Admin Draft scheduling/rescheduling requires a finalized applicable roster. Kathmandu endpoints must both fall within examination dates; storage is UTC. Cross-examination conflict checks use permanent student identity plus frozen applicable subject/cohort rows, not current enrollment status. Half-open intervals permit adjacent slots. School/actor/student/scope/exam locks serialize conflict-sensitive mutations; exam and schedule revisions reject stale requests. Audits retain reason and old/new intervals/location. Existing marks/result history blocks ordinary rescheduling; optional location is plain text only. No automatic exam status transition is introduced.
+
+Focused scheduling/route checks: 3 passed /345 assertions. Added student-lock concurrency coverage and explicit reason retention; affected rechecks: 2 passed /51 assertions. No browser, full regression, schema or development-data changes.

@@ -53,7 +53,7 @@ Route::get('/admin/subjects', [SubjectController::class, 'index'])->middleware([
 Route::get('/admin/subjects/{subject}/edit', [SubjectController::class, 'index'])->middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':Admin'])->name('admin.subjects.edit');
 
 Route::get('/admin/students', [StudentController::class, 'index'])->middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':Admin'])->name('admin.students');
-Route::get('/admin/students/{student}', [StudentController::class, 'index'])->middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':Admin'])->name('admin.students.show');
+Route::get('/admin/students/{student}', [StudentController::class, 'index'])->middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':Admin'])->whereNumber('student')->name('admin.students.show');
 
 Route::get('/admin/teachers', function () {
     abort_unless(app()->environment(['local', 'testing']), 404);
@@ -158,3 +158,6 @@ Route::middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':A
 });
 
 Route::post('/admin/subject-offerings', [SubjectController::class, 'storeOffering'])->middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':Admin'])->name('admin.subject-offerings.store');
+
+Route::get('/admin/students/create', [StudentController::class, 'create'])->middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':Admin'])->name('admin.students.create');
+Route::post('/admin/students', [StudentController::class, 'store'])->middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':Admin'])->name('admin.students.store');

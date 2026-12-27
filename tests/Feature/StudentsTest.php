@@ -42,6 +42,7 @@ class StudentsTest extends AcademicDatabaseTestCase
         $this->admin->save();
         $this->get('/admin/students')->assertForbidden();
         $this->get('/admin/students/'.$id)->assertForbidden();
+        $this->get('/admin/students/999999')->assertForbidden();
     }
 
     public function test_pagination_and_enrollment_filters_keep_identity_separate(): void

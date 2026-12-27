@@ -3,12 +3,15 @@
 namespace App\Http\Controllers;
 
 use App\Authorization\AcademicRecordReads;
+use App\Http\Requests\RegisterStudentRequest;
 use App\Models\AcademicSession;
 use App\Models\Enrollment;
 use App\Models\SchoolClass;
 use App\Models\SchoolProfile;
 use App\Models\Section;
 use App\Models\Student;
+use App\Services\Students\RegisterStudent;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
@@ -16,7 +19,22 @@ use Illuminate\View\View;
 
 class StudentController extends Controller
 {
-    public function index(Request $request, ?Student $student = null): View
+    public function create(Request $request): View
+    {
+        Gate::authorize('create', Student::class);
+
+        return $this->index($request)->with('registering', true);
+    }
+
+    public function store(RegisterStudentRequest $request, RegisterStudent $registrar): RedirectResponse
+    {
+        abort_unless(app()->environment(['local', 'testing']), 404);
+        $student = $registrar->register($request->user()->id, $request->session()->get('staff_auth_version'), $request->validated());
+
+        return redirect()->route('admin.students.show', $student)->with('studentRegistered', 'Student registered. No enrollment or account was created.');
+    }
+
+    public function index(Request $request, ?string $student = null): View
     {
         abort_unless(app()->environment(['local', 'testing']), 404);
         Gate::authorize('access-admin-portal');
@@ -45,7 +63,7 @@ class StudentController extends Controller
         }
         $students = $q->orderBy('full_name')->orderBy('id')->paginate(15)->appends($filters);
         abort_if($students->currentPage() > $students->lastPage(), 404);
-        $detail = $student ? AcademicRecordReads::query(Student::class, $request->user())->findOrFail($student->id) : null;
+        $detail = $student ? AcademicRecordReads::query(Student::class, $request->user())->findOrFail($student) : null;
         $history = $detail ? AcademicRecordReads::query(Enrollment::class, $request->user())->where('student_id', $detail->id)->with(['session:id,label', 'classOffering:id,class_id', 'classOffering.schoolClass:id,name', 'cohort:id,section_id', 'cohort.section:id,name', 'rollAllocation:id,roll_number'])->orderByDesc('starts_on')->orderByDesc('id')->paginate(15, ['*'], 'history_page')->appends($filters) : null;
         if ($history) {
             abort_if($history->currentPage() > $history->lastPage(), 404);

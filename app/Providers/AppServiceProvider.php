@@ -10,6 +10,7 @@ use App\Models\ClassOffering;
 use App\Models\Cohort;
 use App\Models\SchoolClass;
 use App\Models\Section;
+use App\Models\Student;
 use App\Models\Subject;
 use App\Models\SubjectOffering;
 use App\Models\TeacherAssignment;
@@ -17,6 +18,7 @@ use App\Models\User;
 use App\Policies\AcademicRecordPolicy;
 use App\Policies\AcademicSessionPolicy;
 use App\Policies\AcademicStructurePolicy;
+use App\Policies\StudentPolicy;
 use App\Policies\TeacherAssignmentPolicy;
 use App\Policies\UserPolicy;
 use App\Session\StaffDatabaseSessionHandler;
@@ -48,6 +50,7 @@ class AppServiceProvider extends ServiceProvider
         foreach (array_keys(AcademicRecordReads::FIELDS) as $resource) {
             Gate::policy($resource, AcademicRecordPolicy::class);
         }
+        Gate::policy(Student::class, StudentPolicy::class);
         Gate::policy(AcademicSession::class, AcademicSessionPolicy::class);
         foreach ([SchoolClass::class, Section::class, Subject::class, SubjectOffering::class, ClassOffering::class, Cohort::class] as $resource) {
             Gate::policy($resource, AcademicStructurePolicy::class);

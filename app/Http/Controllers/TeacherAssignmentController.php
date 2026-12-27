@@ -10,6 +10,7 @@ use App\Models\SchoolProfile;
 use App\Models\SubjectOffering;
 use App\Models\Teacher;
 use App\Models\TeacherAssignment;
+use App\Services\Teachers\AssignmentLifecycle;
 use App\Services\Teachers\CreatePlannedAssignment;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -19,6 +20,17 @@ use Illuminate\View\View;
 
 class TeacherAssignmentController extends Controller
 {
+    public function lifecycle(Request $request, string $assignment, AssignmentLifecycle $service): RedirectResponse
+    {
+        abort_unless(app()->environment(['local', 'testing']), 404);
+        Gate::authorize('create', TeacherAssignment::class);
+        $data = $request->validate(['action' => ['required', Rule::in(['activate', 'cancel', 'end', 'reassign'])], 'expected_updated_at' => ['required', 'date_format:Y-m-d H:i:s.u'], 'reason' => ['required', 'string', 'max:500', 'not_regex:/[\x00-\x1F\x7F]/u'], 'confirmed' => ['required', 'accepted']]);
+        abort_if(array_diff(array_keys($request->all()), ['_token', ...array_keys($data)]) !== [], 422);
+        $service->change($request->user()->id, $request->session()->get('staff_auth_version'), (int) $assignment, $data);
+
+        return redirect()->route('admin.assignments')->with('assignmentSaved', 'Assignment lifecycle operation recorded.');
+    }
+
     public function create(Request $request): View
     {
         Gate::authorize('create', TeacherAssignment::class);
@@ -37,7 +49,7 @@ class TeacherAssignmentController extends Controller
         abort_unless(app()->environment(['local', 'testing']), 404);
         $service->create($request->user()->id, $request->session()->get('staff_auth_version'), $request->validated());
 
-        return redirect()->route('admin.assignments')->with('assignmentSaved', 'Planned assignment recorded. It grants no Teacher access until an approved activation workflow is implemented.');
+        return redirect()->route('admin.assignments')->with('assignmentSaved', 'Planned assignment recorded. It grants no Teacher access until explicitly activated.');
     }
 
     public function index(Request $request): View
@@ -50,7 +62,7 @@ class TeacherAssignmentController extends Controller
             'session_id' => ['nullable', 'integer', 'min:1'],
             'page' => ['sometimes', 'integer', 'min:1', 'max:1000000'],
         ]);
-        $query = TeacherAssignment::select(['id', 'teacher_id', 'class_offering_id', 'cohort_id', 'subject_offering_id', 'status', 'starts_at', 'ends_at'])
+        $query = TeacherAssignment::select(['id', 'teacher_id', 'class_offering_id', 'cohort_id', 'subject_offering_id', 'status', 'starts_at', 'ends_at', 'updated_at'])
             ->with(['teacher:id,teacher_code,full_name', 'classOffering:id,session_id,class_id', 'classOffering.session:id,label', 'classOffering.schoolClass:id,name', 'cohort:id,section_id', 'cohort.section:id,name', 'subjectOffering:id,subject_id', 'subjectOffering.subject:id,code,name']);
         $total = (clone $query)->count();
         if ($filters['session_id'] ?? null) {

@@ -173,3 +173,5 @@ Route::middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':A
     Route::get('/admin/exam-types/{type}/edit', [ExamTypeController::class, 'index'])->whereNumber('type')->name('admin.exam-types.edit');
     Route::patch('/admin/exam-types/{type}', [ExamTypeController::class, 'save'])->whereNumber('type')->name('admin.exam-types.update');
 });
+
+Route::post('/admin/teacher-assignments/{assignment}/lifecycle', [\App\Http\Controllers\TeacherAssignmentController::class, 'lifecycle'])->whereNumber('assignment')->middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':Admin'])->name('admin.assignments.lifecycle');

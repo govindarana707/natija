@@ -41,6 +41,11 @@ class CreatePlannedAssignment
             if ($end && $end <= $start) {
                 throw ValidationException::withMessages(['ends_at' => 'End must be after start.']);
             }
+            if ($start < now('UTC') || $start->setTimezone('Asia/Kathmandu')->toDateString() < $session->starts_on->toDateString()
+                || $start->setTimezone('Asia/Kathmandu')->toDateString() > $session->ends_on->toDateString()
+                || ($end && $end->setTimezone('Asia/Kathmandu')->toDateString() > $session->ends_on->toDateString())) {
+                throw ValidationException::withMessages(['starts_at' => 'No backdating. The responsibility interval must be within session dates (Kathmandu).']);
+            }
             $overlap = TeacherAssignment::where('cohort_id', $cohort->id)->where('subject_offering_id', $subject->id)->where('status', '<>', 'Cancelled')
                 ->where(fn ($q) => $q->whereNull('ends_at')->orWhere('ends_at', '>', $start));
             if ($end) {

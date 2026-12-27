@@ -4,12 +4,19 @@ namespace Tests\Feature;
 
 use App\Models\TeacherAssignment;
 use App\Services\Teachers\CreatePlannedAssignment;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Tests\Support\TeacherManagementTestCase;
 
 class PlannedTeacherAssignmentsTest extends TeacherManagementTestCase
 {
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->travelTo(CarbonImmutable::parse('2026-04-15', 'UTC'));
+    }
+
     private function input(): array
     {
         $session = $this->academicSession();

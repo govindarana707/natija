@@ -1,6 +1,6 @@
 @extends('layouts.admin')
 @section('title', 'Academic Sessions')
-@section('preview-note', 'Database-backed academic sessions - Planned edits and activation available; closure awaits downstream readiness checks.')
+@section('preview-note', 'Database-backed academic sessions · Planned edits and activation available; closure awaits downstream readiness checks.')
 @section('content')
 <div data-sessions-ui>
     <div class="dashboard-heading">

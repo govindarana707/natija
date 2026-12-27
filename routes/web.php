@@ -161,3 +161,6 @@ Route::post('/admin/subject-offerings', [SubjectController::class, 'storeOfferin
 
 Route::get('/admin/students/create', [StudentController::class, 'create'])->middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':Admin'])->name('admin.students.create');
 Route::post('/admin/students', [StudentController::class, 'store'])->middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':Admin'])->name('admin.students.store');
+
+Route::post('/admin/students/{student}/enrollments', [StudentController::class, 'enroll'])->whereNumber('student')->middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':Admin'])->name('admin.students.enroll');
+Route::post('/admin/students/{student}/enrollments/{enrollment}/activate', [StudentController::class, 'enroll'])->whereNumber('student')->whereNumber('enrollment')->middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':Admin'])->name('admin.students.enrollment.activate');

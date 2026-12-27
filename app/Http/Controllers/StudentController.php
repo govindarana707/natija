@@ -4,12 +4,15 @@ namespace App\Http\Controllers;
 
 use App\Authorization\AcademicRecordReads;
 use App\Http\Requests\RegisterStudentRequest;
+use App\Http\Requests\StudentEnrollmentRequest;
 use App\Models\AcademicSession;
+use App\Models\Cohort;
 use App\Models\Enrollment;
 use App\Models\SchoolClass;
 use App\Models\SchoolProfile;
 use App\Models\Section;
 use App\Models\Student;
+use App\Services\Students\EnrollStudent;
 use App\Services\Students\RegisterStudent;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -32,6 +35,14 @@ class StudentController extends Controller
         $student = $registrar->register($request->user()->id, $request->session()->get('staff_auth_version'), $request->validated());
 
         return redirect()->route('admin.students.show', $student)->with('studentRegistered', 'Student registered. No enrollment or account was created.');
+    }
+
+    public function enroll(StudentEnrollmentRequest $request, EnrollStudent $service, string $student, ?string $enrollment = null): RedirectResponse
+    {
+        abort_unless(app()->environment(['local', 'testing']), 404);
+        $service->apply($request->user()->id, $request->session()->get('staff_auth_version'), (int) $student, $request->validated(), $enrollment === null ? null : (int) $enrollment);
+
+        return redirect()->route('admin.students.show', $student)->with('studentRegistered', 'Enrollment saved; roll reservation and history preserved.');
     }
 
     public function index(Request $request, ?string $student = null): View
@@ -69,6 +80,6 @@ class StudentController extends Controller
             abort_if($history->currentPage() > $history->lastPage(), 404);
         }
 
-        return view('admin.students', ['students' => $students, 'detail' => $detail, 'history' => $history, 'total' => $total, 'filters' => $filters, 'options' => ['session_id' => AcademicRecordReads::query(AcademicSession::class, $request->user())->orderByDesc('id')->limit(100)->get(), 'class_id' => AcademicRecordReads::query(SchoolClass::class, $request->user())->orderBy('display_order')->orderBy('id')->limit(100)->get(), 'section_id' => AcademicRecordReads::query(Section::class, $request->user())->orderBy('name')->orderBy('id')->limit(100)->get()], 'preview' => ['school' => SchoolProfile::find(1)?->name ?? 'NATIJA', 'year' => AcademicSession::where('status', 'Active')->value('label') ?? 'Not set']]);
+        return view('admin.students', ['enrollmentScopes' => $detail ? AcademicRecordReads::query(Cohort::class, $request->user())->where('status', 'Active')->with(['section:id,name', 'classOffering:id,session_id,class_id', 'classOffering.session:id,label', 'classOffering.schoolClass:id,name'])->orderByDesc('id')->limit(100)->get() : collect(), 'students' => $students, 'detail' => $detail, 'history' => $history, 'total' => $total, 'filters' => $filters, 'options' => ['session_id' => AcademicRecordReads::query(AcademicSession::class, $request->user())->orderByDesc('id')->limit(100)->get(), 'class_id' => AcademicRecordReads::query(SchoolClass::class, $request->user())->orderBy('display_order')->orderBy('id')->limit(100)->get(), 'section_id' => AcademicRecordReads::query(Section::class, $request->user())->orderBy('name')->orderBy('id')->limit(100)->get()], 'preview' => ['school' => SchoolProfile::find(1)?->name ?? 'NATIJA', 'year' => AcademicSession::where('status', 'Active')->value('label') ?? 'Not set']]);
     }
 }

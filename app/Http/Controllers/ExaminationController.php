@@ -11,6 +11,7 @@ use App\Models\GradingPolicy;
 use App\Models\SchoolProfile;
 use App\Services\Examinations\ConfigureExamination;
 use App\Services\Examinations\CreateExamination;
+use App\Services\Examinations\ExaminationLifecycle;
 use App\Services\Examinations\ProvisionInitialGradingPolicy;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -20,6 +21,16 @@ use Illuminate\View\View;
 
 class ExaminationController extends Controller
 {
+    public function transition(Request $request, string $exam, ExaminationLifecycle $service): RedirectResponse
+    {
+        $this->guard();
+        $data = $request->validate(['expected_revision' => ['required', 'integer', 'min:1'], 'target' => ['required', Rule::in(self::STATUSES)], 'reason' => ['required', 'string', 'max:500'], 'confirmed' => ['required', 'accepted']]);
+        abort_if(array_diff(array_keys($request->all()), ['_token', ...array_keys($data)]) !== [], 422);
+        $service->transition($request->user()->id, $request->session()->get('staff_auth_version'), (int) $exam, $data);
+
+        return redirect()->route('admin.examinations.show', $exam)->with('examSaved', 'Examination transition recorded after readiness validation.');
+    }
+
     public function provisionGradingPolicy(Request $request, ProvisionInitialGradingPolicy $service): RedirectResponse
     {
         $this->guard();

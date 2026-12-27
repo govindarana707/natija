@@ -3,6 +3,7 @@
 namespace App\Services\Examinations;
 
 use App\Models\ExamSchedule;
+use App\Models\ExamSubject;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -10,6 +11,15 @@ use Illuminate\Validation\ValidationException;
 class ExaminationScheduling
 {
     public function __construct(private ExaminationMutation $mutation) {}
+
+    public function conflicts(ExamSubject $subject, CarbonImmutable $start, CarbonImmutable $end): bool
+    {
+        $students = DB::table('participant_subjects as ps')->join('exam_participants as p', 'p.id', '=', 'ps.participant_id')->where('ps.exam_subject_id', $subject->id)->where('ps.is_applicable', 1)->where('p.roster_status', 'Included')->select('p.student_id');
+
+        return DB::table('exam_schedules as s')->join('participant_subjects as ps', 'ps.exam_subject_id', '=', 's.exam_subject_id')->join('exam_participants as p', 'p.id', '=', 'ps.participant_id')
+            ->where('s.exam_subject_id', '<>', $subject->id)->where('ps.is_applicable', 1)->where('p.roster_status', 'Included')->whereIn('p.student_id', $students)
+            ->where('s.starts_at', '<', $end->utc())->where('s.ends_at', '>', $start->utc())->lockForUpdate()->exists();
+    }
 
     public function save(int $actorId, int $version, int $examId, int $classId, array $data): void
     {
@@ -24,11 +34,7 @@ class ExaminationScheduling
             if ($end <= $start || $start->toDateString() < $exam->starts_on->toDateString() || $end->toDateString() > $exam->ends_on->toDateString()) {
                 throw ValidationException::withMessages(['schedule' => 'Both local endpoints must be within examination dates, with end after start.']);
             }
-            $students = DB::table('participant_subjects as ps')->join('exam_participants as p', 'p.id', '=', 'ps.participant_id')->where('ps.exam_subject_id', $subject->id)->where('ps.is_applicable', 1)->where('p.roster_status', 'Included')->select('p.student_id');
-            $conflict = DB::table('exam_schedules as s')->join('participant_subjects as ps', 'ps.exam_subject_id', '=', 's.exam_subject_id')->join('exam_participants as p', 'p.id', '=', 'ps.participant_id')
-                ->where('s.exam_subject_id', '<>', $subject->id)->where('ps.is_applicable', 1)->where('p.roster_status', 'Included')->whereIn('p.student_id', $students)
-                ->where('s.starts_at', '<', $end->utc())->where('s.ends_at', '>', $start->utc())->lockForUpdate()->exists();
-            if ($conflict) {
+            if ($this->conflicts($subject, $start, $end)) {
                 throw ValidationException::withMessages(['schedule' => 'An applicable student already has an overlapping examination interval.']);
             }
             $schedule = ExamSchedule::where('exam_subject_id', $subject->id)->lockForUpdate()->first();

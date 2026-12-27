@@ -193,3 +193,5 @@ Route::middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':T
 });
 
 Route::post('/admin/grading-policies/initial', [ExaminationController::class, 'provisionGradingPolicy'])->middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':Admin'])->name('admin.grading.initial');
+
+Route::post('/admin/examinations/{exam}/transition', [ExaminationController::class, 'transition'])->whereNumber('exam')->middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':Admin'])->name('admin.examinations.transition');

@@ -6,6 +6,20 @@
 Physical constraints/transactions are elaborated in the separately committed B01.3 document
 `20-DATABASE-CONSTRAINTS-AND-INTEGRITY-DESIGN.md`. The original B01.2 task implemented no migrations/models/services.
 
+## B05.5 approved lifecycle scope
+
+Owner L01-L13 policies require Active enrollment/Active session sources, explicit
+confirmation/reason, preserved history and operation-specific readiness. Transfer
+stays in session/class; promotion/repetition target the next chronological eligible
+session with approved progression. Completion/graduation wait for period end/readiness,
+and graduation needs verified final-class eligibility. Withdrawal takes effect today
+in Kathmandu within source dates without an academic-success condition. Other terminals
+close at source session end; destination starts after source end. Bulk promotion must
+be atomic (max 100), previewed, confirmed, idempotent and audited per batch/student.
+Unsupported progression, historical reentry and Pending cancellation remain deferred.
+Only withdrawal is enabled now; missing readiness/progression services keep other
+operations unavailable. See [implementation and gates](40-LIFECYCLE-AND-TEACHER-ROSTERS.md).
+
 ## B05 approved initial-entry and correction scope
 
 Initial enrollment uses Planned/Active sessions and exact Active student/offering/cohort

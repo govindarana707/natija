@@ -1,20 +1,13 @@
 @extends('layouts.admin')
-@section('title', 'My Classes & Subjects')
-@section('preview-note', 'Read-only teacher frontend preview / Synthetic assignments and enrollments, no authentication or database writes.')
+@section('title','My Classes & Subjects')
+@section('preview-note','Read-only current assignments and authorized student rosters.')
 @section('sidebar')<x-teacher.sidebar />@endsection
 @section('staff-header')<x-admin.header :school="$preview['school']" :year="$preview['year']" role="Teacher" :dashboard="route('teacher.dashboard')" />@endsection
 @section('content')
-<div data-teacher-classes>
-    <div class="dashboard-heading"><div><h1 class="page-title">My Classes & Subjects</h1><p class="page-subtitle" data-teacher-identity>Assigned teaching scope / Synthetic preview</p></div></div>
-    <div class="compact-filters dashboard-panel mb-3">
-        <div class="filter-status"><label class="form-label" for="teacher-session">Academic session</label><select id="teacher-session" class="form-select form-select-sm"></select></div>
-        <div class="filter-status"><label class="form-label" for="teacher-class">Class</label><select id="teacher-class" class="form-select form-select-sm"></select></div>
-    </div>
-    <x-admin.panel title="Assigned Classes & Subjects" heading-id="teacher-classes-heading">
-        <x-slot:count><span data-assignment-count aria-live="polite"></span></x-slot:count>
-        <div class="table-responsive" tabindex="0" role="region" aria-label="Teacher assignments"><table class="table table-sm align-middle mb-0"><caption class="visually-hidden">Read-only assigned classes and subjects for the selected session and class</caption><thead><tr><th scope="col">Class</th><th scope="col">Section</th><th scope="col">Subject Code</th><th scope="col">Subject Name</th><th scope="col" class="text-end">Total Students</th></tr></thead><tbody data-assignment-rows></tbody></table></div>
-        <p class="small text-secondary mt-2 mb-0">Student totals count distinct active student enrollments in the assigned session, class and section.</p>
-    </x-admin.panel>
-    <noscript><p>Enable JavaScript to view synthetic assignments and use filters.</p></noscript>
-</div>
+<div><div class="dashboard-heading"><div><h1 class="page-title">My Classes &amp; Subjects</h1><p class="page-subtitle">Current assigned teaching scopes.</p></div></div>
+@if($errors->any())<div class="alert alert-danger" role="alert">{{ $errors->first() }}</div>@endif
+<form class="compact-filters dashboard-panel mb-3" method="GET" action="{{ route('teacher.classes') }}">
+<div class="filter-status"><label class="form-label" for="teacher-session">Academic session</label><select id="teacher-session" name="session_id" class="form-select form-select-sm"><option value="">All assigned sessions</option>@foreach($options->pluck('classOffering.session')->unique('id') as $session)<option value="{{ $session->id }}" @selected(($filters['session_id']??'')==$session->id)>{{ $session->label }}</option>@endforeach</select></div>
+<div class="filter-status"><label class="form-label" for="teacher-class">Class</label><select id="teacher-class" name="class_id" class="form-select form-select-sm"><option value="">All assigned classes</option>@foreach($options->pluck('classOffering.schoolClass')->unique('id') as $class)<option value="{{ $class->id }}" @selected(($filters['class_id']??'')==$class->id)>{{ $class->name }}</option>@endforeach</select></div><button class="btn btn-sm btn-primary">Filter</button><a class="btn btn-sm btn-outline-secondary" href="{{ route('teacher.classes') }}">Reset</a></form>
+<x-admin.panel title="Assigned Classes & Subjects" heading-id="teacher-classes-heading"><x-slot:count>{{ $assignments->total() }} assignments</x-slot:count><div class="table-responsive" tabindex="0" role="region" aria-label="Teacher assignments"><table class="table table-sm align-middle"><thead><tr><th>Class</th><th>Section</th><th>Subject Code</th><th>Subject Name</th><th class="text-end">Total Students</th><th>Action</th></tr></thead><tbody>@forelse($assignments as $assignment)<tr><td>{{ $assignment->classOffering->schoolClass->name }}</td><td>{{ $assignment->cohort->section?->name??'Sectionless' }}</td><td>{{ $assignment->subjectOffering->subject->code }}</td><td>{{ $assignment->subjectOffering->subject->name }}</td><td class="text-end">{{ $assignment->total_students }}</td><td><a class="btn btn-sm btn-outline-secondary" href="{{ route('teacher.roster',$assignment->id) }}">View Roster</a></td></tr>@empty<tr><td colspan="6">No current assignments match these filters.</td></tr>@endforelse</tbody></table></div><x-admin.pagination :paginator="$assignments" /><p class="small text-secondary mt-2 mb-0">Counts include only current eligible enrollments applicable to the assigned subject. Filter choices use up to 100 current assignments.</p></x-admin.panel></div>
 @endsection

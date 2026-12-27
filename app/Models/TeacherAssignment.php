@@ -23,27 +23,26 @@ class TeacherAssignment extends Model
         ];
     }
 
-    public function scopeAccessibleTo(Builder $query, ?User $actor, mixed $scope = null): Builder
+    public function scopeCurrentFor(Builder $query, ?User $actor): Builder
     {
-        if ($actor === null || ! StaffPermissions::allows($actor, 'access-teacher-portal') || ! is_array($scope) || ! self::validReadScope($scope)) {
-            return $query->whereRaw('1 = 0');
+        if ($actor === null || ! StaffPermissions::allows($actor, 'access-teacher-portal')) {
+            return $query->whereRaw('1=0');
         }
-
-        // Explicit strings preserve DATETIME(6) precision in MySQL query bindings.
         $now = now('UTC')->format('Y-m-d H:i:s.u');
 
-        return $query->where('teacher_assignments.status', 'Active')
-            ->where('teacher_assignments.starts_at', '<=', $now)
-            ->where(fn (Builder $dates) => $dates->whereNull('teacher_assignments.ends_at')
-                ->orWhere('teacher_assignments.ends_at', '>', $now))
-            ->where('teacher_assignments.class_offering_id', $scope['class_offering_id'])
-            ->where('teacher_assignments.cohort_id', $scope['cohort_id'])
-            ->where('teacher_assignments.subject_offering_id', $scope['subject_offering_id'])
-            ->whereHas('teacher', fn (Builder $teacher) => $teacher->where('user_id', $actor->getKey())
-                ->whereHas('user', fn (Builder $account) => $account->whereKey($actor->getKey())
-                    ->whereRaw('CAST(users.role AS BINARY) = ?', ['Teacher'])
-                    ->whereRaw('CAST(users.status AS BINARY) = ?', ['Active'])->where('must_change_password', 0)
-                    ->where('auth_version', $actor->auth_version)))
+        return $query->where('teacher_assignments.status', 'Active')->where('teacher_assignments.starts_at', '<=', $now)
+            ->where(fn (Builder $dates) => $dates->whereNull('teacher_assignments.ends_at')->orWhere('teacher_assignments.ends_at', '>', $now))
+            ->whereHas('teacher', fn (Builder $teacher) => $teacher->where('user_id', $actor->getKey())->whereHas('user', fn (Builder $account) => $account->whereKey($actor->getKey())->whereRaw('CAST(users.role AS BINARY) = ?', ['Teacher'])->whereRaw('CAST(users.status AS BINARY) = ?', ['Active'])->where('must_change_password', 0)->where('auth_version', $actor->auth_version)));
+    }
+
+    public function scopeAccessibleTo(Builder $query, ?User $actor, mixed $scope = null): Builder
+    {
+        if ($actor === null || ! is_array($scope) || ! self::validReadScope($scope)) {
+            return $query->whereRaw('1=0');
+        }
+
+        return $query->currentFor($actor)->where('teacher_assignments.class_offering_id', $scope['class_offering_id'])
+            ->where('teacher_assignments.cohort_id', $scope['cohort_id'])->where('teacher_assignments.subject_offering_id', $scope['subject_offering_id'])
             ->whereHas('classOffering', fn (Builder $offering) => $offering->where('session_id', $scope['session_id']))
             ->whereHas('cohort', function (Builder $cohort) use ($scope): void {
                 $cohort->where('class_offering_id', $scope['class_offering_id']);

@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Authorization\AcademicRecordReads;
 use App\Models\AcademicSession;
 use App\Models\AuditEvent;
+use App\Models\SchoolProfile;
 use App\Models\User;
 use App\Services\Academic\CreatePlannedSession;
 use Illuminate\Database\QueryException;
@@ -21,6 +22,7 @@ class AcademicSessionsTest extends AcademicDatabaseTestCase
         parent::setUp();
         $this->migrateFile('2026_12_23_000100_add_temporary_password_expiry_to_users.php');
         $this->migrateFile('2026_12_22_001600_create_audit_events.php');
+        SchoolProfile::create(['name' => 'Synthetic School', 'address' => 'Test', 'phone' => '0000', 'principal_name' => 'Synthetic Principal']);
     }
 
     private function admin(array $attributes = []): User
@@ -123,8 +125,8 @@ class AcademicSessionsTest extends AcademicDatabaseTestCase
         ksort($expected);
         ksort($actual);
         $this->assertSame($expected, $actual);
-        // Overlapping Planned ranges and a single-day session are approved, not lifecycle decisions.
-        $this->post('/admin/academic-sessions', $this->sessionInput(['label' => '2084', 'ends_on' => '2026-04-14']))->assertRedirect();
+        // Later B04.3 approval rejects overlapping Planned ranges, including shared endpoints.
+        $this->post('/admin/academic-sessions', $this->sessionInput(['label' => '2084', 'starts_on' => '2027-04-14', 'ends_on' => '2027-04-14']))->assertRedirect();
         $this->assertDatabaseCount('academic_sessions', 2);
         $this->assertDatabaseCount('audit_events', 2);
         $this->get('/admin/academic-sessions')->assertOk()->assertSee('Add Session')->assertSee('Save Session')->assertDontSee('data-edit-session');
@@ -153,7 +155,7 @@ class AcademicSessionsTest extends AcademicDatabaseTestCase
         $this->postJson('/admin/academic-sessions', $this->sessionInput())->assertUnprocessable()->assertJsonValidationErrors('label');
         // Bypass the earlier request uniqueness check to exercise the concurrent-insert UQ fallback.
         try {
-            app(CreatePlannedSession::class)->create($actor->id, 1, $this->sessionInput());
+            app(CreatePlannedSession::class)->create($actor->id, 1, $this->sessionInput(['starts_on' => '2028-04-14', 'ends_on' => '2029-04-13']));
             $this->fail('Expected database duplicate rejection.');
         } catch (ValidationException $e) {
             $this->assertArrayHasKey('label', $e->errors());

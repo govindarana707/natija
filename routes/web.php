@@ -22,6 +22,12 @@ Route::get('/admin/dashboard', function () {
     return view('admin.dashboard', ['preview' => require resource_path('data/admin-preview.php')]);
 })->middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':Admin'])->name('admin.dashboard');
 
+Route::middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':Admin'])->group(function () {
+    Route::get('/admin/academic-sessions/{session}/edit', [AcademicSessionController::class, 'edit'])->name('admin.academic-sessions.edit');
+    Route::patch('/admin/academic-sessions/{session}', [AcademicSessionController::class, 'update'])->name('admin.academic-sessions.update');
+    Route::post('/admin/academic-sessions/{session}/activate', [AcademicSessionController::class, 'activate'])->name('admin.academic-sessions.activate');
+});
+
 Route::post('/admin/academic-sessions', [AcademicSessionController::class, 'store'])
     ->middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':Admin'])->name('admin.academic-sessions.store');
 

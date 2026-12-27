@@ -6,6 +6,26 @@ commit `4a4754f`. **45 tables / 499 columns; current implementation evidence is 
 The original B01.3 task added constraint, transaction, authorization and test contracts; it did
 not create migrations/models/triggers, modify data or revise the frozen frontend.
 
+## B04.3 owner-approved session amendment
+
+Later owner approval supersedes the earlier absence of a Planned overlap rule:
+multiple Planned sessions must have non-overlapping inclusive AD date ranges.
+Planned labels/dates may be edited with validation and dependent-record protection.
+Only Planned -> Active -> Completed is permitted; display stored Completed as Closed.
+Archived is preserved without new transitions. No reopening, ordinary historical
+editing or permanent deletion. Activation/closure require explicit Admin confirmation;
+never close an existing Active session automatically. Serialize session writers on
+school_profile, recheck authorization, and audit within the transaction.
+
+Closure must remain unavailable until downstream readiness services atomically check:
+Draft/Scheduled/In Progress/Marks Entry/Processing examinations; required Pending/
+Draft/Submitted/Returned marks batches for non-cancelled examinations; incomplete
+required result processing/verification/publication; unresolved marks corrections or
+result revisions; Pending enrollments; and Active enrollments without approved
+completion/promotion/repetition/graduation/withdrawal disposition. Missing services
+fail closed. Examinations currently have no cancellation status; do not invent one.
+See [B04.3 implementation and deferred closure](35-SESSION-LIFECYCLE.md).
+
 ## B01.5 semantic documentation alignment
 
 Original B01.3 no-implementation statements below describe that design task only.

@@ -4,10 +4,8 @@ namespace App\Services\Academic;
 
 use App\Models\AcademicSession;
 use App\Models\AuditEvent;
-use App\Models\User;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
@@ -17,11 +15,8 @@ class CreatePlannedSession
     {
         try {
             return DB::transaction(function () use ($actorId, $authVersion, $data): AcademicSession {
-                // Users precede academic rows in the approved lock order. This serializes
-                // account revocation with the authorization decision and resulting write.
-                $actor = User::whereKey($actorId)->lockForUpdate()->first();
-                abort_unless($actor && $actor->auth_version === $authVersion, 403);
-                Gate::forUser($actor)->authorize('create', AcademicSession::class);
+                $actor = SessionWriteGuard::actor($actorId, $authVersion);
+                SessionWriteGuard::dates($data);
                 $session = AcademicSession::forceCreate([
                     'label' => $data['label'], 'starts_on' => $data['starts_on'],
                     'ends_on' => $data['ends_on'], 'status' => 'Planned',

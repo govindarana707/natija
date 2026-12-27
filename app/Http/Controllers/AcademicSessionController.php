@@ -4,11 +4,14 @@ namespace App\Http\Controllers;
 
 use App\Authorization\AcademicRecordReads;
 use App\Http\Requests\AcademicSessionIndexRequest;
+use App\Http\Requests\ActivateSessionRequest;
 use App\Http\Requests\StoreAcademicSessionRequest;
 use App\Models\AcademicSession;
 use App\Models\SchoolProfile;
 use App\Services\Academic\CreatePlannedSession;
+use App\Services\Academic\SessionLifecycle;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\View\View;
 
 class AcademicSessionController extends Controller
@@ -19,6 +22,29 @@ class AcademicSessionController extends Controller
         $creator->create($request->user()->id, $request->session()->get('staff_auth_version'), $request->validated());
 
         return redirect()->route('admin.academic-sessions')->with('sessionCreated', 'Academic session created in Planned status.');
+    }
+
+    public function edit(AcademicSessionIndexRequest $request, AcademicSession $session): View
+    {
+        Gate::authorize('update', $session);
+
+        return $this->index($request)->with('editingSession', $session);
+    }
+
+    public function update(StoreAcademicSessionRequest $request, AcademicSession $session, SessionLifecycle $lifecycle): RedirectResponse
+    {
+        abort_unless(app()->environment(['local', 'testing']), 404);
+        $lifecycle->apply($request->user()->id, $request->session()->get('staff_auth_version'), $session->id, 'update', $request->validated());
+
+        return redirect()->route('admin.academic-sessions')->with('sessionCreated', 'Planned session updated.');
+    }
+
+    public function activate(ActivateSessionRequest $request, AcademicSession $session, SessionLifecycle $lifecycle): RedirectResponse
+    {
+        abort_unless(app()->environment(['local', 'testing']), 404);
+        $lifecycle->apply($request->user()->id, $request->session()->get('staff_auth_version'), $session->id, 'activate');
+
+        return redirect()->route('admin.academic-sessions')->with('sessionCreated', 'Session activated.');
     }
 
     public function index(AcademicSessionIndexRequest $request): View

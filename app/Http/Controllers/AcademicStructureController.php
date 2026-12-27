@@ -115,6 +115,6 @@ class AcademicStructureController extends Controller
         abort_unless(app()->environment(['local', 'testing']), 404);
         $writes->master($request->user()->id, $request->session()->get('staff_auth_version'), $kind, $master === null ? null : (int) $master, $request->validated());
 
-        return redirect()->route('admin.classes')->with('academicSaved', 'Academic master saved.');
+        return redirect()->route($kind === 'subject' ? 'admin.subjects' : 'admin.classes')->with('academicSaved', 'Academic master saved.');
     }
 }

@@ -5,6 +5,7 @@ use App\Http\Controllers\AcademicStructureController;
 use App\Http\Controllers\StaffAccountController;
 use App\Http\Controllers\StaffPasswordController;
 use App\Http\Controllers\StaffSessionController;
+use App\Http\Controllers\SubjectController;
 use App\Http\Middleware\EnsureStaffRole;
 use App\Http\Middleware\EnsureStaffSession;
 use Illuminate\Support\Facades\Gate;
@@ -39,19 +40,16 @@ Route::middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':A
     Route::post('/admin/class-offerings', [AcademicStructureController::class, 'placement'])->name('admin.offerings.store');
     Route::post('/admin/class-offerings/{offering}/cohorts', [AcademicStructureController::class, 'placement'])->whereNumber('offering')->name('admin.cohorts.store');
     Route::get('/admin/classes', [AcademicStructureController::class, 'index'])->name('admin.classes');
-    Route::post('/admin/academic-masters/{kind}', [AcademicStructureController::class, 'save'])->whereIn('kind', ['class', 'section'])->name('admin.masters.store');
+    Route::post('/admin/academic-masters/{kind}', [AcademicStructureController::class, 'save'])->whereIn('kind', ['class', 'section', 'subject'])->name('admin.masters.store');
     Route::get('/admin/academic-masters/{kind}/{master}/edit', [AcademicStructureController::class, 'edit'])->whereIn('kind', ['class', 'section'])->whereNumber('master')->name('admin.masters.edit');
-    Route::patch('/admin/academic-masters/{kind}/{master}', [AcademicStructureController::class, 'save'])->whereIn('kind', ['class', 'section'])->whereNumber('master')->name('admin.masters.update');
+    Route::patch('/admin/academic-masters/{kind}/{master}', [AcademicStructureController::class, 'save'])->whereIn('kind', ['class', 'section', 'subject'])->whereNumber('master')->name('admin.masters.update');
 });
 
 Route::get('/teacher/academic-scope', [AcademicStructureController::class, 'teacherScope'])
     ->middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':Teacher'])->name('teacher.academic-scope');
 
-Route::get('/admin/subjects', function () {
-    abort_unless(app()->environment(['local', 'testing']), 404);
-
-    return view('admin.subjects', ['preview' => require resource_path('data/admin-preview.php')]);
-})->middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':Admin'])->name('admin.subjects');
+Route::get('/admin/subjects', [SubjectController::class, 'index'])->middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':Admin'])->name('admin.subjects');
+Route::get('/admin/subjects/{subject}/edit', [SubjectController::class, 'index'])->middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':Admin'])->name('admin.subjects.edit');
 
 Route::get('/admin/students', function () {
     abort_unless(app()->environment(['local', 'testing']), 404);

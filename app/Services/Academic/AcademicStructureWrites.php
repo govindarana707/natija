@@ -9,6 +9,7 @@ use App\Models\Cohort;
 use App\Models\SchoolClass;
 use App\Models\SchoolProfile;
 use App\Models\Section;
+use App\Models\Subject;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\QueryException;
@@ -22,8 +23,10 @@ class AcademicStructureWrites
 {
     public function master(int $actorId, int $version, string $kind, ?int $id, array $data): Model
     {
-        abort_unless(in_array($kind, ['class', 'section'], true), 403);
-        $model = $kind === 'class' ? SchoolClass::class : Section::class;
+        abort_unless(in_array($kind, ['class', 'section', 'subject'], true), 403);
+        $model = match ($kind) {
+            'class' => SchoolClass::class, 'subject' => Subject::class, default => Section::class
+        };
         try {
             return DB::transaction(function () use ($actorId, $version, $kind, $id, $data, $model): Model {
                 $actor = $this->actor($actorId, $version, $model);
@@ -31,11 +34,15 @@ class AcademicStructureWrites
                 if ($id) {
                     Gate::forUser($actor)->authorize('update', $record);
                 }
-                $fields = $kind === 'class' ? ['name', 'display_order', 'is_active'] : ['name', 'is_active'];
+                $fields = $kind === 'subject' ? ['name', 'code', 'is_active'] : ($kind === 'class' ? ['name', 'display_order', 'is_active'] : ['name', 'is_active']);
                 $before = $id ? $record->only($fields) : null;
                 $name = Normalizer::normalize(trim($data['name']), Normalizer::FORM_C);
                 $record->name = $name;
-                $record->name_normalized = mb_strtolower(preg_replace('/\s+/u', ' ', $name));
+                if ($kind === 'subject') {
+                    $record->code = mb_strtoupper(Normalizer::normalize(trim($data['code']), Normalizer::FORM_C));
+                } else {
+                    $record->name_normalized = mb_strtolower(preg_replace('/\s+/u', ' ', $name));
+                }
                 if ($kind === 'class') {
                     $record->display_order = $data['display_order'] ?? 0;
                 }

@@ -50,7 +50,7 @@ class TeacherClassesTest extends AcademicDatabaseTestCase
     {
         $this->enrolled();
         $url = '/teacher/classes/'.$this->assignment.'/roster';
-        $this->get('/teacher/classes')->assertOk()->assertSee('View Roster')->assertSee('1 assignments');
+        $this->get('/teacher/classes')->assertOk()->assertSee('View Roster')->assertSee('1 assignments')->assertSee('<a class="dropdown-item" href="'.route('teacher.profile').'">Account settings</a>', false)->assertDontSee('data-preview-title="Account settings"', false);
         $this->get($url)->assertOk()->assertSee('ST000001')->assertSee('Sectionless')->assertDontSee('2010-01-01')->assertDontSee('Synthetic Guardian')->assertDontSee('private/hidden-photo')->assertViewHas('rows', function ($rows) {
             $this->assertSame(['student_id', 'full_name', 'roll_number', 'class', 'section'], array_keys((array) $rows->first()));
 

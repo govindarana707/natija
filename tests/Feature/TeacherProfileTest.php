@@ -35,7 +35,7 @@ class TeacherProfileTest extends StaffPreviewTestCase
 
     public function test_teacher_account_settings_keeps_profile_and_admin_links_to_real_password_form(): void
     {
-        foreach (['dashboard', 'classes', 'marks-entry', 'submitted-marks', 'profile'] as $page) {
+        foreach (['dashboard', 'marks-entry', 'submitted-marks', 'profile'] as $page) {
             $this->get('/teacher/'.$page)->assertOk()
                 ->assertSee('<a class="dropdown-item" href="'.route('teacher.profile').'">Account settings</a>', false)
                 ->assertDontSee('data-preview-title="Account settings"', false);

@@ -2,6 +2,8 @@
 
 use App\Http\Controllers\AcademicSessionController;
 use App\Http\Controllers\AcademicStructureController;
+use App\Http\Controllers\ExaminationController;
+use App\Http\Controllers\ExamTypeController;
 use App\Http\Controllers\StaffAccountController;
 use App\Http\Controllers\StaffPasswordController;
 use App\Http\Controllers\StaffSessionController;
@@ -66,11 +68,11 @@ Route::get('/admin/teacher-assignments', function () {
     return view('admin.assignments', ['preview' => require resource_path('data/admin-preview.php')]);
 })->middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':Admin'])->name('admin.assignments');
 
-Route::get('/admin/examinations', function () {
-    abort_unless(app()->environment(['local', 'testing']), 404);
-
-    return view('admin.examinations', ['preview' => require resource_path('data/admin-preview.php')]);
-})->middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':Admin'])->name('admin.examinations');
+Route::middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':Admin'])->group(function () {
+    Route::get('/admin/examinations', [ExaminationController::class, 'index'])->name('admin.examinations');
+    Route::post('/admin/examinations', [ExaminationController::class, 'store'])->name('admin.examinations.store');
+    Route::get('/admin/examinations/{exam}', [ExaminationController::class, 'show'])->whereNumber('exam')->name('admin.examinations.show');
+});
 
 Route::get('/admin/marks-entry', function () {
     abort_unless(app()->environment(['local', 'testing']), 404);

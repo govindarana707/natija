@@ -19,3 +19,13 @@ Next original roadmap module: B05 Students (not examinations or teacher provisio
 Manual review (not performed by the agent): sign in with a password-changed Admin, open Subjects, create a master, configure its session/class offering with explicit requirement and credits, filter/page results, retry duplicate codes/scopes and verify referenced master edits are unavailable. Confirm Teacher scope cannot retrieve another assignment or administrative curriculum fields. Manual setup writes are owner actions; automated tests use disposable schemas only.
 
 The boundary run also identified an earlier B04 session-footer separator regression. Restored the expected UTF-8 middle dot without changing layout or assertions. Focused existing unit checks: 2 passed /22 assertions.
+
+## Final boundary evidence and completion status
+
+- Full Laravel regression executed once with NATIJA_MYSQL_TESTS=1: 186 passed, 2 failed /4708 assertions, 1627.61 seconds. This run began before the final audit additions/fixes; it is not reported as a clean full rerun.
+- Failures: earlier session footer separator (fixed in 1d77956) and stale StaffRouteBoundaryTest that sent GET to every route and expected the old 18-route count. The latter now exercises actual HTTP methods, concrete constrained bindings, all three security middleware checks and the login redirect for all 30 staff routes. No authorization assertion was removed. Fix: 08f0538. Combined focused recheck: 3 passed /175 assertions.
+- Subject canonical-length defect fixed in 5b17a42 with focused route-integration/length checks: 2 passed /27 assertions. These final audit additions were checked separately, not by repeating the full suite. Subject/Teacher focused checks also passed 4 /89.
+- Full Node suite: 62 passed, zero failed/skipped. Production Vite build, full Pint check, batch PHP syntax/UTF-8 and diff checks passed.
+- Inventory check: 45 approved tables /500 columns, no column discrepancies or missing logical indexes. Read-only final development inventory: subjects, subject_offerings, sessions, classes, sections and cohorts remain empty; existing user/school singleton remain one each. Zero remaining owned test schemas. No application schema or development data mutations, browser/visual checks, dependencies or deployment. Unrelated files preserved.
+
+B04.5 and B04.6 are complete for implemented, non-deferred operations with no known remaining automated failure after focused fixes. This is not owner/manual acceptance, a second clean full-suite run, completion of closure/conversion gates or authorization to start B05. Subject master and offering implementation commits: 574cba2 and 4e802db. The explicitly deferred operations and B05 proposal above remain authoritative. Stop after B04.6.

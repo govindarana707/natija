@@ -122,7 +122,7 @@ class AcademicRecordAuthorizationTest extends StaffLifecycleTestCase
             $this->assertTrue(Gate::forUser($this->admin)->allows('view', [$record]));
             $this->assertNotNull(AcademicRecordReads::query($resource, $this->admin)->find($record->getKey()));
             foreach (['create', 'update', 'delete', 'forceDelete', 'restore'] as $ability) {
-                $this->assertSame(($resource === AcademicSession::class && in_array($ability, ['create', 'update'], true)) || (in_array($resource, [SchoolClass::class, Section::class], true) && $ability === 'create'), Gate::forUser($this->admin)->allows($ability, $record));
+                $this->assertSame(($resource === AcademicSession::class && in_array($ability, ['create', 'update'], true)) || (in_array($resource, [SchoolClass::class, Section::class, ClassOffering::class, Cohort::class], true) && $ability === 'create'), Gate::forUser($this->admin)->allows($ability, $record));
                 $this->assertFalse(Gate::forUser($this->owner)->allows($ability, $record));
             }
         }

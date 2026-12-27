@@ -36,11 +36,16 @@ Route::get('/admin/academic-sessions', [AcademicSessionController::class, 'index
     ->middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':Admin'])->name('admin.academic-sessions');
 
 Route::middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':Admin'])->group(function () {
+    Route::post('/admin/class-offerings', [AcademicStructureController::class, 'placement'])->name('admin.offerings.store');
+    Route::post('/admin/class-offerings/{offering}/cohorts', [AcademicStructureController::class, 'placement'])->whereNumber('offering')->name('admin.cohorts.store');
     Route::get('/admin/classes', [AcademicStructureController::class, 'index'])->name('admin.classes');
     Route::post('/admin/academic-masters/{kind}', [AcademicStructureController::class, 'save'])->whereIn('kind', ['class', 'section'])->name('admin.masters.store');
     Route::get('/admin/academic-masters/{kind}/{master}/edit', [AcademicStructureController::class, 'edit'])->whereIn('kind', ['class', 'section'])->whereNumber('master')->name('admin.masters.edit');
     Route::patch('/admin/academic-masters/{kind}/{master}', [AcademicStructureController::class, 'save'])->whereIn('kind', ['class', 'section'])->whereNumber('master')->name('admin.masters.update');
 });
+
+Route::get('/teacher/academic-scope', [AcademicStructureController::class, 'teacherScope'])
+    ->middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':Teacher'])->name('teacher.academic-scope');
 
 Route::get('/admin/subjects', function () {
     abort_unless(app()->environment(['local', 'testing']), 404);

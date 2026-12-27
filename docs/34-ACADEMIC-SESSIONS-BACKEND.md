@@ -24,6 +24,8 @@ Verification: the final 11 unique functional cases pass across focused runs. Ini
 
 Vite production build passed after replacing synthetic session JavaScript with modal focus/recovery and submit feedback only. Pint, affected PHP syntax, UTF-8 and diff checks passed. No browser checks or full regression run. No schema, dependency, development-data, account or frontend design changes. School/Admin bootstrap remains untouched. No deployment occurred.
 
-## Remaining scope
+## B04.2 boundary (historical)
+
+Subsequent B04.3 approval and implementation supersede this stop point: see [session lifecycle](35-SESSION-LIFECYCLE.md) for Planned edits, activation, the new Planned overlap rule and deferred closure.
 
 Editing, activation, closure and deletion were not implemented. Session lifecycle/reopening and referenced date/label edit gates remain for a separately approved slice. No policy blocker affects listing or Planned creation. Manual verification: sign in as a password-changed Admin, open /admin/academic-sessions, check empty/filter/pagination states, create a Planned session and retry its label to observe validation. Creating a session manually changes local development data; automated tests did not do so. Stop after this batch's B04.2.

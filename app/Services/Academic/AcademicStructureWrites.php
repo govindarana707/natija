@@ -2,7 +2,10 @@
 
 namespace App\Services\Academic;
 
+use App\Models\AcademicSession;
 use App\Models\AuditEvent;
+use App\Models\ClassOffering;
+use App\Models\Cohort;
 use App\Models\SchoolClass;
 use App\Models\SchoolProfile;
 use App\Models\Section;
@@ -48,6 +51,60 @@ class AcademicStructureWrites
             }
             throw $e;
         }
+    }
+
+    public function placement(int $actorId, int $version, ?int $offeringId, array $data): Model
+    {
+        try {
+            return DB::transaction(function () use ($actorId, $version, $offeringId, $data): Model {
+                $actor = $this->actor($actorId, $version, $offeringId ? Cohort::class : ClassOffering::class);
+                $session = AcademicSession::whereKey($data['session_id'])->lockForUpdate()->firstOrFail();
+                if (! in_array($session->status, ['Planned', 'Active'], true)) {
+                    throw ValidationException::withMessages(['session_id' => 'Closed or archived sessions are immutable.']);
+                }
+                if ($offeringId === null) {
+                    $class = SchoolClass::whereKey($data['class_id'])->lockForUpdate()->firstOrFail();
+                    if (! $class->is_active) {
+                        throw ValidationException::withMessages(['class_id' => 'Choose an active class master.']);
+                    }
+                    $offering = ClassOffering::forceCreate(['session_id' => $session->id, 'class_id' => $class->id, 'section_mode' => $data['section_mode'], 'status' => 'Active'])->refresh();
+                    $this->audit($actor, $offering, 'offering_created', null, $offering->only(['session_id', 'class_id', 'section_mode', 'status']));
+                    if ($offering->section_mode === 'Sectionless') {
+                        $this->cohort($actor, $offering, null);
+                    }
+
+                    return $offering;
+                }
+                $offering = ClassOffering::whereKey($offeringId)->where('session_id', $session->id)->lockForUpdate()->firstOrFail();
+                if ($offering->status !== 'Active') {
+                    throw ValidationException::withMessages(['session_id' => 'This offering is closed.']);
+                }
+                $sectionId = isset($data['section_id']) ? (int) $data['section_id'] : null;
+                if (($offering->section_mode === 'Sectionless') !== ($sectionId === null)) {
+                    throw ValidationException::withMessages(['section_id' => 'The section must match the existing offering mode. Conversions are not available.']);
+                }
+                if ($sectionId !== null && ! Section::whereKey($sectionId)->lockForUpdate()->firstOrFail()->is_active) {
+                    throw ValidationException::withMessages(['section_id' => 'Choose an active section master.']);
+                }
+
+                return $this->cohort($actor, $offering, $sectionId);
+            }, 3);
+        } catch (ValidationException $e) {
+            throw $e->errorBag($offeringId === null ? 'offering' : 'cohort');
+        } catch (QueryException $e) {
+            if (($e->errorInfo[1] ?? null) === 1062) {
+                throw ValidationException::withMessages([$offeringId === null ? 'class_id' : 'section_id' => 'This session/class or offering/section scope already exists, including historical records.'])->errorBag($offeringId === null ? 'offering' : 'cohort');
+            }
+            throw $e;
+        }
+    }
+
+    private function cohort(User $actor, ClassOffering $offering, ?int $sectionId): Cohort
+    {
+        $cohort = Cohort::forceCreate(['class_offering_id' => $offering->id, 'section_id' => $sectionId, 'status' => 'Active'])->refresh();
+        $this->audit($actor, $cohort, 'cohort_created', null, $cohort->only(['class_offering_id', 'section_id', 'status']));
+
+        return $cohort;
     }
 
     private function actor(int $id, int $version, string $resource): User

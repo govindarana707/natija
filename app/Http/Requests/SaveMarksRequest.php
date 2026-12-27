@@ -1,0 +1,38 @@
+<?php
+
+namespace App\Http\Requests;
+
+use App\Authorization\StaffPermissions;
+use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\Validator;
+
+class SaveMarksRequest extends FormRequest
+{
+    public function authorize(): bool
+    {
+        return $this->user() && StaffPermissions::ready($this->user());
+    }
+
+    public function rules(): array
+    {
+        $rules = [];
+        foreach (['exam_id', 'class_offering_id', 'cohort_id', 'exam_subject_id', 'expected_exam_revision', 'configuration_revision', 'roster_revision'] as $key) {
+            $rules[$key] = ['required', 'integer', 'min:1'];
+        }
+
+        return $rules + ['action' => ['required', Rule::in(['save'])], 'batch_revision' => ['required', 'integer', 'min:0'], 'rows' => ['required', 'array', 'min:1', 'max:1000'],
+            'rows.*' => ['array:participant_subject_id,expected_revision,theory_mark,practical_mark,theory_absent,practical_absent'],
+            'rows.*.participant_subject_id' => ['required', 'integer', 'min:1', 'distinct'], 'rows.*.expected_revision' => ['required', 'integer', 'min:0'],
+            'rows.*.theory_mark' => ['nullable'], 'rows.*.practical_mark' => ['nullable'], 'rows.*.theory_absent' => ['sometimes', 'boolean'], 'rows.*.practical_absent' => ['sometimes', 'boolean']];
+    }
+
+    public function withValidator(Validator $validator): void
+    {
+        $validator->after(function (Validator $validator): void {
+            if (array_diff(array_keys($this->all()), ['_token', ...array_keys($this->rules())]) !== []) {
+                $validator->errors()->add('payload', 'Only approved marks fields may be supplied.');
+            }
+        });
+    }
+}

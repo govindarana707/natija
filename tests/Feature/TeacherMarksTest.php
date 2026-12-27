@@ -2,28 +2,53 @@
 
 namespace Tests\Feature;
 
-use Tests\Support\StaffPreviewTestCase;
+use App\Models\MarksEntry;
+use Illuminate\Support\Facades\DB;
+use Tests\Support\MarksWorkflowTestCase;
 
-class TeacherMarksTest extends StaffPreviewTestCase
+class TeacherMarksTest extends MarksWorkflowTestCase
 {
-    public function test_teacher_marks_page_reuses_form_and_has_active_teacher_navigation(): void
+    public function test_assignment_expiry_is_rechecked_after_batch_lock_waits(): void
     {
-        config(['database.default' => 'unconfigured']);
-        $response = $this->get('/teacher/marks-entry')->assertOk()->assertSee('data-teacher-marks', false)
-            ->assertSee('Save Draft')->assertSee('Submit Marks')->assertSee('Confirm Submit')
-            ->assertSee('Theory')->assertSee('Practical')->assertSee('Absent')->assertSee('Roll No.')
-            ->assertSee('Export Sample')->assertSee('Import Marks')->assertSee('Apply Marks')
-            ->assertSee('File contents are never read or uploaded')->assertSee('Synthetic validation scenario');
-        $html = $response->getContent();
-        $this->assertStringNotContainsString('/admin/', $html);
-        $this->assertMatchesRegularExpression('/href="[^" ]*\/teacher\/marks-entry"[^>]*aria-current="page"/', $html);
+        [$user, $assignment] = $this->assignedTeacher();
+        $assignment->ends_at = now()->addMinute();
+        $assignment->save();
+        $expired = now()->addMinutes(2);
+        DB::listen(function ($event) use ($expired): void {
+            if (str_contains($event->sql, 'from `marks_batches`') && str_contains($event->sql, 'for update')) {
+                $this->travelTo($expired);
+            }
+        });
+        $this->postJson($this->marksUrl(true), $this->draft())->assertForbidden();
+        $this->assertDatabaseCount('marks_entries', 0);
+        $this->assertDatabaseCount('marks_batches', 0);
+    }
+
+    public function test_teacher_live_scope_private_projection_navigation_and_original_authorship(): void
+    {
+        [$user,$assignment] = $this->assignedTeacher();
+        $response = $this->get($this->selectedMarksUrl(true))->assertOk()->assertSee('Save Draft')->assertSee('Absent (Theory)')->assertSee('Roll No.')->assertDontSee('2010-01-01')->assertDontSee('Synthetic Guardian')->assertDontSee('Import Marks')->assertSee('<a class="dropdown-item" href="'.route('teacher.profile').'">Account settings</a>', false)->assertDontSee('data-preview-title="Account settings"', false);
+        $this->assertStringNotContainsString('/admin/', $response->getContent());
+        $this->assertMatchesRegularExpression('/href="[^" ]*\/teacher\/marks-entry"[^>]*aria-current="page"/', $response->getContent());
+        $this->post($this->marksUrl(true), $this->draft(['theory_mark' => '10.00']))->assertRedirect();
+        $this->assertSame($user->id, MarksEntry::sole()->created_by);
+        $this->assertSame($assignment->id, MarksEntry::sole()->created_assignment_id);
+        DB::table('enrollments')->where('id', $this->f['enrollment'])->update(['status' => 'Withdrawn', 'ends_on' => now('Asia/Kathmandu')->toDateString()]);
+        $this->get($this->selectedMarksUrl(true))->assertOk()->assertSee('Synthetic Student');
         $this->get('/teacher/dashboard')->assertOk()->assertSee('data-marks-url="'.route('teacher.marks-entry').'"', false);
     }
 
-    public function test_preview_is_local_only_and_rejects_server_side_submission(): void
+    public function test_direct_cross_role_scope_expiry_and_production_access_fail_closed(): void
     {
-        $this->post('/teacher/marks-entry')->assertStatus(405);
+        [$user,$assignment] = $this->assignedTeacher();
+        $this->get('/admin/marks-entry')->assertForbidden();
+        $this->postJson('/admin/marks-entry', $this->draft())->assertForbidden();
+        $this->postJson($this->marksUrl(true), $this->draft([], ['cohort_id' => 999]))->assertForbidden();
+        DB::table('teacher_assignments')->where('id', $assignment->id)->update(['status' => 'Ended', 'ends_at' => now()->subMinute()]);
+        $this->get($this->selectedMarksUrl(true))->assertForbidden();
+        $this->postJson($this->marksUrl(true), $this->draft())->assertForbidden();
         $this->app['env'] = 'production';
         $this->get('/teacher/marks-entry')->assertNotFound();
+        $this->assertDatabaseCount('marks_entries', 0);
     }
 }

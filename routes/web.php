@@ -6,6 +6,7 @@ use App\Http\Controllers\ExaminationConfigurationController;
 use App\Http\Controllers\ExaminationController;
 use App\Http\Controllers\ExaminationWorkflowController;
 use App\Http\Controllers\ExamTypeController;
+use App\Http\Controllers\MarksEntryController;
 use App\Http\Controllers\StaffAccountController;
 use App\Http\Controllers\StaffPasswordController;
 use App\Http\Controllers\StaffSessionController;
@@ -79,11 +80,7 @@ Route::middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':A
     Route::patch('/admin/examinations/{exam}/classes/{examClass}/subjects/{subject}', [ExaminationConfigurationController::class, 'subject'])->whereNumber('exam')->whereNumber('examClass')->whereNumber('subject')->name('admin.examinations.subjects.update');
 });
 
-Route::get('/admin/marks-entry', function () {
-    abort_unless(app()->environment(['local', 'testing']), 404);
-
-    return view('admin.marks-entry', ['preview' => require resource_path('data/admin-preview.php')]);
-})->middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':Admin'])->name('admin.marks-entry');
+Route::get('/admin/marks-entry', [MarksEntryController::class, 'index'])->middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':Admin'])->name('admin.marks-entry');
 
 Route::get('/admin/results', function () {
     abort_unless(app()->environment(['local', 'testing']), 404);
@@ -134,11 +131,7 @@ Route::get('/teacher/dashboard', function () {
 Route::get('/teacher/classes', [TeacherRosterController::class, 'index'])->middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':Teacher'])->name('teacher.classes');
 Route::get('/teacher/classes/{assignment}/roster', [TeacherRosterController::class, 'roster'])->whereNumber('assignment')->middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':Teacher'])->name('teacher.roster');
 
-Route::get('/teacher/marks-entry', function () {
-    abort_unless(app()->environment(['local', 'testing']), 404);
-
-    return view('teacher.marks-entry', ['preview' => require resource_path('data/admin-preview.php')]);
-})->middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':Teacher'])->name('teacher.marks-entry');
+Route::get('/teacher/marks-entry', [MarksEntryController::class, 'index'])->middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':Teacher'])->name('teacher.marks-entry');
 
 Route::get('/teacher/submitted-marks', function () {
     abort_unless(app()->environment(['local', 'testing']), 404);
@@ -195,3 +188,6 @@ Route::middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':T
 Route::post('/admin/grading-policies/initial', [ExaminationController::class, 'provisionGradingPolicy'])->middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':Admin'])->name('admin.grading.initial');
 
 Route::post('/admin/examinations/{exam}/transition', [ExaminationController::class, 'transition'])->whereNumber('exam')->middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':Admin'])->name('admin.examinations.transition');
+
+Route::post('/admin/marks-entry', [MarksEntryController::class, 'save'])->middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':Admin'])->name('admin.marks-entry.save');
+Route::post('/teacher/marks-entry', [MarksEntryController::class, 'save'])->middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':Teacher'])->name('teacher.marks-entry.save');

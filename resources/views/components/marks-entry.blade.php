@@ -1,31 +1,41 @@
-@props(['teacher' => false])
-<div data-marks-ui @if($teacher) data-teacher-marks @endif class="marks-page">
-    <div class="dashboard-heading"><div><h1 class="page-title">Marks Entry</h1><p class="page-subtitle">{{ $teacher ? 'Assigned teaching scope only / Synthetic preview' : 'Select an examination scope and enter participant marks.' }}</p></div></div>
-    <div class="compact-filters dashboard-panel">
-        @foreach (['exam' => 'Examination', 'class' => 'Class', 'section' => 'Section', 'subject' => 'Subject'] as $key => $label)
-        <div class="{{ $key === 'exam' || $key === 'subject' ? 'filter-search' : 'filter-status' }}"><label class="form-label" for="marks-{{ $key }}">{{ $label }}</label><select id="marks-{{ $key }}" class="form-select form-select-sm"></select></div>
-        @endforeach
-    </div>
-    <p class="small text-secondary" data-marks-context></p>
-    <p class="small text-secondary">Blank is missing, not zero. Marking a student absent clears their marks. Components with a zero maximum are not applicable. Edits remain in memory across scope changes; refresh clears them.</p>
-    @if ($teacher)
-    <x-marks-transfer />
-    <dialog data-marks-confirm class="border rounded p-3" aria-labelledby="marks-confirm-heading">
-        <h2 id="marks-confirm-heading" class="fs-6">Submit Marks preview?</h2>
-        <p class="small">Confirm to make this selected assignment's marks read-only until refresh. No official submission or database write occurs.</p>
-        <div class="d-flex gap-2"><button type="button" class="btn btn-sm btn-outline-secondary" data-cancel-submit>Cancel</button><button type="button" class="btn btn-sm btn-primary" data-confirm-submit>Confirm Submit</button></div>
-    </dialog>
-    @endif
-    <x-admin.panel title="Student marks" heading-id="marks-heading"><x-slot:count><span data-marks-count aria-live="polite"></span></x-slot:count>
-        <form data-marks-form novalidate>
-            <div class="table-responsive examinations-table" tabindex="0" role="region" aria-label="Student marks-entry table"><table class="table align-middle mb-0"><caption class="visually-hidden">Explicit mock examination participants in the selected academic scope. No totals or grades are calculated.</caption><thead><tr><th scope="col">Student ID</th><th scope="col">Name</th><th scope="col">Roll No.</th><th scope="col">Section</th><th scope="col">Theory</th><th scope="col">Practical</th><th scope="col">Absent</th><th scope="col">Entry status</th></tr></thead><tbody data-marks-rows></tbody></table></div>
-            <div class="marks-progress mt-3"><label for="marks-progress-bar" class="small" data-marks-progress aria-live="polite"></label><progress id="marks-progress-bar" max="1" value="0"></progress></div>
-            <p class="small text-secondary mt-2 mb-1" data-marks-save-state></p>
-            <p class="small text-danger mb-2" role="alert" data-marks-error></p>
-            <div class="dashboard-actions"><button type="button" class="btn btn-outline-primary" data-save-marks>Save Draft</button><button type="button" class="btn btn-primary" data-submit-marks>{{ $teacher ? 'Submit Marks' : 'Submit Preview' }}</button></div>
-            <p class="small text-secondary mt-2 mb-0">Actions apply only to the selected exam, subject and section. Complete includes explicit absence; {{ $teacher ? 'confirmed submission locks this scope in page memory only. Refresh resets it.' : 'submission preview does not submit or lock records.' }}</p>
-            <p class="small mt-2 mb-0" role="status" aria-live="polite" data-marks-feedback></p>
-        </form>
-        <noscript><p>Enable JavaScript to view the marks-entry preview.</p></noscript>
-    </x-admin.panel>
+@php
+$teacher = $teacher ?? false;
+@endphp
+<div class="marks-page">
+<div class="dashboard-heading"><div><h1 class="page-title">Marks Entry</h1><p class="page-subtitle">{{ $teacher?'Current assigned teaching scopes only.':'Select a confirmed examination scope.' }}</p></div></div>
+@if(session('marksSaved'))<p class="small" role="status">{{ session('marksSaved') }}</p>@endif
+@if($errors->any())<div class="alert alert-danger" role="alert"><ul class="mb-0">@foreach($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul></div>@endif
+<form class="compact-filters dashboard-panel" method="GET" action="{{ route($teacher?'teacher.marks-entry':'admin.marks-entry') }}">
+<div class="filter-search"><label class="form-label" for="marks-exam">Examination</label><select id="marks-exam" name="exam_id" class="form-select form-select-sm"><option value="">Select examination</option>@foreach($examOptions as $option)<option value="{{ $option->id }}" @selected(($filters['exam_id']??'')==$option->id)>{{ $option->code }} / {{ $option->name }}</option>@endforeach</select></div>
+<div class="filter-status"><label class="form-label" for="marks-class">Class</label><select id="marks-class" name="class_offering_id" class="form-select form-select-sm"><option value="">Select class</option>@foreach($offeringOptions as $option)<option value="{{ $option->id }}" @selected(($filters['class_offering_id']??'')==$option->id)>{{ $option->session->label }} / {{ $option->schoolClass->name }}</option>@endforeach</select></div>
+<div class="filter-status"><label class="form-label" for="marks-section">Section</label><select id="marks-section" name="cohort_id" class="form-select form-select-sm"><option value="">Select cohort</option>@foreach($cohortOptions as $option)<option value="{{ $option->id }}" @selected(($filters['cohort_id']??'')==$option->id)>{{ $option->section?->name??'Sectionless' }}</option>@endforeach</select></div>
+<div class="filter-search"><label class="form-label" for="marks-subject">Subject</label><select id="marks-subject" name="exam_subject_id" class="form-select form-select-sm"><option value="">Select subject</option>@foreach($subjectOptions as $option)<option value="{{ $option->id }}" @selected(($filters['exam_subject_id']??'')==$option->id)>{{ $option->examClass->examination->code }} / {{ $option->code_snapshot }} / {{ $option->name_snapshot }}</option>@endforeach</select></div>
+<button class="btn btn-sm btn-primary">Load Scope</button><a class="btn btn-sm btn-outline-secondary" href="{{ route($teacher?'teacher.marks-entry':'admin.marks-entry') }}">Reset</a></form>
+@if($scope)
+<p class="small text-secondary mt-2">{{ $subject->name_snapshot }} / {{ $cohort->section?->name??'Sectionless' }} / {{ $batch?->status??'Pending' }}. Blank means missing; numeric zero is a mark; absence is explicit. N/A components are not applicable.</p>
+@if(!$editable)<p class="small" role="status">Read-only: examination readiness, submission locks or historical protections prevent ordinary editing.</p>@endif
+<x-admin.panel title="Student marks" heading-id="marks-heading"><x-slot:count>{{ $complete }} / {{ $total }} complete</x-slot:count>
+<form method="POST" action="{{ route($teacher?'teacher.marks-entry.save':'admin.marks-entry.save') }}" data-live-marks-form>@csrf<input type="hidden" name="action" value="save">@foreach($scope as $key=>$value)<input type="hidden" name="{{ $key }}" value="{{ $value }}">@endforeach
+<div class="table-responsive"><table class="table table-sm align-middle mb-0"><thead><tr><th>Student ID</th><th>Name</th><th>Roll No.</th><th>Section</th><th>Theory</th><th>Practical</th></tr></thead><tbody>
+@forelse($rows as $index=>$row)
+@php
+$oldRow = collect(is_array(old('rows'))?old('rows'):[])->first(fn($r)=>is_array($r)&&($r['participant_subject_id']??null)==$row->participant_subject_id);
+@endphp
+<tr><td>{{ $row->student_code }}<input type="hidden" name="rows[{{ $index }}][participant_subject_id]" value="{{ $row->participant_subject_id }}"><input type="hidden" name="rows[{{ $index }}][expected_revision]" value="{{ $row->entry_revision??0 }}"></td><td>{{ $row->full_name }}</td><td>{{ $row->roll_snapshot??'Not allocated' }}</td><td>{{ $cohort->section?->name??'Sectionless' }}</td>
+@foreach(['theory'=>'Theory','practical'=>'Practical'] as $part=>$label)
+@php
+    $field=$part.'_mark';$flag=$part.'_absent';
+    $value=$oldRow && array_key_exists($field,$oldRow)?(is_scalar($oldRow[$field])?$oldRow[$field]:null):$row->$field;
+    $absent=$oldRow && array_key_exists($flag,$oldRow)?(bool)$oldRow[$flag]:(bool)$row->$flag;
+    $inputId='mark-'.$row->participant_subject_id.'-'.$part;
+@endphp
+<td>@if($subject->{$part.'_max'}!==null)<label class="visually-hidden" for="{{ $inputId }}">{{ $label }} marks for {{ $row->student_code }}</label><input id="{{ $inputId }}" class="form-control form-control-sm" type="number" min="0" max="{{ $subject->{$part.'_max'} }}" step="0.01" name="rows[{{ $index }}][{{ $field }}]" value="{{ $value }}" @readonly(!$editable||$absent)><span class="small text-secondary">Max {{ $subject->{$part.'_max'} }} / Pass {{ $subject->{$part.'_pass'} }}</span><input type="hidden" name="rows[{{ $index }}][{{ $flag }}]" value="0"><label class="small d-block"><input type="checkbox" name="rows[{{ $index }}][{{ $flag }}]" value="1" data-component-absence="{{ $inputId }}" @checked($absent) @disabled(!$editable)> Absent ({{ $label }})</label>@else N/A <input type="hidden" name="rows[{{ $index }}][{{ $field }}]" value=""><input type="hidden" name="rows[{{ $index }}][{{ $flag }}]" value="0">@endif</td>
+@endforeach</tr>
+@empty<tr><td colspan="6">No applicable students in the confirmed scope.</td></tr>@endforelse
+</tbody></table></div>
+@if($editable && $total>0)<div class="dashboard-actions mt-3"><button class="btn btn-primary" type="submit">Save Draft</button></div>@endif
+</form>
+<progress class="mt-2" max="{{ max(1,$total) }}" value="{{ $complete }}" aria-label="Completed marks rows"></progress><p class="small text-secondary">{{ $complete }} / {{ $total }} rows complete. Only applicable components count; completeness does not imply a passing result. Excel import/export remains deferred.</p>
+<x-admin.pagination :paginator="$rows" /></x-admin.panel>
+@else<p class="small text-secondary mt-3">Select an examination subject and cohort to load the authorized roster.</p>@endif
 </div>

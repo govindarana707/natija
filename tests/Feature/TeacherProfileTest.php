@@ -62,7 +62,7 @@ class TeacherProfileTest extends TeacherManagementTestCase
 
     public function test_account_settings_navigation_preserves_real_password_destination(): void
     {
-        foreach (['dashboard', 'marks-entry', 'submitted-marks', 'profile'] as $page) {
+        foreach (['dashboard', 'submitted-marks', 'profile'] as $page) {
             $this->get('/teacher/'.$page)->assertOk()
                 ->assertSee('<a class="dropdown-item" href="'.route('teacher.profile').'">Account settings</a>', false)
                 ->assertDontSee('data-preview-title="Account settings"', false);

@@ -1,6 +1,6 @@
 @extends('layouts.admin')
 @section('title', 'Marks Entry')
-@section('preview-note', 'Synthetic marks preview / Changes reset on refresh. No database writes, grading, result calculation or official submission.')
+@section('preview-note', 'Official marks drafts / No grading or result calculation.')
 @section('content')
-<x-marks-entry />
+@include('components.marks-entry')
 @endsection

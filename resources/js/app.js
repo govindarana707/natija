@@ -47,3 +47,5 @@ if (navigationToggle && navigation) {
 document.getElementById('preview-notice')?.addEventListener('show.bs.modal', (event) => {
     document.getElementById('preview-notice-title').textContent = event.relatedTarget?.dataset.previewTitle ?? 'Frontend preview';
 });
+
+import './marks-entry-backend';

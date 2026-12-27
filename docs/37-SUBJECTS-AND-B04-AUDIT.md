@@ -1,3 +1,7 @@
 # B04.5 Subjects and B04.6 integration audit
 
 Subject masters reuse the academic write lock, actor epoch/policies, transactional audit and shared forms. Codes use NFC/trim/uppercase globally unique storage; referenced or archived masters cannot be edited. No destructive operation is exposed. Focused isolated master check: 1 passed /18 assertions. Build, Pint and diff checks passed.
+
+Offerings require an explicit Compulsory/Optional choice and positive DECIMAL(6,2) credit hours (no implicit credit weight). Session/class parent alignment, active master/offering checks and Planned/Active session checks are revalidated under the existing singleton/actor/parent transaction locks. Database scope uniqueness prevents duplicates; creation and audit commit atomically. Existing offerings are read-only; referenced subject masters cannot change. Examination maxima and optional student choices remain future modules. Teacher academic-scope responses add only the pre-approved assigned subject/subject-offering projections, not requirement/credit or private fields.
+
+UI uses existing panels/forms with validated search, session/class filters, deterministic 15-row pagination/counts/empty states and bounded 100-record selectors. No subject mock fixtures remain in the implemented page. Focused subject/Teacher tests: 4 passed /89 assertions. Node regression: 62 passed. Full Laravel boundary regression is pending in B04.6.

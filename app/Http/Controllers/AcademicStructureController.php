@@ -13,6 +13,8 @@ use App\Models\Cohort;
 use App\Models\SchoolClass;
 use App\Models\SchoolProfile;
 use App\Models\Section;
+use App\Models\Subject;
+use App\Models\SubjectOffering;
 use App\Services\Academic\AcademicStructureWrites;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -102,7 +104,7 @@ class AcademicStructureController extends Controller
         abort_unless(app()->environment(['local', 'testing']), 404);
         $scope = $request->validated();
         $records = [];
-        foreach (['classes' => SchoolClass::class, 'sections' => Section::class, 'offerings' => ClassOffering::class, 'cohorts' => Cohort::class] as $key => $resource) {
+        foreach (['classes' => SchoolClass::class, 'sections' => Section::class, 'offerings' => ClassOffering::class, 'cohorts' => Cohort::class, 'subjects' => Subject::class, 'subject_offerings' => SubjectOffering::class] as $key => $resource) {
             Gate::authorize('read-academic-records', [$resource, $scope]);
             $records[$key] = AcademicRecordReads::query($resource, $request->user(), $scope)->get();
         }

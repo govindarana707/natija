@@ -45,4 +45,26 @@ class SubjectsTest extends AcademicDatabaseTestCase
         $this->assertDatabaseCount('subjects', 1);
         $this->assertDatabaseCount('audit_events', 2);
     }
+
+    public function test_curriculum_scope_credit_duplicate_and_history_guards(): void
+    {
+        $subject = Subject::create(['name' => 'Science', 'code' => 'SCI']);
+        $session = $this->academicSession();
+        [$offering] = $this->scope($session);
+        $data = ['subject_id' => $subject->id, 'session_id' => $session, 'class_offering_id' => $offering, 'requirement_kind' => 'Optional', 'credit_hours' => '4.25'];
+        $this->post('/admin/subject-offerings', $data)->assertRedirect();
+        $this->assertDatabaseHas('subject_offerings', ['credit_hours' => '4.25', 'requirement_kind' => 'Optional']);
+        $this->postJson('/admin/subject-offerings', $data)->assertUnprocessable();
+        foreach (['0', '-1', '1.234', '10000'] as $bad) {
+            $this->postJson('/admin/subject-offerings', array_replace($data, ['credit_hours' => $bad]))->assertUnprocessable();
+        }
+        $other = $this->academicSession('2084');
+        $this->postJson('/admin/subject-offerings', array_replace($data, ['session_id' => $other]))->assertNotFound();
+        $this->postJson('/admin/subject-offerings', $data + ['is_active' => false])->assertUnprocessable();
+        $this->get('/admin/subjects?session_id='.$session)->assertOk()->assertSee('4.25')->assertSee('Optional');
+        $this->admin->role = 'Teacher';
+        $this->admin->save();
+        $this->postJson('/admin/subject-offerings', $data)->assertForbidden();
+        $this->assertDatabaseCount('audit_events', 1);
+    }
 }

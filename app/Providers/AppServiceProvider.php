@@ -11,6 +11,7 @@ use App\Models\Cohort;
 use App\Models\SchoolClass;
 use App\Models\Section;
 use App\Models\Subject;
+use App\Models\SubjectOffering;
 use App\Models\TeacherAssignment;
 use App\Models\User;
 use App\Policies\AcademicRecordPolicy;
@@ -48,7 +49,7 @@ class AppServiceProvider extends ServiceProvider
             Gate::policy($resource, AcademicRecordPolicy::class);
         }
         Gate::policy(AcademicSession::class, AcademicSessionPolicy::class);
-        foreach ([SchoolClass::class, Section::class, Subject::class, ClassOffering::class, Cohort::class] as $resource) {
+        foreach ([SchoolClass::class, Section::class, Subject::class, SubjectOffering::class, ClassOffering::class, Cohort::class] as $resource) {
             Gate::policy($resource, AcademicStructurePolicy::class);
         }
         Gate::define('read-academic-records', fn (User $actor, mixed $resource = null, mixed $scope = null): bool => AcademicRecordReads::canRead($actor, $resource, $scope));

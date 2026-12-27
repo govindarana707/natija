@@ -158,3 +158,5 @@ Route::middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':A
     Route::post('/staff/accounts/{user}/reset', [StaffAccountController::class, 'reset'])->whereNumber('user')->middleware('throttle:6,1')->name('staff.accounts.reset');
     Route::post('/staff/accounts/{user}/status', [StaffAccountController::class, 'status'])->whereNumber('user')->name('staff.accounts.status');
 });
+
+Route::post('/admin/subject-offerings', [SubjectController::class, 'storeOffering'])->middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':Admin'])->name('admin.subject-offerings.store');

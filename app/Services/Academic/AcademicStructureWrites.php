@@ -10,6 +10,7 @@ use App\Models\SchoolClass;
 use App\Models\SchoolProfile;
 use App\Models\Section;
 use App\Models\Subject;
+use App\Models\SubjectOffering;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\QueryException;
@@ -112,6 +113,36 @@ class AcademicStructureWrites
         $this->audit($actor, $cohort, 'cohort_created', null, $cohort->only(['class_offering_id', 'section_id', 'status']));
 
         return $cohort;
+    }
+
+    public function subjectOffering(int $actorId, int $version, array $data): Model
+    {
+        try {
+            return DB::transaction(function () use ($actorId, $version, $data): Model {
+                $actor = $this->actor($actorId, $version, SubjectOffering::class);
+                $session = AcademicSession::whereKey($data['session_id'])->lockForUpdate()->firstOrFail();
+                if (! in_array($session->status, ['Planned', 'Active'], true)) {
+                    throw ValidationException::withMessages(['session_id' => 'Closed sessions are immutable.']);
+                }
+                $offering = ClassOffering::whereKey($data['class_offering_id'])->where('session_id', $session->id)->lockForUpdate()->firstOrFail();
+                if ($offering->status !== 'Active') {
+                    throw ValidationException::withMessages(['class_offering_id' => 'The class offering is closed.']);
+                }
+                $subject = Subject::whereKey($data['subject_id'])->lockForUpdate()->firstOrFail();
+                if (! $subject->is_active) {
+                    throw ValidationException::withMessages(['subject_id' => 'Choose an active subject.']);
+                }
+                $record = SubjectOffering::create(['class_offering_id' => $offering->id, 'subject_id' => $subject->id, 'requirement_kind' => $data['requirement_kind'], 'credit_hours' => $data['credit_hours']])->refresh();
+                $this->audit($actor, $record, 'subject_offering_created', null, $record->only(['class_offering_id', 'subject_id', 'requirement_kind', 'credit_hours', 'is_active']));
+
+                return $record;
+            }, 3);
+        } catch (QueryException $e) {
+            if (($e->errorInfo[1] ?? null) === 1062) {
+                throw ValidationException::withMessages(['subject_id' => 'This subject is already offered in that class.']);
+            }
+            throw $e;
+        }
     }
 
     private function actor(int $id, int $version, string $resource): User

@@ -6,6 +6,18 @@ commit `4a4754f`. **45 tables / 499 columns; current implementation evidence is 
 The original B01.3 task added constraint, transaction, authorization and test contracts; it did
 not create migrations/models/triggers, modify data or revise the frozen frontend.
 
+## B05 approved initial-entry and correction scope
+
+Initial enrollment uses Planned/Active sessions and exact Active student/offering/cohort
+scope. Inclusive session dates and admission bound starts_on. Kathmandu business date
+selects Pending for Planned sessions/future starts, otherwise Active. Pending and Active
+entries are mutually exclusive per student/session under the student lock. Both reserve
+rolls atomically. Pending activation requires explicit Admin confirmation and full
+revalidation; session activation never activates enrollment. See [B05 implementation](39-ENROLLMENT-ROLLS-AND-IDENTITY-CORRECTIONS.md).
+Identity corrections require reason, revision check and audit, never change permanent
+IDs/history/snapshots, and defer published/lookup-linked cases pending rekey/revocation
+services. No new schema, transfer, promotion or optional-choice lifecycle is approved.
+
 ## B04.3 owner-approved session amendment
 
 Later owner approval supersedes the earlier absence of a Planned overlap rule:

@@ -13,4 +13,9 @@ class StudentPolicy extends AcademicRecordPolicy
     {
         return StaffPermissions::allows($actor, 'access-admin-portal') && AcademicRecordReads::canRead($actor, Student::class);
     }
+
+    public function correct(User $actor, Student $student): bool
+    {
+        return $student->exists && $this->create($actor);
+    }
 }

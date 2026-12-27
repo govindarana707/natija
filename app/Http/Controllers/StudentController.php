@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Authorization\AcademicRecordReads;
+use App\Http\Requests\CorrectStudentRequest;
 use App\Http\Requests\RegisterStudentRequest;
 use App\Http\Requests\StudentEnrollmentRequest;
 use App\Models\AcademicSession;
@@ -12,6 +13,7 @@ use App\Models\SchoolClass;
 use App\Models\SchoolProfile;
 use App\Models\Section;
 use App\Models\Student;
+use App\Services\Students\CorrectStudent;
 use App\Services\Students\EnrollStudent;
 use App\Services\Students\RegisterStudent;
 use Illuminate\Http\RedirectResponse;
@@ -43,6 +45,23 @@ class StudentController extends Controller
         $service->apply($request->user()->id, $request->session()->get('staff_auth_version'), (int) $student, $request->validated(), $enrollment === null ? null : (int) $enrollment);
 
         return redirect()->route('admin.students.show', $student)->with('studentRegistered', 'Enrollment saved; roll reservation and history preserved.');
+    }
+
+    public function correctionForm(Request $request, string $student): View
+    {
+        Gate::authorize('access-admin-portal');
+        $record = Student::findOrFail($student);
+        Gate::authorize('correct', $record);
+
+        return $this->index($request, $student)->with('correcting', $record);
+    }
+
+    public function correct(CorrectStudentRequest $request, CorrectStudent $service, string $student): RedirectResponse
+    {
+        abort_unless(app()->environment(['local', 'testing']), 404);
+        $service->apply($request->user()->id, $request->session()->get('staff_auth_version'), (int) $student, $request->validated());
+
+        return redirect()->route('admin.students.show', $student)->with('studentRegistered', 'Identity correction recorded. Permanent ID and history preserved.');
     }
 
     public function index(Request $request, ?string $student = null): View

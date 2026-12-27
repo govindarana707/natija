@@ -55,10 +55,11 @@ class StudentEnrollmentTest extends AcademicDatabaseTestCase
         $url = '/admin/students/'.$id.'/enrollments/'.$entry->id.'/activate';
         $this->postJson($url, [])->assertUnprocessable();
         $this->postJson($url, ['confirmation' => 1])->assertUnprocessable();
-        DB::table('academic_sessions')->where('id', $data['session_id'])->update(['status' => 'Active']);
+        $this->post('/admin/academic-sessions/'.$data['session_id'].'/activate', ['confirmation' => 1])->assertRedirect();
+        $this->assertSame('Pending', $entry->fresh()->status);
         $this->post($url, ['confirmation' => 1])->assertRedirect();
         $this->assertSame('Active', $entry->fresh()->status);
-        $this->assertDatabaseCount('audit_events', 3);
+        $this->assertDatabaseCount('audit_events', 4);
         $this->assertDatabaseCount('roll_allocations', 1);
         $this->get('/admin/students/'.$id)->assertOk()->assertSee('Sectionless');
     }

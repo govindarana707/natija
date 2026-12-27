@@ -1,0 +1,56 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Authorization\AcademicRecordReads;
+use App\Models\AcademicSession;
+use App\Models\Enrollment;
+use App\Models\SchoolClass;
+use App\Models\SchoolProfile;
+use App\Models\Section;
+use App\Models\Student;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\Rule;
+use Illuminate\View\View;
+
+class StudentController extends Controller
+{
+    public function index(Request $request, ?Student $student = null): View
+    {
+        abort_unless(app()->environment(['local', 'testing']), 404);
+        Gate::authorize('access-admin-portal');
+        Gate::authorize('read-academic-records', [Student::class]);
+        $filters = $request->validate(['search' => ['nullable', 'string', 'max:150'], 'status' => ['nullable', Rule::in(['Active', 'Archived'])], 'session_id' => ['nullable', 'integer', 'min:1', 'exists:academic_sessions,id'], 'class_id' => ['nullable', 'integer', 'min:1', 'exists:classes,id'], 'section_id' => ['nullable', 'integer', 'min:1', 'exists:sections,id'], 'page' => ['sometimes', 'integer', 'min:1', 'max:1000000'], 'history_page' => ['sometimes', 'integer', 'min:1', 'max:1000000']]);
+        $q = AcademicRecordReads::query(Student::class, $request->user());
+        $total = (clone $q)->count();
+        if ($filters['search'] ?? null) {
+            $q->where(fn ($q) => $q->whereRaw('LOCATE(?,full_name)>0', [$filters['search']])->orWhereRaw('LOCATE(?,student_code)>0', [$filters['search']]));
+        }
+        if ($filters['status'] ?? null) {
+            $q->where('status', $filters['status']);
+        }
+        if (($filters['session_id'] ?? null) || ($filters['class_id'] ?? null) || ($filters['section_id'] ?? null)) {
+            $q->whereHas('enrollments', function ($q) use ($filters) {
+                if ($filters['session_id'] ?? null) {
+                    $q->where('session_id', $filters['session_id']);
+                }
+                if ($filters['class_id'] ?? null) {
+                    $q->whereHas('classOffering', fn ($q) => $q->where('class_id', $filters['class_id']));
+                }
+                if ($filters['section_id'] ?? null) {
+                    $q->whereHas('cohort', fn ($q) => $q->where('section_id', $filters['section_id']));
+                }
+            });
+        }
+        $students = $q->orderBy('full_name')->orderBy('id')->paginate(15)->appends($filters);
+        abort_if($students->currentPage() > $students->lastPage(), 404);
+        $detail = $student ? AcademicRecordReads::query(Student::class, $request->user())->findOrFail($student->id) : null;
+        $history = $detail ? AcademicRecordReads::query(Enrollment::class, $request->user())->where('student_id', $detail->id)->with(['session:id,label', 'classOffering:id,class_id', 'classOffering.schoolClass:id,name', 'cohort:id,section_id', 'cohort.section:id,name', 'rollAllocation:id,roll_number'])->orderByDesc('starts_on')->orderByDesc('id')->paginate(15, ['*'], 'history_page')->appends($filters) : null;
+        if ($history) {
+            abort_if($history->currentPage() > $history->lastPage(), 404);
+        }
+
+        return view('admin.students', ['students' => $students, 'detail' => $detail, 'history' => $history, 'total' => $total, 'filters' => $filters, 'options' => ['session_id' => AcademicRecordReads::query(AcademicSession::class, $request->user())->orderByDesc('id')->limit(100)->get(), 'class_id' => AcademicRecordReads::query(SchoolClass::class, $request->user())->orderBy('display_order')->orderBy('id')->limit(100)->get(), 'section_id' => AcademicRecordReads::query(Section::class, $request->user())->orderBy('name')->orderBy('id')->limit(100)->get()], 'preview' => ['school' => SchoolProfile::find(1)?->name ?? 'NATIJA', 'year' => AcademicSession::where('status', 'Active')->value('label') ?? 'Not set']]);
+    }
+}

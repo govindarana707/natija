@@ -7,6 +7,7 @@ use App\Http\Controllers\StaffPasswordController;
 use App\Http\Controllers\StaffSessionController;
 use App\Http\Controllers\StudentController;
 use App\Http\Controllers\SubjectController;
+use App\Http\Controllers\TeacherController;
 use App\Http\Controllers\TeacherRosterController;
 use App\Http\Middleware\EnsureStaffRole;
 use App\Http\Middleware\EnsureStaffSession;
@@ -56,11 +57,8 @@ Route::get('/admin/subjects/{subject}/edit', [SubjectController::class, 'index']
 Route::get('/admin/students', [StudentController::class, 'index'])->middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':Admin'])->name('admin.students');
 Route::get('/admin/students/{student}', [StudentController::class, 'index'])->middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':Admin'])->whereNumber('student')->name('admin.students.show');
 
-Route::get('/admin/teachers', function () {
-    abort_unless(app()->environment(['local', 'testing']), 404);
-
-    return view('admin.teachers', ['preview' => require resource_path('data/admin-preview.php')]);
-})->middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':Admin'])->name('admin.teachers');
+Route::get('/admin/teachers', [TeacherController::class, 'index'])->middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':Admin'])->name('admin.teachers');
+Route::get('/admin/teachers/{teacher}', [TeacherController::class, 'index'])->whereNumber('teacher')->middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':Admin'])->name('admin.teachers.show');
 
 Route::get('/admin/teacher-assignments', function () {
     abort_unless(app()->environment(['local', 'testing']), 404);

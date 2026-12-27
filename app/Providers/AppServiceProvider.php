@@ -14,6 +14,7 @@ use App\Models\Section;
 use App\Models\Student;
 use App\Models\Subject;
 use App\Models\SubjectOffering;
+use App\Models\Teacher;
 use App\Models\TeacherAssignment;
 use App\Models\User;
 use App\Policies\AcademicRecordPolicy;
@@ -22,6 +23,7 @@ use App\Policies\AcademicStructurePolicy;
 use App\Policies\EnrollmentPolicy;
 use App\Policies\StudentPolicy;
 use App\Policies\TeacherAssignmentPolicy;
+use App\Policies\TeacherPolicy;
 use App\Policies\UserPolicy;
 use App\Session\StaffDatabaseSessionHandler;
 use App\Validation\FailClosedPasswordVerifier;
@@ -54,6 +56,7 @@ class AppServiceProvider extends ServiceProvider
         }
         Gate::policy(Enrollment::class, EnrollmentPolicy::class);
         Gate::policy(Student::class, StudentPolicy::class);
+        Gate::policy(Teacher::class, TeacherPolicy::class);
         Gate::policy(AcademicSession::class, AcademicSessionPolicy::class);
         foreach ([SchoolClass::class, Section::class, Subject::class, SubjectOffering::class, ClassOffering::class, Cohort::class] as $resource) {
             Gate::policy($resource, AcademicStructurePolicy::class);

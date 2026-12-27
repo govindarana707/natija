@@ -1,8 +1,8 @@
 @extends('layouts.admin')
 @section('title', 'Subject Assignments')
 @section('content')
-<div class="subjects-page">
-    <div class="dashboard-heading"><div><h1 class="page-title">Subject Assignments</h1><p class="page-subtitle">Teacher responsibility and retained assignment history.</p></div>@yield('assignment-actions')</div>
+<div class="subjects-page" data-academic-structure>
+    <div class="dashboard-heading"><div><h1 class="page-title">Subject Assignments</h1><p class="page-subtitle">Teacher responsibility and retained assignment history.</p></div><a class="btn btn-primary" href="{{ route('admin.assignments.create') }}">Add Assignment</a></div>
     @if(session('assignmentSaved'))<p class="small" role="status">{{ session('assignmentSaved') }}</p>@endif
     <form method="get" action="{{ route('admin.assignments') }}" class="compact-filters dashboard-panel">
         <div class="filter-search"><label class="form-label" for="assignment-search">Search</label><input id="assignment-search" name="search" class="form-control form-control-sm" value="{{ $filters['search'] ?? '' }}" maxlength="150" placeholder="Teacher or subject"></div>
@@ -18,5 +18,6 @@
         </tbody></table></div>
         {{ $assignments->links() }}
     </x-admin.panel>
+    @if(isset($creating)) @include('admin.partials.assignment-creation') @endif
 </div>
 @endsection

@@ -2,9 +2,16 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\CreateTeacherAssignmentRequest;
 use App\Models\AcademicSession;
+use App\Models\ClassOffering;
+use App\Models\Cohort;
 use App\Models\SchoolProfile;
+use App\Models\SubjectOffering;
+use App\Models\Teacher;
 use App\Models\TeacherAssignment;
+use App\Services\Teachers\CreatePlannedAssignment;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
@@ -12,6 +19,27 @@ use Illuminate\View\View;
 
 class TeacherAssignmentController extends Controller
 {
+    public function create(Request $request): View
+    {
+        Gate::authorize('create', TeacherAssignment::class);
+
+        return $this->index($request)->with([
+            'creating' => true,
+            'teachers' => Teacher::select(['id', 'teacher_code', 'full_name'])->where('employment_status', 'Active')->orderBy('full_name')->orderBy('id')->limit(500)->get(),
+            'offerings' => ClassOffering::select(['id', 'session_id', 'class_id'])->where('status', 'Active')->whereHas('session', fn ($q) => $q->whereIn('status', ['Planned', 'Active']))->with(['session:id,label', 'schoolClass:id,name'])->orderBy('id')->limit(500)->get(),
+            'cohorts' => Cohort::select(['id', 'class_offering_id', 'section_id'])->where('status', 'Active')->with('section:id,name')->orderBy('id')->limit(500)->get(),
+            'subjects' => SubjectOffering::select(['id', 'class_offering_id', 'subject_id'])->where('is_active', true)->with('subject:id,code,name')->orderBy('id')->limit(500)->get(),
+        ]);
+    }
+
+    public function store(CreateTeacherAssignmentRequest $request, CreatePlannedAssignment $service): RedirectResponse
+    {
+        abort_unless(app()->environment(['local', 'testing']), 404);
+        $service->create($request->user()->id, $request->session()->get('staff_auth_version'), $request->validated());
+
+        return redirect()->route('admin.assignments')->with('assignmentSaved', 'Planned assignment recorded. It grants no Teacher access until an approved activation workflow is implemented.');
+    }
+
     public function index(Request $request): View
     {
         abort_unless(app()->environment(['local', 'testing']), 404);

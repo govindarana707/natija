@@ -9,6 +9,11 @@ use App\Models\User;
 
 class TeacherAssignmentPolicy
 {
+    public function create(User $actor): bool
+    {
+        return $this->listAdministrative($actor);
+    }
+
     public function listAdministrative(User $actor): bool
     {
         return $actor->role === 'Admin' && AcademicRecordReads::canRead($actor, Teacher::class);

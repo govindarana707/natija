@@ -215,3 +215,9 @@ Route::middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':A
 });
 
 Route::post('/admin/academic-sessions/{session}/close', [AcademicSessionController::class,'close'])->whereNumber('session')->middleware(['auth',EnsureStaffSession::class,EnsureStaffRole::class.':Admin'])->name('admin.academic-sessions.close');
+
+Route::middleware(['auth',EnsureStaffSession::class,EnsureStaffRole::class.':Admin'])->group(function() {
+    Route::get('/admin/enrollment-lifecycle',[\App\Http\Controllers\EnrollmentLifecycleController::class,'index'])->name('admin.enrollment-lifecycle');
+    Route::post('/admin/enrollment-lifecycle/preview',[\App\Http\Controllers\EnrollmentLifecycleController::class,'preview'])->name('admin.enrollment-lifecycle.preview');
+    Route::post('/admin/enrollment-lifecycle/apply',[\App\Http\Controllers\EnrollmentLifecycleController::class,'apply'])->name('admin.enrollment-lifecycle.apply');
+});

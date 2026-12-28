@@ -78,7 +78,7 @@ class EnrollStudent
         }, 3);
     }
 
-    private function reserve(Student $student, Cohort $cohort, User $actor, array $data, string $correlation): RollAllocation
+    public function reserve(Student $student, Cohort $cohort, User $actor, array $data, string $correlation): RollAllocation
     {
         if ($data['roll_mode'] === 'Manual') {
             $old = RollAllocation::where('cohort_id', $cohort->id)->where('roll_number', $data['roll_number'])->first();
@@ -87,7 +87,7 @@ class EnrollStudent
                     $this->fail('That roll is permanently reserved to another student.');
                 }
 
-return $old;
+                return $old;
             }
         }
         $seq = IdentifierSequence::where('kind', 'Roll')->where('scope_key', 'cohort:'.$cohort->id)->lockForUpdate()->first();

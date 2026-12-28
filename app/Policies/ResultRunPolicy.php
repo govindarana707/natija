@@ -24,6 +24,11 @@ class ResultRunPolicy
         return $run->exists && $this->viewAny($actor);
     }
 
+    public function publish(User $actor, ResultRun $run): bool
+    {
+        return $this->view($actor, $run);
+    }
+
     public function verify(User $actor, ResultRun $run): bool
     {
         return $this->view($actor, $run);

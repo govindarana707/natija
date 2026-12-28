@@ -2,6 +2,7 @@
 
 namespace App\Services\Results;
 
+use App\Models\ExamClass;
 use App\Models\ResultRun;
 use App\Models\SchoolProfile;
 use App\Models\StudentResult;
@@ -100,23 +101,29 @@ class ResultProcessingService
             Gate::forUser($actor)->authorize('verify', $run);
             abort_unless($run->status === 'Complete' && $run->rank_ready && $run->verified_at === null && $run->source_revision === $class->source_revision && $run->configuration_revision === $class->configuration_revision && $run->roster_revision === $class->roster_revision && $run->grading_policy_id === $class->grading_policy_id && $run->calculation_version === ResultCalculator::VERSION, 409, 'Run is stale, unsupported or already verified.');
             abort_if($class->publications()->lockForUpdate()->exists(), 409, 'Publication workflow remains unavailable.');
-            $source = $this->source->load($class);
-            abort_unless(ExactArithmetic::canonical($source['manifest']) === ExactArithmetic::canonical($run->input_manifest), 409, 'Current inputs differ from the sealed manifest.');
-            $records = $run->studentResults()->with('subjectResults')->orderBy('participant_id')->get()->keyBy('participant_id');
-            $this->valid($records->count() === count($source['students']), 'Incomplete class output.');
-            foreach ($source['students'] as $id => $input) {
-                $record = $records->get($id);
-                $this->valid($record !== null && in_array($record->result_status, ['Pass', 'NG'], true), 'Invalid/incomplete student output.');
-                $this->valid($record->subjectResults->count() === count($input['subjects']), 'Incomplete subject output.');
-                $actual = $record->subjectResults->keyBy('participant_subject_id');
-                foreach ($input['subjects'] as $psId => $subject) {
-                    $output = $actual->get($psId);
-                    $this->valid($output !== null && $output->submitted_mark_id === $subject['submitted_mark_id'], 'Subject output has the wrong verified source.');
-                }
-                $this->valid($record->result_status === 'Pass' ? ($record->rank_number !== null && $record->gpa_display !== null) : ($record->rank_number === null && $record->gpa_display === null), 'Invalid merit/GPA eligibility.');
-            }
+            $this->assertCurrentOutput($class, $run);
             $run->forceFill(['verified_by' => $actor->id, 'verified_at' => now(), 'verified_source_revision' => $run->source_revision])->save();
             $this->mutation->audit($actor, 'results.verified', 'ResultRun', $run->id, ['source_revision' => $run->source_revision, 'reason' => $data['reason']]);
         });
+    }
+
+    public function assertCurrentOutput(ExamClass $class, ResultRun $run): void
+    {
+        abort_unless($run->status === 'Complete' && $run->rank_ready && $run->source_revision === $class->source_revision && $run->configuration_revision === $class->configuration_revision && $run->roster_revision === $class->roster_revision && $run->grading_policy_id === $class->grading_policy_id && $run->calculation_version === ResultCalculator::VERSION, 409, 'Result revision is stale or unsupported.');
+        $source = $this->source->load($class);
+        abort_unless(ExactArithmetic::canonical($source['manifest']) === ExactArithmetic::canonical($run->input_manifest), 409, 'Current inputs differ from the sealed manifest.');
+        $records = $run->studentResults()->with('subjectResults')->orderBy('participant_id')->get()->keyBy('participant_id');
+        $this->valid($records->count() === count($source['students']), 'Incomplete class output.');
+        foreach ($source['students'] as $id => $input) {
+            $record = $records->get($id);
+            $this->valid($record !== null && in_array($record->result_status, ['Pass', 'NG'], true), 'Invalid/incomplete student output.');
+            $this->valid($record->subjectResults->count() === count($input['subjects']), 'Incomplete subject output.');
+            $actual = $record->subjectResults->keyBy('participant_subject_id');
+            foreach ($input['subjects'] as $psId => $subject) {
+                $output = $actual->get($psId);
+                $this->valid($output !== null && $output->submitted_mark_id === $subject['submitted_mark_id'], 'Subject output has the wrong verified source.');
+            }
+            $this->valid($record->result_status === 'Pass' ? ($record->rank_number !== null && $record->gpa_display !== null) : ($record->rank_number === null && $record->gpa_display === null), 'Invalid merit/GPA eligibility.');
+        }
     }
 }

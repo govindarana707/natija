@@ -190,3 +190,5 @@ Route::get('/teacher/submitted-marks/{submission}', [TeacherMarksSubmissionContr
 
 Route::post('/admin/results/process', [ResultController::class, 'process'])->middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':Admin'])->name('admin.results.process');
 Route::post('/admin/results/{run}/verify', [ResultController::class, 'verify'])->whereNumber('run')->middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':Admin'])->name('admin.results.verify');
+
+Route::post('/admin/results/publication', [ResultController::class, 'publication'])->middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':Admin'])->name('admin.results.publication');

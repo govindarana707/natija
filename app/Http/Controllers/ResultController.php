@@ -7,10 +7,12 @@ use App\Models\Cohort;
 use App\Models\Examination;
 use App\Models\ResultRun;
 use App\Models\SchoolProfile;
+use App\Services\Results\PublicationService;
 use App\Services\Results\ResultProcessingService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 
 class ResultController extends Controller
 {
@@ -36,6 +38,21 @@ class ResultController extends Controller
         abort_if(array_diff(array_keys($request->all()), ['_token', ...array_keys($rules)]) !== [], 422);
 
         return $data;
+    }
+
+    public function publication(Request $request, PublicationService $service)
+    {
+        $this->guard();
+        $rules = [];
+        foreach (['exam_id', 'exam_class_id', 'expected_exam_revision', 'source_revision', 'configuration_revision', 'roster_revision', 'grant_epoch', 'run_id'] as $key) {
+            $rules[$key] = ['required', 'integer', 'min:1'];
+        }
+        $rules += ['current_publication_id' => ['required', 'integer', 'min:0'], 'action' => ['required', Rule::in(['publish', 'withdraw'])], 'confirmed' => ['required', 'accepted'], 'reason' => ['required', 'string', 'max:1000'], 'backup_confirmed' => ['required_if:action,publish', 'accepted'], 'backup_reference' => ['required_if:action,publish', 'nullable', 'string', 'regex:/\A[A-Za-z0-9][A-Za-z0-9._-]{0,99}\z/D']];
+        $data = $request->validate($rules);
+        abort_if(array_diff(array_keys($request->all()), ['_token', ...array_keys($rules)]) !== [], 422);
+        $service->apply($request->user()->id, $request->session()->get('staff_auth_version'), (int) $data['exam_id'], (int) $data['exam_class_id'], $data);
+
+        return redirect()->route('admin.results', ['exam_id' => $data['exam_id'], 'exam_class_id' => $data['exam_class_id'], 'run_id' => $data['run_id']])->with('resultsSaved', 'Publication authority updated atomically.');
     }
 
     public function process(Request $request, ResultProcessingService $service)

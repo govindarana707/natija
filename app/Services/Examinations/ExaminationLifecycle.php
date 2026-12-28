@@ -3,13 +3,14 @@
 namespace App\Services\Examinations;
 
 use App\Models\ExamSubject;
+use App\Services\Results\VerifiedClassSource;
 use App\Support\MarksDecimal;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 class ExaminationLifecycle
 {
-    public const NEXT = ['Draft' => 'Scheduled', 'Scheduled' => 'In Progress', 'In Progress' => 'Marks Entry'];
+    public const NEXT = ['Draft' => 'Scheduled', 'Scheduled' => 'In Progress', 'In Progress' => 'Marks Entry', 'Marks Entry' => 'Processing'];
 
     public function __construct(private ExaminationMutation $mutation, private ExaminationScheduling $scheduling) {}
 
@@ -17,6 +18,17 @@ class ExaminationLifecycle
     {
         $this->mutation->run($actorId, $version, $examId, (int) $data['expected_revision'], function ($exam, $actor) use ($data): void {
             abort_unless((self::NEXT[$exam->status] ?? null) === $data['target'], 409, 'Unsupported or unavailable lifecycle transition.');
+            if ($exam->status === 'Marks Entry') {
+                $classes = $exam->examClasses()->orderBy('id')->lockForUpdate()->get();
+                $this->valid($classes->isNotEmpty(), 'Configure examination classes first.');
+                foreach ($classes as $class) {
+                    app(VerifiedClassSource::class)->load($class);
+                }
+                $exam->status = 'Processing';
+                $this->mutation->audit($actor, 'exam.transitioned', 'Examination', $exam->id, ['from' => 'Marks Entry', 'to' => 'Processing', 'reason' => $data['reason']]);
+
+                return;
+            }
             $classes = $exam->examClasses()->orderBy('id')->lockForUpdate()->get();
             $this->valid($classes->isNotEmpty() && $exam->configuration_locked_at !== null, 'Finalize the configured examination rosters first.');
             foreach ($classes as $class) {

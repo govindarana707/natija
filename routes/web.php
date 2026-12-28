@@ -7,6 +7,7 @@ use App\Http\Controllers\ExaminationController;
 use App\Http\Controllers\ExaminationWorkflowController;
 use App\Http\Controllers\ExamTypeController;
 use App\Http\Controllers\MarksEntryController;
+use App\Http\Controllers\MarksheetPdfController;
 use App\Http\Controllers\MarksWorkbookController;
 use App\Http\Controllers\PublicResultController;
 use App\Http\Controllers\ResultController;
@@ -204,3 +205,6 @@ Route::middleware(['auth', EnsureStaffSession::class, 'throttle:20,1,marks-impor
 
 Route::get('/admin/exports/{kind}', [SpreadsheetExportController::class, 'download'])->whereIn('kind', ['students', 'marks', 'results', 'merit'])->middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':Admin', 'throttle:10,1,exports'])->name('admin.exports');
 Route::get('/teacher/exports/{kind}', [SpreadsheetExportController::class, 'download'])->whereIn('kind', ['students', 'marks'])->middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':Teacher', 'throttle:10,1,exports'])->name('teacher.exports');
+
+Route::get('/results/pdf', [MarksheetPdfController::class, 'student'])->middleware('throttle:public-results')->name('results.pdf');
+Route::get('/admin/marksheets/{result}/pdf', [MarksheetPdfController::class, 'admin'])->whereNumber('result')->middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':Admin', 'throttle:10,1,marksheet-pdf'])->name('admin.marksheets.pdf');

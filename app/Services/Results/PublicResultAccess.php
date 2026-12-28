@@ -74,12 +74,8 @@ class PublicResultAccess
             $grant = ResultAccessGrant::where('token_digest', hash('sha256', $token, true))->first();
             abort_unless($grant, 404, self::ERROR);
             [$result, , , $publication] = $this->guard($grant, $sessionId);
-            // Deliberate public projection: no guardian/contact fields, IDs or private asset paths.
-            $identity = array_intersect_key($result->identity_snapshot, array_flip(['student_code', 'full_name', 'class', 'section', 'session', 'symbol', 'roll_number', 'dob']));
-            $school = array_intersect_key($publication->resultRun->school_snapshot, array_flip(['name', 'address', 'phone', 'email', 'principal_name']));
-            $subjects = $result->subjectResults()->orderBy('id')->get()->map(fn ($s) => ['code' => $s->configuration_snapshot['code_snapshot'], 'name' => $s->configuration_snapshot['name_snapshot'], 'full_marks' => $s->subject_max, 'obtained' => $s->subject_obtained, 'grade' => $s->grade_code])->all();
 
-            return ['school' => $school, 'identity' => $identity, 'exam' => $publication->examClass->examination->name, 'subjects' => $subjects, 'totals' => $result->only(['obtained_total', 'applicable_max_total', 'percentage_display', 'gpa_display', 'result_status', 'rank_number'])];
+            return app(ResultDocument::class)->project($result);
         }, 3);
     }
 }

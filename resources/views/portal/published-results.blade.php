@@ -5,8 +5,8 @@
 <div class="portal-results-content">
 @if($error)<p class="alert alert-danger" role="alert">{{ $error }}</p>@endif
 @if($sheet)
-<div class="marksheet-controls marksheet-toolbar d-flex flex-wrap gap-2 mb-2"><button type="button" class="btn btn-sm btn-primary" onclick="window.print()">Print</button><a class="btn btn-sm btn-outline-secondary" href="{{ route('preview.results') }}">Search Again</a><button type="button" class="btn btn-sm btn-primary" disabled>PDF generation pending</button></div>
-<x-marksheet-preview :school="$sheet['school']['name']" :address="$sheet['school']['address']??null" :sheet="$sheet" />
+<div class="marksheet-controls marksheet-toolbar d-flex flex-wrap gap-2 mb-2"><button type="button" class="btn btn-sm btn-primary" onclick="window.print()">Print</button><a class="btn btn-sm btn-outline-secondary" href="{{ route('preview.results') }}">Search Again</a><x-marksheet-download :href="route('results.pdf')" /></div>
+<x-marksheet-preview :school="$sheet['school']['name']" :address="$sheet['school']['address']??null" :sheet="$sheet" :logo="$sheet['logo']??null" />
 @else
 <section class="portal-form portal-lookup" aria-labelledby="lookup-heading"><h2 id="lookup-heading">View Examination Result</h2>
 <form method="POST" action="{{ route('results.lookup') }}" autocomplete="off">@csrf

@@ -24,3 +24,7 @@ Examination statuses match the listed names but currently have no cancellation s
 ## Verification
 
 Focused isolated MySQL lifecycle/list/create suite: 16 passed / 248 assertions, including singleton lock contention, explicit activation, second-Active denial, historical/reference protection and audit rollback. Pint, affected syntax/UTF-8 and diff checks passed. No browser checks, development-data writes, dependency/schema changes or production deployment. Closure is not claimed complete.
+
+## Owner-approved L30 closure refinement (not implemented)
+
+Closure additionally requires the Kathmandu academic period to have ended; every examination resolved under approved lifecycle rules; all required marks Verified and required results processed, separately Verified and Published; no unresolved correction, withdrawal or replacement workflow; no Pending enrollment; and no Active enrollment lacking an approved terminal disposition. Never automatically dispose enrollments or close sessions. Missing readiness services fail closed. E01–E07 examination completion/archival and exceptional withdrawal rules do not bypass these conditions. The proposed versioned configuration design is in [B13](B13-SECURITY-AND-DEFERRED-OPERATIONS.md); it remains design-only pending final approval.

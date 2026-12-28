@@ -33,6 +33,6 @@ class ProcessingReadinessTest extends ResultWorkflowTestCase
         $this->admin->role = 'Teacher';
         $this->admin->save();
         $this->postJson($url, $data)->assertForbidden();
-        $this->assertDatabaseCount('result_runs',0);
+        $this->assertDatabaseCount('result_runs', 0);
     }
 }

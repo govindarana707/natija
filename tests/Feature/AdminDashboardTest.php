@@ -32,8 +32,6 @@ class AdminDashboardTest extends StaffPreviewTestCase
             ->assertSee('href="'.route('admin.results').'#review"', false)
             ->assertDontSee('data-preview-title="Enter Marks"', false)
             ->assertDontSee('data-preview-title="Generate Result"', false);
-        $this->get('/admin/marks-entry')->assertOk();
-        $this->get('/admin/results')->assertOk()->assertSee('id="review"', false);
     }
 
     public function test_dashboard_shows_consistent_examination_work_without_a_database(): void

@@ -17,7 +17,7 @@ use Illuminate\Support\Str;
 
 class ExaminationMutation
 {
-    public function run(int $actorId, int $version, int $examId, int $revision, callable $operation): void
+    public function run(int $actorId, int $version, int $examId, ?int $revision, callable $operation): void
     {
         DB::transaction(function () use ($actorId, $version, $examId, $revision, $operation): void {
             abort_unless(SchoolProfile::whereKey(1)->lockForUpdate()->first(), 409);
@@ -32,10 +32,11 @@ class ExaminationMutation
             Cohort::whereIn('class_offering_id', $offerings->pluck('id'))->orderBy('id')->lockForUpdate()->get(['id']);
             SubjectOffering::whereIn('class_offering_id', $offerings->pluck('id'))->orderBy('id')->lockForUpdate()->get(['id']);
             $exam = Examination::whereKey($examId)->lockForUpdate()->firstOrFail();
-            abort_unless($exam->session_id === $session->id && $exam->revision === $revision, 409, 'Examination changed. Refresh before retrying.');
-            $operation($exam, $actor);
-            $exam->revision++;
-            $exam->save();
+            abort_unless($exam->session_id === $session->id && ($revision === null || $exam->revision === $revision), 409, 'Examination changed. Refresh before retrying.');
+            if ($operation($exam, $actor) !== false) {
+                $exam->revision++;
+                $exam->save();
+            }
         }, 3);
     }
 

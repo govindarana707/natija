@@ -7,6 +7,7 @@ use App\Http\Controllers\ExaminationController;
 use App\Http\Controllers\ExaminationWorkflowController;
 use App\Http\Controllers\ExamTypeController;
 use App\Http\Controllers\MarksEntryController;
+use App\Http\Controllers\ResultController;
 use App\Http\Controllers\StaffAccountController;
 use App\Http\Controllers\StaffPasswordController;
 use App\Http\Controllers\StaffSessionController;
@@ -83,11 +84,7 @@ Route::middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':A
 
 Route::get('/admin/marks-entry', [MarksEntryController::class, 'index'])->middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':Admin'])->name('admin.marks-entry');
 
-Route::get('/admin/results', function () {
-    abort_unless(app()->environment(['local', 'testing']), 404);
-
-    return view('admin.results', ['preview' => require resource_path('data/admin-preview.php')]);
-})->middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':Admin'])->name('admin.results');
+Route::get('/admin/results', [ResultController::class, 'index'])->middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':Admin'])->name('admin.results');
 
 Route::get('/admin/reports', function () {
     abort_unless(app()->environment(['local', 'testing']), 404);
@@ -190,3 +187,6 @@ Route::post('/admin/marks-entry', [MarksEntryController::class, 'save'])->middle
 Route::post('/teacher/marks-entry', [MarksEntryController::class, 'save'])->middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':Teacher'])->name('teacher.marks-entry.save');
 
 Route::get('/teacher/submitted-marks/{submission}', [TeacherMarksSubmissionController::class, 'show'])->whereNumber('submission')->middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':Teacher'])->name('teacher.submitted-marks.show');
+
+Route::post('/admin/results/process', [ResultController::class, 'process'])->middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':Admin'])->name('admin.results.process');
+Route::post('/admin/results/{run}/verify', [ResultController::class, 'verify'])->whereNumber('run')->middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':Admin'])->name('admin.results.verify');

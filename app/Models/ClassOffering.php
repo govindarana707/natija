@@ -18,10 +18,21 @@ class ClassOffering extends Model
     {
         return [
             'session_id' => 'integer',
+            'progression_policy_id' => 'integer', 'year_end_plan_id' => 'integer', 'lifecycle_configuration_revision' => 'integer',
             'class_id' => 'integer',
             'created_at' => 'immutable_datetime',
             'updated_at' => 'immutable_datetime',
         ];
+    }
+
+    public function progressionPolicy(): BelongsTo
+    {
+        return $this->belongsTo(ProgressionPolicy::class);
+    }
+
+    public function yearEndPlan(): BelongsTo
+    {
+        return $this->belongsTo(YearEndPlan::class);
     }
 
     public function session(): BelongsTo

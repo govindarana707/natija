@@ -1566,3 +1566,7 @@ Task 1 is committed/pushed separately; B01.3 documentation follows, never implem
 ## Approved optional-zero confirmation amendment (2026-12-28)
 
 Inventory remains 45 tables; approved column total is now 502 (previous 500 + 2). `exam_participants.optional_zero_confirmed_by` is nullable BIGINT UNSIGNED, indexed RESTRICT/RESTRICT FK to users; `optional_zero_confirmed_at` is nullable UTC DATETIME(6). `ck_participants_optional_zero` enforces paired NULL/non-NULL. No implicit confirmation or backfill. Admin explicit confirmation uses existing examination/roster revisions, reason, eligibility locks and transactional audit. Provisional choice/configuration/enrollment/reference-date changes invalidate confirmation; finalized values are immutable. Migration is additive and not applied to development data by tests.
+
+## Approved lifecycle amendment — implementation contract
+
+Owner approved B13's four-table architecture, two nullable offering bindings/revision and omission of a receipt table. Pre-migration review against L01–L30/E01–E07 confirms: configuration is explicit, scope-aligned and immutable on approval; SQL guarantees at most one final while sealing enforces exactly one; graph acyclicity remains locked service validation; missing bindings fail closed; no historical backfill/default rules. Existing append-only audit receipts plus the school singleton serialize durable retries; identical/conflicting/concurrent/rollback tests are mandatory. No receipt table is added. Exact dictionary: [B13](B13-SECURITY-AND-DEFERRED-OPERATIONS.md).

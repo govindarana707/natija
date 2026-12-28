@@ -18,12 +18,15 @@ class StaffRouteBoundaryTest extends TestCase
                 $this->assertContains('auth', $route->gatherMiddleware());
                 $this->assertContains(EnsureStaffSession::class, $route->gatherMiddleware());
                 $this->assertContains(EnsureStaffRole::class.':'.$role, $route->gatherMiddleware());
-                $uri = preg_replace_callback('/\{([^}]+)\}/', fn ($match) => $match[1] === 'kind' ? 'class' : '1', $route->uri());
+                $uri = preg_replace_callback('/\{([^}]+)\}/', fn ($match) => $match[1] === 'kind' ? (str_contains($route->uri(), 'exports') ? 'students' : 'class') : '1', $route->uri());
                 $this->call($route->methods()[0], '/'.$uri)->assertRedirect(route('preview.login'));
                 $count++;
             }
         }
-        $this->assertSame(68, $count);
+        $this->assertSame(74, $count);
+        $this->get('/staff/marks-imports/1')->assertRedirect(route('preview.login'));
+        $this->post('/staff/marks-imports/1/apply', ['confirmed' => 1])->assertRedirect(route('preview.login'));
+        $this->post('/staff/marks-imports/1/cancel', ['confirmed' => 1])->assertRedirect(route('preview.login'));
         $this->get('/logout')->assertStatus(405);
         $this->post('/register', [])->assertNotFound();
     }

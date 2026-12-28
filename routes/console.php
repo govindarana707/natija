@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\ResultAccessGrant;
+use App\Services\Spreadsheets\ImportCleanup;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
@@ -15,3 +16,8 @@ Artisan::command('results:cleanup-grants', function () {
 })->purpose('Remove expired ephemeral result access grants');
 
 Schedule::command('results:cleanup-grants')->hourly()->withoutOverlapping();
+
+Artisan::command('marks:cleanup-imports', function () {
+    $this->info('Private imports cleaned: '.app(ImportCleanup::class)->run());
+})->purpose('Expire and remove private import artifacts within 24 hours');
+Schedule::command('marks:cleanup-imports')->hourly()->withoutOverlapping();

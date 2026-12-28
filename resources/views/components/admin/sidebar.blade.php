@@ -21,7 +21,7 @@
         <div class="navigation-section">
             <h2>Examination &amp; Results</h2>
             <x-admin.nav-item label="Examinations" :href="route('admin.examinations')" :active="request()->routeIs('admin.examinations*', 'admin.exam-types*')" />
-            <x-admin.nav-item label="Marks Entry" :href="route('admin.marks-entry')" :active="request()->routeIs('admin.marks-entry')" />
+            <x-admin.nav-item label="Marks Entry" :href="route('admin.marks-entry')" :active="request()->routeIs('admin.marks-entry','marks.import.*')" />
             <x-admin.nav-item label="Results" menu="results-menu">
                 <a href="{{ route('admin.results') }}" @if(request()->routeIs('admin.results')) aria-current="page" @endif>Processing Preview</a>
                 <a href="{{ route('admin.results') }}#merit">Merit Preview</a>

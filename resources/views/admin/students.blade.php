@@ -3,6 +3,7 @@
 @section('preview-note','Database-backed student identity. Enrollment/history is separate and read-only.')
 @section('content')
 <div data-academic-structure class="students-page"><div class="dashboard-heading"><div><h1 class="page-title">Students</h1><p class="page-subtitle">Permanent student identity and separate academic records.</p></div><a class="btn btn-primary" href="{{ route('admin.students.create') }}">Add Student</a></div>
+<p class="small"><a href="{{ route('admin.exports',['kind'=>'students']+array_intersect_key($filters,array_flip(['search','status','session_id','class_id','section_id']))) }}">Export Students (XLSX, up to 1000 rows per export page)</a></p>
 @if(session('studentRegistered'))<div class="alert alert-success" role="status">{{ session('studentRegistered') }}</div>@endif
 @if($errors->any())<div class="alert alert-danger" role="alert">{{ $errors->first() }}</div>@endif
 <form method="GET" action="{{ route('admin.students') }}" class="compact-filters dashboard-panel"><div><label class="form-label" for="student-search">Search students</label><input id="student-search" name="search" maxlength="150" class="form-control form-control-sm" value="{{ $filters['search']??'' }}" placeholder="Student ID or name"></div>

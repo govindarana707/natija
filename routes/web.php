@@ -7,8 +7,10 @@ use App\Http\Controllers\ExaminationController;
 use App\Http\Controllers\ExaminationWorkflowController;
 use App\Http\Controllers\ExamTypeController;
 use App\Http\Controllers\MarksEntryController;
+use App\Http\Controllers\MarksWorkbookController;
 use App\Http\Controllers\PublicResultController;
 use App\Http\Controllers\ResultController;
+use App\Http\Controllers\SpreadsheetExportController;
 use App\Http\Controllers\StaffAccountController;
 use App\Http\Controllers\StaffPasswordController;
 use App\Http\Controllers\StaffSessionController;
@@ -187,3 +189,18 @@ Route::post('/admin/results/process', [ResultController::class, 'process'])->mid
 Route::post('/admin/results/{run}/verify', [ResultController::class, 'verify'])->whereNumber('run')->middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':Admin'])->name('admin.results.verify');
 
 Route::post('/admin/results/publication', [ResultController::class, 'publication'])->middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':Admin'])->name('admin.results.publication');
+
+foreach (['admin' => 'Admin', 'teacher' => 'Teacher'] as $portal => $role) {
+    Route::middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':'.$role])->group(function () use ($portal) {
+        Route::post('/'.$portal.'/marks-xlsx/template', [MarksWorkbookController::class, 'template'])->middleware('throttle:10,1,marks-template')->name($portal.'.marks.xlsx.template');
+        Route::post('/'.$portal.'/marks-xlsx/upload', [MarksWorkbookController::class, 'upload'])->middleware('throttle:6,1,marks-upload')->name($portal.'.marks.xlsx.upload');
+    });
+}
+Route::middleware(['auth', EnsureStaffSession::class, 'throttle:20,1,marks-import'])->group(function () {
+    Route::get('/staff/marks-imports/{import}', [MarksWorkbookController::class, 'show'])->whereNumber('import')->name('marks.import.show');
+    Route::post('/staff/marks-imports/{import}/apply', [MarksWorkbookController::class, 'apply'])->whereNumber('import')->name('marks.import.apply');
+    Route::post('/staff/marks-imports/{import}/cancel', [MarksWorkbookController::class, 'cancel'])->whereNumber('import')->name('marks.import.cancel');
+});
+
+Route::get('/admin/exports/{kind}', [SpreadsheetExportController::class, 'download'])->whereIn('kind', ['students', 'marks', 'results', 'merit'])->middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':Admin', 'throttle:10,1,exports'])->name('admin.exports');
+Route::get('/teacher/exports/{kind}', [SpreadsheetExportController::class, 'download'])->whereIn('kind', ['students', 'marks'])->middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':Teacher', 'throttle:10,1,exports'])->name('teacher.exports');

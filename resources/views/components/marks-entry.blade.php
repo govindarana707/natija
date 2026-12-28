@@ -35,7 +35,9 @@ $oldRow = collect(is_array(old('rows'))?old('rows'):[])->first(fn($r)=>is_array(
 </tbody></table></div>
 @if($editable && $total>0)<div class="dashboard-actions mt-3"><button class="btn btn-primary" type="submit">Save Draft</button></div>@endif
 </form>
-<progress class="mt-2" max="{{ max(1,$total) }}" value="{{ $complete }}" aria-label="Completed marks rows"></progress><p class="small text-secondary">{{ $complete }} / {{ $total }} rows complete. Only applicable components count; completeness does not imply a passing result. Excel import/export remains deferred.</p>
+<progress class="mt-2" max="{{ max(1,$total) }}" value="{{ $complete }}" aria-label="Completed marks rows"></progress><p class="small text-secondary">{{ $complete }} / {{ $total }} rows complete. Only applicable components count; completeness does not imply a passing result. XLSX previews apply only to editable drafts.</p>
+<p class="small"><a href="{{ route($teacher?'teacher.exports':'admin.exports',['kind'=>'marks','exam_subject_id'=>$subject->id,'cohort_id'=>$cohort->id]) }}">Export Marks (XLSX)</a></p>
+@include('components.marks-xlsx')
 @include('components.marks-submission')
 @include('components.marks-review')
 <x-admin.pagination :paginator="$rows" /></x-admin.panel>

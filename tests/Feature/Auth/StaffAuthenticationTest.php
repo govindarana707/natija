@@ -147,7 +147,7 @@ class StaffAuthenticationTest extends AcademicDatabaseTestCase
         $this->from('/login')->post('/login', [])->assertSessionHasErrors(['identifier', 'password']);
         $this->login('test staff')->assertSessionHasErrors('identifier');
         $this->login('student@example.test')->assertSessionHasErrors('identifier');
-        $this->get('/results')->assertOk();
+        // Anonymous result-page HTTP access is covered by StudentPortalTest with its required examination schema.
         $this->assertGuest();
         // Laravel normally bypasses CSRF in tests. A local environment exercises the real middleware.
         $this->app['env'] = 'local';

@@ -28,6 +28,7 @@ class TerminalExaminationTest extends PublishedResultTestCase
         $transition('Archived')->assertSessionHasErrors('backup_confirmed');
         $transition('Archived', ['backup_confirmed' => 1, 'backup_reference' => 'TEST-ARCHIVE-1'])->assertRedirect();
         $this->assertSame('Archived', Examination::find($this->f['exam'])->status);
+        $this->get('/admin/results?exam_id='.$this->f['exam'].'&exam_class_id='.$this->f['class'].'&run_id='.$run->id)->assertOk()->assertSee('Exceptional withdrawal category');
         $this->assertNotEmpty(app(PublicResultAccess::class)->view('terminal-session', $token));
         $data = $this->publicationPayload($run, ['action' => 'withdraw']);
         unset($data['backup_confirmed'],$data['backup_reference']);

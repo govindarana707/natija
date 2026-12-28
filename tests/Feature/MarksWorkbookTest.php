@@ -145,6 +145,27 @@ class MarksWorkbookTest extends MarksWorkflowTestCase
         $this->assertDatabaseHas('audit_events', ['action' => 'marks.import_cancelled']);
     }
 
+    public function test_native_numeric_precision_is_not_silently_rounded(): void
+    {
+        $file = $this->file(['C2' => '0']);
+        $path = tempnam(sys_get_temp_dir(), 'natija_numeric_');
+        try {
+            copy($file->getRealPath(), $path);
+            $zip = new \ZipArchive;
+            $zip->open($path);
+            $xml = $zip->getFromName('xl/worksheets/sheet1.xml');
+            $xml = preg_replace('~<c\\b[^>]*r="C2"[^>]*>.*?</c>~s', '<c r="C2" t="n"><v>0.30000000000000004</v></c>', $xml, 1, $changed);
+            $this->assertSame(1, $changed);
+            $zip->addFromString('xl/worksheets/sheet1.xml', $xml);
+            $zip->close();
+            $import = $this->upload(UploadedFile::fake()->createWithContent('marks.xlsx', file_get_contents($path)));
+        } finally {
+            unlink($path);
+        }
+        $this->assertSame('Rejected', $import->status);
+        $this->assertDatabaseCount('marks_entries', 0);
+    }
+
     private function fileForSubmitted(MarksImport $import): UploadedFile
     {
         return UploadedFile::fake()->createWithContent('marks.xlsx', Storage::disk('local')->get($import->private_path));

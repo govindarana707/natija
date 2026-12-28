@@ -145,7 +145,10 @@ class MarksWorkbook
                         if (is_bool($mark)) {
                             $this->xlsx->reject('Marks must be numeric.');
                         }
-                        $row[$part.'_mark'] = (string) $mark;
+                        if (is_float($mark) && ! is_finite($mark)) {
+                            $this->xlsx->reject('Marks must be finite plain decimals.');
+                        }
+                        $row[$part.'_mark'] = is_float($mark) ? json_encode($mark, JSON_PRESERVE_ZERO_FRACTION | JSON_THROW_ON_ERROR) : (string) $mark;
                     }
                     if ($absent !== null && $absent !== '') {
                         if (! is_bool($absent)) {

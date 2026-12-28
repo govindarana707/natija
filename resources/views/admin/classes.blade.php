@@ -2,6 +2,7 @@
 @section('title', 'Classes & Sections')
 @section('preview-note', 'Database-backed academic structure. Historical edits and conversions are restricted.')
 @section('content')
+<p class="small"><a href="{{ route('admin.lifecycle-configuration') }}">Academic Lifecycle Configuration</a></p>
 <div data-academic-structure class="classes-page">
     <div class="dashboard-heading"><div><h1 class="page-title">Classes &amp; Sections</h1><p class="page-subtitle">Reusable masters and session-wise academic structure.</p></div><div class="dashboard-actions">@if (isset($editingMaster))<a class="btn btn-outline-secondary" href="{{ route('admin.classes') }}">Back to Classes &amp; Sections</a>@else<button class="btn btn-primary" type="button" data-bs-toggle="modal" data-bs-target="#class-master-editor">Add Class</button><button class="btn btn-outline-primary" type="button" data-bs-toggle="modal" data-bs-target="#section-master-editor">Add Section</button>@endif</div></div>
     @if (session('academicSaved'))<div class="alert alert-success" role="status">{{ session('academicSaved') }}</div>@endif

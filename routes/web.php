@@ -208,3 +208,8 @@ Route::get('/teacher/exports/{kind}', [SpreadsheetExportController::class, 'down
 
 Route::get('/results/pdf', [MarksheetPdfController::class, 'student'])->middleware('throttle:public-results')->name('results.pdf');
 Route::get('/admin/marksheets/{result}/pdf', [MarksheetPdfController::class, 'admin'])->whereNumber('result')->middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':Admin', 'throttle:10,1,marksheet-pdf'])->name('admin.marksheets.pdf');
+
+Route::middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':Admin'])->group(function () {
+    Route::get('/admin/lifecycle-configuration', [\App\Http\Controllers\LifecycleConfigurationController::class, 'index'])->name('admin.lifecycle-configuration');
+    Route::post('/admin/lifecycle-configuration', [\App\Http\Controllers\LifecycleConfigurationController::class, 'store'])->name('admin.lifecycle-configuration.store');
+});

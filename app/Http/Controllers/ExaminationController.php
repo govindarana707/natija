@@ -24,7 +24,7 @@ class ExaminationController extends Controller
     public function transition(Request $request, string $exam, ExaminationLifecycle $service): RedirectResponse
     {
         $this->guard();
-        $data = $request->validate(['expected_revision' => ['required', 'integer', 'min:1'], 'target' => ['required', Rule::in(self::STATUSES)], 'reason' => ['required', 'string', 'max:500'], 'confirmed' => ['required', 'accepted']]);
+        $data = $request->validate(['expected_revision' => ['required', 'integer', 'min:1'], 'target' => ['required', Rule::in(self::STATUSES)], 'reason' => ['required', 'string', 'max:500'], 'confirmed' => ['required', 'accepted'], 'backup_confirmed' => $request->input('target') === 'Archived' ? ['required', 'accepted'] : ['prohibited'], 'backup_reference' => ['required_if:target,Archived', 'nullable', 'string', 'regex:/\A[A-Za-z0-9][A-Za-z0-9._-]{0,99}\z/D']]);
         abort_if(array_diff(array_keys($request->all()), ['_token', ...array_keys($data)]) !== [], 422);
         $service->transition($request->user()->id, $request->session()->get('staff_auth_version'), (int) $exam, $data);
 

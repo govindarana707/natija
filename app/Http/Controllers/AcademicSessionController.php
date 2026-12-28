@@ -8,14 +8,26 @@ use App\Http\Requests\ActivateSessionRequest;
 use App\Http\Requests\StoreAcademicSessionRequest;
 use App\Models\AcademicSession;
 use App\Models\SchoolProfile;
+use App\Services\Academic\CloseAcademicSession;
 use App\Services\Academic\CreatePlannedSession;
 use App\Services\Academic\SessionLifecycle;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\View\View;
 
 class AcademicSessionController extends Controller
 {
+    public function close(Request $request, string $session, CloseAcademicSession $service): RedirectResponse
+    {
+        abort_unless(app()->environment(['local', 'testing']), 404);
+        $data = $request->validate(['expected_updated_at' => ['required', 'string', 'max:26'], 'confirmed' => ['required', 'accepted'], 'reason' => ['required', 'string', 'max:500']]);
+        abort_if(array_diff(array_keys($request->all()), ['_token', ...array_keys($data)]) !== [], 422);
+        $service->apply($request->user()->id, $request->session()->get('staff_auth_version'), (int) $session, $data);
+
+        return redirect()->route('admin.academic-sessions')->with('sessionCreated', 'Academic session closed after locked readiness checks.');
+    }
+
     public function store(StoreAcademicSessionRequest $request, CreatePlannedSession $creator): RedirectResponse
     {
         abort_unless(app()->environment(['local', 'testing']), 404);

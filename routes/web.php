@@ -213,3 +213,5 @@ Route::middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':A
     Route::get('/admin/lifecycle-configuration', [\App\Http\Controllers\LifecycleConfigurationController::class, 'index'])->name('admin.lifecycle-configuration');
     Route::post('/admin/lifecycle-configuration', [\App\Http\Controllers\LifecycleConfigurationController::class, 'store'])->name('admin.lifecycle-configuration.store');
 });
+
+Route::post('/admin/academic-sessions/{session}/close', [AcademicSessionController::class,'close'])->whereNumber('session')->middleware(['auth',EnsureStaffSession::class,EnsureStaffRole::class.':Admin'])->name('admin.academic-sessions.close');

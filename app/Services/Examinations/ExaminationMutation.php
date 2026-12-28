@@ -17,9 +17,9 @@ use Illuminate\Support\Str;
 
 class ExaminationMutation
 {
-    public function run(int $actorId, int $version, int $examId, ?int $revision, callable $operation): void
+    public function run(int $actorId, int $version, int $examId, ?int $revision, callable $operation, bool $allowHistoricalSession = false): void
     {
-        DB::transaction(function () use ($actorId, $version, $examId, $revision, $operation): void {
+        DB::transaction(function () use ($actorId, $version, $examId, $revision, $operation, $allowHistoricalSession): void {
             abort_unless(SchoolProfile::whereKey(1)->lockForUpdate()->first(), 409);
             $actor = User::whereKey($actorId)->lockForUpdate()->first();
             abort_unless($actor && $actor->auth_version === $version, 403);
@@ -27,7 +27,7 @@ class ExaminationMutation
             $hint = Examination::findOrFail($examId);
             Student::whereIn('id', DB::table('enrollments')->where('session_id', $hint->session_id)->select('student_id'))->orderBy('id')->lockForUpdate()->get(['id']);
             $session = AcademicSession::whereKey($hint->session_id)->lockForUpdate()->firstOrFail();
-            abort_unless(in_array($session->status, ['Planned', 'Active'], true), 409, 'Historical sessions are read-only.');
+            abort_unless(in_array($session->status, $allowHistoricalSession ? ['Planned', 'Active', 'Completed', 'Archived'] : ['Planned', 'Active'], true), 409, 'Historical sessions are read-only.');
             $offerings = ClassOffering::where('session_id', $session->id)->orderBy('id')->lockForUpdate()->get(['id']);
             Cohort::whereIn('class_offering_id', $offerings->pluck('id'))->orderBy('id')->lockForUpdate()->get(['id']);
             SubjectOffering::whereIn('class_offering_id', $offerings->pluck('id'))->orderBy('id')->lockForUpdate()->get(['id']);

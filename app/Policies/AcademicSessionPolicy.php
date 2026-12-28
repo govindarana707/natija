@@ -27,7 +27,6 @@ class AcademicSessionPolicy extends AcademicRecordPolicy
 
     public function close(User $actor, AcademicSession $session): bool
     {
-        // Every approved downstream readiness condition must be enforced before enabling closure.
-        return false;
+        return $this->create($actor) && $session->status === 'Active';
     }
 }

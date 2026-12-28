@@ -1,6 +1,6 @@
 @extends('layouts.admin')
 @section('title', 'Academic Sessions')
-@section('preview-note', 'Database-backed academic sessions · Planned edits and activation available; closure awaits downstream readiness checks.')
+@section('preview-note', 'Database-backed academic sessions Â· Planned edits and activation available; closure awaits downstream readiness checks.')
 @section('content')
 <div data-sessions-ui>
     <div class="dashboard-heading">
@@ -25,7 +25,7 @@
                     <a class="btn btn-sm btn-outline-secondary" href="{{ route('admin.academic-sessions.edit', $session) }}">Edit</a>
                     <form class="d-inline-flex align-items-center gap-2" method="POST" action="{{ route('admin.academic-sessions.activate', $session) }}">@csrf<label class="small"><input type="checkbox" name="confirmation" value="1" required> Confirm activation</label><button class="btn btn-sm btn-outline-primary" type="submit">Activate</button></form>
                     @elseif ($session->status === 'Active')
-                    <button class="btn btn-sm btn-outline-secondary" type="button" disabled title="All downstream closure readiness services must be available">Close (pending readiness)</button>
+                    <form method="POST" action="{{ route('admin.academic-sessions.close',$session) }}" class="d-flex gap-2 align-items-center">@csrf<input type="hidden" name="expected_updated_at" value="{{ $session->getRawOriginal('updated_at') }}"><label class="visually-hidden" for="close-reason-{{ $session->id }}">Closure reason</label><input id="close-reason-{{ $session->id }}" name="reason" class="form-control form-control-sm" required maxlength="500" placeholder="Closure reason"><label class="small"><input type="checkbox" name="confirmed" value="1" required> Confirm closure</label><button class="btn btn-sm btn-outline-secondary">Close</button></form>
                     @else <span class="small text-secondary">Read-only</span> @endif
                 </td></tr>
                 @empty

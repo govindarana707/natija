@@ -3,6 +3,7 @@
 namespace App\Services\Examinations;
 
 use App\Models\ExamSubject;
+use App\Services\Results\PublishedReadiness;
 use App\Services\Results\VerifiedClassSource;
 use App\Support\MarksDecimal;
 use Illuminate\Support\Facades\DB;
@@ -10,7 +11,7 @@ use Illuminate\Validation\ValidationException;
 
 class ExaminationLifecycle
 {
-    public const NEXT = ['Draft' => 'Scheduled', 'Scheduled' => 'In Progress', 'In Progress' => 'Marks Entry', 'Marks Entry' => 'Processing'];
+    public const NEXT = ['Draft' => 'Scheduled', 'Scheduled' => 'In Progress', 'In Progress' => 'Marks Entry', 'Marks Entry' => 'Processing', 'Processing' => 'Completed', 'Completed' => 'Archived'];
 
     public function __construct(private ExaminationMutation $mutation, private ExaminationScheduling $scheduling) {}
 
@@ -18,6 +19,20 @@ class ExaminationLifecycle
     {
         $this->mutation->run($actorId, $version, $examId, (int) $data['expected_revision'], function ($exam, $actor) use ($data): void {
             abort_unless((self::NEXT[$exam->status] ?? null) === $data['target'], 409, 'Unsupported or unavailable lifecycle transition.');
+            if (in_array($data['target'], ['Completed', 'Archived'], true)) {
+                abort_unless(filter_var($data['confirmed'] ?? false, FILTER_VALIDATE_BOOLEAN) && trim($data['reason'] ?? '') !== '', 422);
+                app(PublishedReadiness::class)->examination($exam);
+                $audit = ['from' => $exam->status, 'to' => $data['target'], 'reason' => $data['reason']];
+                if ($data['target'] === 'Archived') {
+                    abort_unless($exam->session->status === 'Completed', 409, 'Close the academic session before archival.');
+                    abort_unless(filter_var($data['backup_confirmed'] ?? false, FILTER_VALIDATE_BOOLEAN) && preg_match('/\A[A-Za-z0-9][A-Za-z0-9._-]{0,99}\z/D', $data['backup_reference'] ?? ''), 422, 'A successful archival backup checkpoint attestation is required.');
+                    $audit += ['backup_reference' => $data['backup_reference'], 'backup_attested_by' => $actor->id, 'backup_attested_at' => now('UTC')->format('Y-m-d H:i:s.u')];
+                }
+                $exam->status = $data['target'];
+                $this->mutation->audit($actor, 'exam.transitioned', 'Examination', $exam->id, $audit);
+
+                return;
+            }
             if ($exam->status === 'Marks Entry') {
                 $classes = $exam->examClasses()->orderBy('id')->lockForUpdate()->get();
                 $this->valid($classes->isNotEmpty(), 'Configure examination classes first.');
@@ -72,7 +87,7 @@ class ExaminationLifecycle
             $before = $exam->status;
             $exam->status = $data['target'];
             $this->mutation->audit($actor, 'exam.transitioned', 'Examination', $exam->id, ['from' => $before, 'to' => $exam->status, 'reason' => $data['reason']]);
-        });
+        }, ($data['target'] ?? null) === 'Archived');
     }
 
     private function valid(bool $condition, string $message): void

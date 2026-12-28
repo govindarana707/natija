@@ -19,7 +19,8 @@ class PublicationService
             abort_unless(filter_var($data['backup_confirmed'] ?? false, FILTER_VALIDATE_BOOLEAN) && is_string($data['backup_reference'] ?? null) && preg_match('/\A[A-Za-z0-9][A-Za-z0-9._-]{0,99}\z/D', $data['backup_reference']), 422, 'A fresh manual backup attestation is required.');
         }
         $this->mutation->run($actorId, $version, $examId, (int) $data['expected_exam_revision'], function ($exam, $actor) use ($classId, $data): void {
-            abort_unless($exam->status === 'Processing', 409, 'Later examination transitions remain gated.');
+            abort_unless($data['action']==='withdraw' ? in_array($exam->status,['Processing','Completed','Archived'],true) : $exam->status==='Processing',409,'Ordinary publication is unavailable in terminal states.');
+            if ($exam->status==='Archived') abort_unless(in_array($data['withdrawal_category']??null,['incorrect','unauthorized','privacy'],true),422,'Exceptional archival withdrawal requires its exposure category.');
             $class = $exam->examClasses()->whereKey($classId)->lockForUpdate()->firstOrFail();
             $run = $class->resultRuns()->whereKey($data['run_id'])->lockForUpdate()->firstOrFail();
             Gate::forUser($actor)->authorize('publish', $run);
@@ -44,7 +45,7 @@ class PublicationService
                 $this->index->populate($publication);
             }
             $class->forceFill(['current_publication_id' => $next, 'grant_epoch' => $class->grant_epoch + 1])->save();
-            $this->mutation->audit($actor, $next ? 'results.published' : 'results.withdrawn', 'ExamClass', $class->id, ['previous_publication_id' => $old, 'publication_id' => $next, 'result_run_id' => $run->id, 'source_revision' => $run->source_revision, 'reason' => $data['reason'], 'manual_backup_attestation' => $next ? ['reference' => $data['backup_reference'], 'actor_id' => $actor->id, 'attested_at' => now()->toISOString(), 'result_run_id' => $run->id] : null]);
-        });
+            $this->mutation->audit($actor, $next ? 'results.published' : 'results.withdrawn', 'ExamClass', $class->id, ['withdrawal_category'=>$data['withdrawal_category']??null, 'previous_publication_id' => $old, 'publication_id' => $next, 'result_run_id' => $run->id, 'source_revision' => $run->source_revision, 'reason' => $data['reason'], 'manual_backup_attestation' => $next ? ['reference' => $data['backup_reference'], 'actor_id' => $actor->id, 'attested_at' => now()->toISOString(), 'result_run_id' => $run->id] : null]);
+        }, $data['action']==='withdraw');
     }
 }

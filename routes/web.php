@@ -221,3 +221,8 @@ Route::middleware(['auth',EnsureStaffSession::class,EnsureStaffRole::class.':Adm
     Route::post('/admin/enrollment-lifecycle/preview',[\App\Http\Controllers\EnrollmentLifecycleController::class,'preview'])->name('admin.enrollment-lifecycle.preview');
     Route::post('/admin/enrollment-lifecycle/apply',[\App\Http\Controllers\EnrollmentLifecycleController::class,'apply'])->name('admin.enrollment-lifecycle.apply');
 });
+
+Route::middleware(['auth',EnsureStaffSession::class,EnsureStaffRole::class.':Admin'])->group(function() {
+    Route::get('/admin/lookup-keys',[\App\Http\Controllers\LookupKeyMaintenanceController::class,'index'])->name('admin.lookup-keys');
+    Route::post('/admin/lookup-keys',[\App\Http\Controllers\LookupKeyMaintenanceController::class,'apply'])->middleware('throttle:6,1')->name('admin.lookup-keys.apply');
+});

@@ -2,6 +2,7 @@
 @section('title','Results')
 @section('preview-note','Verified-source result revisions / Explicit class-wide publication.')
 @section('content')
+<p class="small"><a href="{{ route('admin.lookup-keys') }}">Result Lookup Key Maintenance</a></p>
 <div class="dashboard-heading"><div><h1 class="page-title">Results</h1><p class="page-subtitle">Whole-class processing, comparable merit cohorts and separate result verification.</p></div></div>
 @if(session('resultsSaved'))<p role="status" class="small">{{ session('resultsSaved') }}</p>@endif
 @if($errors->any())<div class="alert alert-danger" role="alert">{{ $errors->first() }}</div>@endif

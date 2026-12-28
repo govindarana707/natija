@@ -63,6 +63,7 @@ class StudentCorrectionTest extends ResultDatabaseTestCase
 
     public function test_published_and_lookup_linked_identity_fails_closed(): void
     {
+        config(['result_lookup.keys' => []]);
         $f = $this->fixture;
         DB::table('result_runs')->where('id', $f['run'])->update(['status' => 'Complete', 'processed_at' => '2026-07-17 01:00:00', 'rank_ready' => 1]);
         DB::table('result_runs')->where('id', $f['run'])->update(['verified_by' => $f['actor'], 'verified_at' => '2026-07-17 02:00:00', 'verified_source_revision' => 1]);

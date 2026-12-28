@@ -4,13 +4,17 @@ namespace App\Services\Students;
 
 use App\Models\AuditEvent;
 use App\Models\Enrollment;
+use App\Models\ExamClass;
 use App\Models\SchoolProfile;
 use App\Models\Student;
 use App\Models\User;
+use App\Services\Results\LookupIndex;
+use App\Services\Results\LookupKeyMaintenance;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 
 class CorrectStudent
 {
@@ -31,8 +35,16 @@ class CorrectStudent
             if ($student->identity_revision !== (int) $data['expected_revision']) {
                 $this->fail('Student identity changed; reload before correcting.');
             }
-            if ($student->resultAccessGrants()->exists() || $student->examParticipants()->whereHas('studentResults', fn ($q) => $q->whereHas('lookupKeys')->orWhereHas('resultRun.publication'))->exists()) {
-                $this->fail('Published-result or lookup/access dependencies require downstream rekey/invalidation services. Correction is unavailable.');
+            if ($student->examParticipants()->whereHas('examination', fn ($e) => $e->where('status', 'Archived'))->whereHas('studentResults.resultRun.publication')->exists()) {
+                $this->fail('Archived publication identity dependencies require the separately approved exceptional recovery workflow.');
+            }
+            $publicDependencies = $student->resultAccessGrants()->exists() || $student->examParticipants()->whereHas('studentResults', fn ($q) => $q->whereHas('lookupKeys')->orWhereHas('resultRun.publication'))->exists();
+            if ($publicDependencies) {
+                try {
+                    app(LookupIndex::class)->keys();
+                } catch (HttpExceptionInterface) {
+                    $this->fail('Published identity correction requires valid dedicated lookup-key configuration.');
+                }
             }
             if (Enrollment::where('student_id', $id)->where('starts_on', '<', $data['admission_date'])->exists()) {
                 $this->fail('Corrected admission date would invalidate historical enrollment eligibility.');
@@ -43,10 +55,16 @@ class CorrectStudent
             if (! $changed) {
                 $this->fail('No identity/contact changes were supplied.');
             }
+            $classes = ExamClass::whereIn('id', $student->examParticipants()->select('exam_class_id'))->orderBy('id')->lockForUpdate()->get();
             $revision = $student->identity_revision;
             $student->identity_revision = $revision + 1;
             $student->save();
-            AuditEvent::forceCreate(['actor_id' => $actor->id, 'actor_kind' => 'Staff', 'action' => 'student.identity_corrected', 'entity_type' => 'Student', 'entity_id' => $id, 'correlation_id' => (string) Str::uuid(), 'reason' => $data['reason'], 'before_data' => ['identity_revision' => $revision], 'after_data' => ['identity_revision' => $student->identity_revision, 'changed_fields' => $changed], 'occurred_at' => now()]);
+            foreach ($classes as $class) {
+                $class->source_revision++;
+                $class->save();
+            }
+            $rekeyed = $publicDependencies ? app(LookupKeyMaintenance::class)->rekeyStudent($student) : 0;
+            AuditEvent::forceCreate(['actor_id' => $actor->id, 'actor_kind' => 'Staff', 'action' => 'student.identity_corrected', 'entity_type' => 'Student', 'entity_id' => $id, 'correlation_id' => (string) Str::uuid(), 'reason' => $data['reason'], 'before_data' => ['identity_revision' => $revision], 'after_data' => ['identity_revision' => $student->identity_revision, 'changed_fields' => $changed, 'invalidated_exam_classes' => $classes->pluck('id')->all(), 'rekeyed_lookup_rows' => $rekeyed], 'occurred_at' => now()]);
 
             return $student;
         }, 3);

@@ -22,7 +22,9 @@ class LookupIndex
             $keys[$version] = $key;
         }
 
-        return $keys;
+        $active = config('result_lookup.active_version');
+
+        return [$active => $keys[$active]] + $keys;
     }
 
     public function canonical(mixed $code, mixed $symbol, mixed $dob): ?array

@@ -663,6 +663,8 @@ contract. Same-row and service predicates are separated in B01.3; no DDL is exec
 | `recorded_by` | BIGINT UNSIGNED | No | � | Admin roster actor |
 | `exam_id` | BIGINT UNSIGNED | No | — | Same exam as exam_class; examination-wide participation uniqueness |
 | `student_id` | BIGINT UNSIGNED | No | — | Permanent identity from historical enrollment, not mutable placement identity |
+| `optional_zero_confirmed_by` | BIGINT UNSIGNED | Yes | NULL | Explicit Admin zero optional-choice confirmation; RESTRICT users FK |
+| `optional_zero_confirmed_at` | DATETIME(6) | Yes | NULL | UTC confirmation, paired NULL with actor |
 | `created_at` | DATETIME(6) | No | CURRENT_TIMESTAMP(6) | UTC creation time |
 | `updated_at` | DATETIME(6) | No | CURRENT_TIMESTAMP(6) | UTC last change; application updates |
 

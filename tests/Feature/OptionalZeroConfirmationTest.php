@@ -4,10 +4,19 @@ namespace Tests\Feature;
 
 use App\Models\ExamParticipant;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Tests\Support\ExaminationWorkflowTestCase;
 
 class OptionalZeroConfirmationTest extends ExaminationWorkflowTestCase
 {
+    public function test_empty_amendment_can_rollback_and_remigrate(): void
+    {
+        $this->rollbackFile('2026_12_28_000100_add_optional_zero_confirmation.php');
+        $this->assertFalse(Schema::hasColumn('exam_participants', 'optional_zero_confirmed_at'));
+        $this->migrateFile('2026_12_28_000100_add_optional_zero_confirmation.php');
+        $this->assertTrue(Schema::hasColumn('exam_participants', 'optional_zero_confirmed_at'));
+    }
+
     public function test_explicit_zero_confirmation_is_audited_invalidated_and_frozen(): void
     {
         $optional = $this->subjectOffering($this->f['offering'], 'OPT', 'Optional');

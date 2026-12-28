@@ -704,3 +704,8 @@ is silently invented, and no schema/data change is performed to work around it.
 No migrations, models, triggers or application code are implemented, no dependencies
 installed, no database writes/destructive commands performed, and no browser or visual
 checks. Preserve frontend freeze/unrelated work. **Stop after B01.3.**
+
+
+## Approved optional-zero confirmation amendment (2026-12-28)
+
+Inventory remains 45 tables; approved column total is now 502 (previous 500 + 2). `exam_participants.optional_zero_confirmed_by` is nullable BIGINT UNSIGNED, indexed RESTRICT/RESTRICT FK to users; `optional_zero_confirmed_at` is nullable UTC DATETIME(6). `ck_participants_optional_zero` enforces paired NULL/non-NULL. No implicit confirmation or backfill. Admin explicit confirmation uses existing examination/roster revisions, reason, eligibility locks and transactional audit. Provisional choice/configuration/enrollment/reference-date changes invalidate confirmation; finalized values are immutable. Migration is additive and not applied to development data by tests.

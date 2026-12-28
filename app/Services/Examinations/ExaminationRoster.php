@@ -51,7 +51,7 @@ class ExaminationRoster
         return $rows;
     }
 
-    public function applicable(ExamClass $class, Enrollment $entry): array
+    public function applicable(ExamClass $class, Enrollment $entry, ?ExamParticipant $participant = null, bool $confirmingZero = false): array
     {
         $subjects = $class->examSubjects()->orderBy('id')->get();
         $this->valid($subjects->isNotEmpty(), 'Configure examination subjects first.');
@@ -64,7 +64,7 @@ class ExaminationRoster
             $this->valid($choice->class_offering_id === $entry->class_offering_id && $configured && $configured->requirement_kind === 'Optional' && User::whereKey($choice->selected_by)->where('role', 'Admin')->exists(), 'Unapproved or out-of-scope optional choice.');
         }
         if ($subjects->contains('requirement_kind', 'Optional') && $choices->isEmpty()) {
-            $this->valid(false, 'Zero optional choices require explicit confirmation not represented by the approved schema. Affected finalization is deferred.');
+            $this->valid($confirmingZero || ($participant && $participant->optional_zero_confirmed_by !== null && $participant->optional_zero_confirmed_at !== null), 'Explicit Admin zero optional-choice confirmation is required.');
         }
         $out = [];
         foreach ($subjects as $subject) {
@@ -94,11 +94,21 @@ class ExaminationRoster
                         ExamParticipant::forceCreate($this->snapshot($entry, $class) + ['exam_id' => $exam->id, 'exam_class_id' => $class->id, 'class_offering_id' => $class->class_offering_id, 'student_id' => $entry->student_id, 'enrollment_id' => $entry->id, 'cohort_id' => $entry->cohort_id, 'roster_status' => 'Included', 'reason' => $data['reason'], 'recorded_by' => $actor->id, 'roster_revision' => $class->roster_revision + 1]);
                     }
                 }
+            } elseif ($data['action'] === 'confirm_zero') {
+                $participant = $participants->firstWhere('id', (int) $data['participant_id']);
+                abort_unless($participant && $participant->roster_status === 'Included', 404);
+                $entry = $rows->firstWhere('id', $participant->enrollment_id);
+                $this->valid($entry && $entry->student_id === $participant->student_id && $entry->cohort_id === $participant->cohort_id, 'Eligibility changed.');
+                $this->valid($class->examSubjects()->where('requirement_kind', 'Optional')->exists(), 'No optional subjects configured.');
+                $applicable = $this->applicable($class, $entry, $participant, true);
+                $this->valid(count($applicable) === $class->examSubjects()->where('requirement_kind', 'Compulsory')->count(), 'Effective optional choices exist.');
+                abort_if($participant->optional_zero_confirmed_at !== null, 409, 'Already confirmed.');
+                $participant->forceFill(['optional_zero_confirmed_by' => $actor->id, 'optional_zero_confirmed_at' => now()])->save();
             } elseif (in_array($data['action'], ['exclude', 'restore'], true)) {
                 $participant = $participants->firstWhere('id', (int) $data['participant_id']);
                 abort_unless($participant, 404);
                 $this->valid($rows->contains('id', $participant->enrollment_id), 'Admin cannot override enrollment eligibility.');
-                $participant->forceFill(['roster_status' => $data['action'] === 'exclude' ? 'Excluded' : 'Included', 'reason' => $data['reason'], 'recorded_by' => $actor->id, 'roster_revision' => $class->roster_revision + 1])->save();
+                $participant->forceFill(['optional_zero_confirmed_by' => null, 'optional_zero_confirmed_at' => null, 'roster_status' => $data['action'] === 'exclude' ? 'Excluded' : 'Included', 'reason' => $data['reason'], 'recorded_by' => $actor->id, 'roster_revision' => $class->roster_revision + 1])->save();
             } else {
                 $this->valid($participants->isNotEmpty(), 'Prepare a roster before finalization.');
                 $this->valid($rows->count() === $participants->count() && $rows->pluck('id')->sort()->values()->all() === $participants->pluck('enrollment_id')->sort()->values()->all(), 'Roster eligibility changed; reconcile before finalization.');
@@ -106,7 +116,7 @@ class ExaminationRoster
                     $entry = $rows->firstWhere('id', $participant->enrollment_id);
                     $this->valid($entry && $entry->student_id === $participant->student_id && $entry->cohort_id === $participant->cohort_id, 'Historical roster scope mismatch.');
                     if ($participant->roster_status === 'Included') {
-                        $applicable = $this->applicable($class, $entry);
+                        $applicable = $this->applicable($class, $entry, $participant);
                         $this->valid(! $participant->participantSubjects()->exists(), 'Unexpected pre-finalization applicability history.');
                         foreach ($applicable as $subject => $choice) {
                             ParticipantSubject::forceCreate(['participant_id' => $participant->id, 'exam_class_id' => $class->id, 'class_offering_id' => $class->class_offering_id, 'cohort_id' => $participant->cohort_id, 'exam_subject_id' => $subject, 'choice_id' => $choice, 'is_applicable' => true]);

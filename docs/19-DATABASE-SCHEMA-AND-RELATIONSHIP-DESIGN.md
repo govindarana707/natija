@@ -1559,3 +1559,8 @@ migration or database-integrity tests. Local version and scalar SELECT observati
 are read-only and do not prove future constraint enforcement. No migrations, models,
 application/fixture changes, dependencies, schema/data writes or visual checks.
 Task 1 is committed/pushed separately; B01.3 documentation follows, never implementation.
+
+
+## Approved optional-zero confirmation amendment (2026-12-28)
+
+Inventory remains 45 tables; approved column total is now 502 (previous 500 + 2). `exam_participants.optional_zero_confirmed_by` is nullable BIGINT UNSIGNED, indexed RESTRICT/RESTRICT FK to users; `optional_zero_confirmed_at` is nullable UTC DATETIME(6). `ck_participants_optional_zero` enforces paired NULL/non-NULL. No implicit confirmation or backfill. Admin explicit confirmation uses existing examination/roster revisions, reason, eligibility locks and transactional audit. Provisional choice/configuration/enrollment/reference-date changes invalidate confirmation; finalized values are immutable. Migration is additive and not applied to development data by tests.

@@ -22,12 +22,19 @@ class ExamParticipant extends Model
             'cohort_id' => 'integer',
             'roster_revision' => 'integer',
             'recorded_by' => 'integer',
+            'optional_zero_confirmed_by' => 'integer',
+            'optional_zero_confirmed_at' => 'immutable_datetime',
             'exam_id' => 'integer',
             'student_id' => 'integer',
             'identity_snapshot' => 'array',
             'created_at' => 'immutable_datetime',
             'updated_at' => 'immutable_datetime',
         ];
+    }
+
+    public function optionalZeroConfirmedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'optional_zero_confirmed_by');
     }
 
     public function examClass(): BelongsTo

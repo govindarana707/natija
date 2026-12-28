@@ -1,6 +1,6 @@
 # Lifecycle configuration — detailed proposal for final approval
 
-Design only: no migrations, backfill or database writes. Owner approval covers the shape; the exact dictionary and protocol below remain proposed. L01–L30 and E01–E07 govern eligibility and readiness.
+Owner subsequently approved this dictionary and audit-backed idempotency. The additive schema is implemented and applied to verified local MySQL only. No configuration backfill or production mutation. L01–L30 and E01–E07 govern eligibility and readiness. The dictionary below records the approved design; the cumulative implementation record at the end distinguishes completed work from gates.
 
 ## Common storage
 
@@ -112,17 +112,17 @@ One Admin transaction locks school singleton and actor, affected offerings in ID
 
 Proposed database guards: approved header UPDATE/DELETE denied; unsealed header permits only one approval transition with other fields unchanged. Child insert/update/delete triggers lock the parent and reject changes after approval, preventing a concurrent insertion from racing with sealing. Year-end header sealing checks exactly one final. Progression cycle detection remains a locked service check, not a claimed database CHECK. Restrict direct configuration writes to the approved service path.
 
-Versions are immutable immediately on approval, stronger than once referenced. Proposed binding rule: an audited revision-checked rebind is allowed only before the first relevant year-end decision. Afterwards ordinary rebinding fails closed pending an approved correction workflow. Transfer/withdrawal does not freeze an unrelated year-end configuration. These binding rules require final approval, not silently introduced implementation.
+Versions are immutable immediately on approval, stronger than once referenced. Proposed binding rule: an audited revision-checked rebind is allowed only before the first relevant year-end decision. Afterwards ordinary rebinding fails closed pending an approved correction workflow. Transfer/withdrawal does not freeze an unrelated year-end configuration. These binding rules are enforced by the approved configuration service; referenced decisions cannot be rewritten through ordinary configuration management.
 
 Lifecycle audit snapshots retain exact policy/plan IDs, source/result revisions and source/destination enrollment IDs. Later versions cannot rewrite prior decisions. No historical backfill or interpretation from current configuration.
 
 Lock order: school singleton → actor → students ascending → sessions ascending → offerings/cohorts ascending → enrollments/roll scopes ascending → examination/class/marks/result/publication locks in existing service order → receipt/audit. Approval shares the same singleton lock. Revalidate eligibility, revisions, configuration, publication authority and allocations inside the transaction. One invalid row rejects the entire bulk batch (maximum 100); previews are not readiness evidence.
 
-## Durable idempotency: no fifth table recommended
+## Durable idempotency: approved audit-backed implementation
 
 Enrollment state/revisions alone cannot reconstruct a lost successful response. However, existing append-only audit_events plus the already-required school singleton lock can safely provide immutable successful-operation receipts without a new table.
 
-Proposed protocol, not implemented:
+Approved protocol, implemented with transactional audit receipts:
 
 1. Require Admin authentication, request UUID and canonical signed preview. Under singleton/actor locks, query actor_id + fixed action enrollment.lifecycle_applied + correlation_id=request UUID. The existing correlation_id index bounds lookup; no new audit index is necessary.
 2. Receipt after_data contains canonical request fingerprint, operation, configuration/source/result revision IDs and outcome source/destination enrollment IDs. Include reason/confirmation in the fingerprint; do not duplicate names, DOB, contacts, credentials or full student records.
@@ -146,15 +146,15 @@ Planned isolated MySQL 8.4.3 coverage: migration/rollback/remigration, legacy NU
 
 ## Remaining gates / independent work
 
-- L16/L25 year-end operations remain blocked until final schema approval, explicit configuration and complete readiness enforcement. Configuration alone never proves readiness.
+- L16/L25 schema and supported readiness are implemented. Year-end operations still fail closed until an Admin explicitly approves the source offering configuration. Configuration alone never proves readiness.
 - L27–L29 historical activation/applicability requires consistent persisted evidence. Finalized evidence applies to its specific exam only; terminal status, roll, marks and missing choices are not evidence.
-- Inclusive transfer cutover still needs approval: source ends yesterday / destination starts today is proposed; a source starting today cannot be shortened below its start.
+- Transfer cutover is now approved and implemented: source ends yesterday / destination starts today, Kathmandu date; sources starting today are rejected. Frozen examination history and rolls remain unchanged. Active optional-choice carryover remains gated.
 - Processed/published correction cases and curriculum/cohort historical cutovers require their own approved state/mapping contracts. L14–L30 does not approve them. E01–E07 does not permit Archived reopening/replacement.
-- Closure remains gated until every L30 dependency is enforceable; E-state readiness cannot be bypassed by configuration.
-- Independent Composer remediation continues. A fresh audit discovered a newer CommonMark Embed advisory (<2.12.0) after the original 29-advisory update; do not claim clean audit until remediated and rechecked.
-- Read-only local verification found optional-zero-confirmation migration pending and dedicated lookup-secret configuration missing/invalid. Neither was changed.
+- Closure now enforces the approved native L30 conditions. Any future correction-case implementation must integrate unresolved-case readiness before its writes are enabled; configuration cannot bypass E-state readiness.
+- Composer remediation completed separately with a clean audit; see B14, including the subsequently discovered CommonMark advisory.
+- Both authorized local pending migrations were applied after isolated tests. Dedicated local lookup-key configuration is now valid; no key material was displayed or committed.
 
-Final approval requested: exact four-table dictionary, two nullable offering bindings plus revision, immutable sealing protocol and audit-backed retries without a fifth table. No migration or database mutation is included.
+Final owner approval was received for the exact four-table architecture/bindings/revision and audit-backed retries without a fifth table. No correction-case schema approval is implied.
 
 ### Proposed trigger inventory
 
@@ -165,3 +165,31 @@ Final approval requested: exact four-table dictionary, two nullable offering bin
 - class_offerings: trg_class_offerings_lifecycle_bindings (BEFORE UPDATE; changed binding requires approved referenced headers and revision OLD+1; unchanged bindings must retain revision). Initial non-NULL insert bindings must be checked by trg_class_offerings_lifecycle_insert. The service additionally enforces historical decision gates and Admin authority; triggers do not substitute for authorization.
 
 No configuration children or approvals are silently inserted by these guards. Header insertion must start with both approval fields NULL (corresponding BEFORE INSERT guards trg_progression_policies_insert and trg_year_end_plans_insert), preventing a direct already-sealed empty version from bypassing approval checks. All guards are part of the proposed amendment, not installed triggers.
+
+
+## Cumulative implementation / release gates
+
+- Schema: four normalized configuration tables, nullable offering bindings/revision, scope constraints, conditional final uniqueness, explicit sealing and immutable versions. Admin approval UI is at /admin/lifecycle-configuration. Configuration rows are never auto-created by migrations.
+- Enrollment: Admin preview/confirmation at /admin/enrollment-lifecycle; same-session transfer, new-session promotion/repetition, completion/graduation and atomic promotion batches up to 100. Passing final and explicit graph/final-class configuration enforced where required; completion does not certify passing. Academic outcomes remain enrollment statuses; the Active/Archived student master is not automatically recategorized as a new outcome. Source/end/destination dates, permanent IDs, historic rolls and frozen rosters/results are preserved. No destination optional-choice inference/copying.
+- Durable retry proof: existing append-only audit receipts, school-singleton lock, canonical request fingerprint and deterministic outcome. Separate PHP workers exercise overlapping identical requests, waiting and one committed outcome; conflicting reuse, failed receipt audit, stale revisions, no duplicate rolls and whole-batch rollback are tested. No separate receipt table/index added.
+- E01/E02 and L30: current separately Verified/Published complete class results and authoritative source/configuration/ranking are rechecked; period end, Pending/Active enrollment resolution and all examination resolution gate closure. Archival needs a Closed session and fresh manual backup attestation. No automatic, backward or skipped transitions. Completed/Archived withdrawal revokes indexes/grants without rewriting status or history; Archived withdrawal requires incorrect/unauthorized/privacy category. Archival alone preserves public lookup/PDF authority.
+- Identity correction: current corrected DOB rekeys authoritative lookup digests and revokes student grants atomically, increments source/identity revisions and preserves frozen printed result identity. Missing keys fail closed. Archived history remains behind exceptional-recovery approval.
+- Key rotation: /admin/lookup-keys stages/verifies accepted-version coverage, detects replacement of a secret under an existing label, prunes retired indexes only after coverage validation, revokes affected grants and records labels/counts only. No web endpoint accepts/displays secrets.
+- Local operation: target verified as loopback MySQL 8.4.3 natija, UTC +00:00, InnoDB; 50 tables including migration ledger, 525 columns excluding it. Existing user/school/student/enrollment/teacher counts remained unchanged during both migrations. Dedicated local secret generated privately; .env stays ignored. No production changes or automatic academic setup.
+- Cleanup: both private-import and expired-grant jobs scheduled hourly UTC, with overlap locks expiring in 15 minutes. Grant deletion uses microsecond UTC precision; import cleanup uses the existing approved lifecycle/private-storage rules.
+- Deferred: processed/published marks correction, controlled invalidation/reprocessing and replacement publication remain blocked pending [B15 correction contract](B15-CORRECTION-CONTRACT-PROPOSAL.md) and necessary schema approval. Existing immutable Verified headers are never returned/edited by a bypass. Archived correction/replacement/reopening remains forbidden. Ambiguous historical activation/optional evidence, optional-choice carryover, historical curriculum/cohort cutovers and unsupported reentry remain fail closed.
+
+### Production operations, instructions only
+
+Configure the host scheduler to run the approved PHP binary with `artisan schedule:run` from the project directory every minute, under a least-privilege service account. Use a persistent database/shared atomic cache for overlap locks. Monitor job duration (below the 15-minute lock lease), failures and last-success timestamps; ensure private imports are removed within their approved deadline. Expired grants are rejected immediately on access even before hourly removal. No production scheduler or cleanup execution was installed by this work.
+
+For rotation, privately add a new independent random key under a new version label alongside the old key; stage and verify all current-publication indexes. Reload all processes consistently before switching active_version or pruning. After verification, retain only accepted keys and prune via the Admin action. Never replace bytes under an existing version, reuse APP_KEY, expose keys in URLs/logs, or commit .env. Keep a private operational rollback copy until retirement is proven. Missing/invalid rings fail closed.
+
+Deployment still requires separately reviewed backup/restore and migration execution: encrypted backups with restricted/offsite storage, recovery objectives and retention approved by the owner, isolated restore testing including triggers and binary digests, and evidence for actual pre-publication/archive checkpoints. Manual attestation is not automated verification. Do not place backup credentials/contents in audit references. Automated backup verification, production recovery acceptance and manual PDF/visual acceptance remain release blockers; none is claimed executed.
+
+
+### Executed verification
+
+Twenty distinct focused Laravel/MySQL tests passed across affected runs: configuration schema (3), configuration UI/authorization (2), enrollment lifecycle (4), terminal examination (2), session closure (2), lookup maintenance (3), existing identity-correction regression (4). Only failed or subsequently affected cases were rerun. Two-worker identical retry waits on the singleton and returns the same committed response; conflicting reuse and injected audit failures leave no duplicate allocations/partial batches. Additional focused assertions prove a second distinct final examination is rejected and Teacher access to lookup maintenance is forbidden.
+
+Production Vite build passed. Affected PHP syntax, seven compiled Blade templates, UTF-8 and Pint/diff checks passed. Read-only route/scheduler inspection confirmed protected entry points and both hourly UTC cleanup jobs. Final local check: zero pending migrations, one valid key version, zero automatically provisioned progression/year-end versions. No browser checks or routine full regression. Manual PDF/layout acceptance and production scheduler/backup/restore work were not performed.

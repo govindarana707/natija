@@ -1,5 +1,6 @@
 @extends('layouts.admin')
 @section('title', 'Academic Lifecycle Configuration')
+@section('preview-note', 'Database-backed configuration. Versions require explicit Admin approval.')
 @section('content')
 <div class="dashboard-heading"><div><h1 class="page-title">Academic Lifecycle Configuration</h1><p class="page-subtitle">Explicit versioned rules. Approval never changes student records.</p></div><a class="btn btn-sm btn-outline-secondary" href="{{ route('admin.classes') }}">Classes &amp; Sections</a></div>
 
@@ -18,7 +19,7 @@
 </tbody></table></div><x-admin.pagination :paginator="$offerings" /></x-admin.panel>
 
 @if($offering)
-<h2 class="h6 mt-3">{{ $offering->session->label }} â€” {{ $offering->schoolClass->name }}</h2>
+<h2 class="h6 mt-3">{{ $offering->session->label }} — {{ $offering->schoolClass->name }}</h2>
 <p class="small text-secondary">Revision {{ $offering->lifecycle_configuration_revision }}. Approved versions are immutable. Changing a referenced lifecycle configuration is blocked.</p>
 <x-admin.panel title="Approve progression version" heading-id="progression-approval"><form method="POST" action="{{ route('admin.lifecycle-configuration.store') }}">@csrf
 <input type="hidden" name="kind" value="progression"><input type="hidden" name="offering_id" value="{{ $offering->id }}"><input type="hidden" name="expected_revision" value="{{ $offering->lifecycle_configuration_revision }}">

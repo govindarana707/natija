@@ -43,6 +43,11 @@ class LifecycleConfigurationSchemaTest extends ExaminationWorkflowTestCase
         $member = ['year_end_plan_id' => $plan, 'class_offering_id' => $this->f['offering'], 'exam_class_id' => $this->f['class'], 'is_final' => 1];
         DB::table('year_end_plan_exams')->insert($member);
         $this->integrityRejected(fn () => DB::table('year_end_plan_exams')->insert($member));
+        $exam = DB::table('examinations')->insertGetId($this->examRow($this->f['session'], 'EXM000002', 'Second required examination'));
+        $ec = DB::table('exam_classes')->insertGetId($this->examClassRow($exam, $this->f['session'], $this->f['offering']));
+        $second = array_replace($member, ['exam_class_id' => $ec]);
+        $this->integrityRejected(fn () => DB::table('year_end_plan_exams')->insert($second));
+        DB::table('year_end_plan_exams')->insert(array_replace($second, ['is_final' => 0]));
         $seal();
         $this->integrityRejected(fn () => DB::table('year_end_plan_exams')->where('year_end_plan_id', $plan)->delete());
         $this->integrityRejected(fn () => DB::table('year_end_plans')->where('id', $plan)->delete());

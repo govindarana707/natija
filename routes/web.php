@@ -2,10 +2,13 @@
 
 use App\Http\Controllers\AcademicSessionController;
 use App\Http\Controllers\AcademicStructureController;
+use App\Http\Controllers\EnrollmentLifecycleController;
 use App\Http\Controllers\ExaminationConfigurationController;
 use App\Http\Controllers\ExaminationController;
 use App\Http\Controllers\ExaminationWorkflowController;
 use App\Http\Controllers\ExamTypeController;
+use App\Http\Controllers\LifecycleConfigurationController;
+use App\Http\Controllers\LookupKeyMaintenanceController;
 use App\Http\Controllers\MarksEntryController;
 use App\Http\Controllers\MarksheetPdfController;
 use App\Http\Controllers\MarksWorkbookController;
@@ -210,19 +213,19 @@ Route::get('/results/pdf', [MarksheetPdfController::class, 'student'])->middlewa
 Route::get('/admin/marksheets/{result}/pdf', [MarksheetPdfController::class, 'admin'])->whereNumber('result')->middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':Admin', 'throttle:10,1,marksheet-pdf'])->name('admin.marksheets.pdf');
 
 Route::middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':Admin'])->group(function () {
-    Route::get('/admin/lifecycle-configuration', [\App\Http\Controllers\LifecycleConfigurationController::class, 'index'])->name('admin.lifecycle-configuration');
-    Route::post('/admin/lifecycle-configuration', [\App\Http\Controllers\LifecycleConfigurationController::class, 'store'])->name('admin.lifecycle-configuration.store');
+    Route::get('/admin/lifecycle-configuration', [LifecycleConfigurationController::class, 'index'])->name('admin.lifecycle-configuration');
+    Route::post('/admin/lifecycle-configuration', [LifecycleConfigurationController::class, 'store'])->name('admin.lifecycle-configuration.store');
 });
 
-Route::post('/admin/academic-sessions/{session}/close', [AcademicSessionController::class,'close'])->whereNumber('session')->middleware(['auth',EnsureStaffSession::class,EnsureStaffRole::class.':Admin'])->name('admin.academic-sessions.close');
+Route::post('/admin/academic-sessions/{session}/close', [AcademicSessionController::class, 'close'])->whereNumber('session')->middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':Admin'])->name('admin.academic-sessions.close');
 
-Route::middleware(['auth',EnsureStaffSession::class,EnsureStaffRole::class.':Admin'])->group(function() {
-    Route::get('/admin/enrollment-lifecycle',[\App\Http\Controllers\EnrollmentLifecycleController::class,'index'])->name('admin.enrollment-lifecycle');
-    Route::post('/admin/enrollment-lifecycle/preview',[\App\Http\Controllers\EnrollmentLifecycleController::class,'preview'])->name('admin.enrollment-lifecycle.preview');
-    Route::post('/admin/enrollment-lifecycle/apply',[\App\Http\Controllers\EnrollmentLifecycleController::class,'apply'])->name('admin.enrollment-lifecycle.apply');
+Route::middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':Admin'])->group(function () {
+    Route::get('/admin/enrollment-lifecycle', [EnrollmentLifecycleController::class, 'index'])->name('admin.enrollment-lifecycle');
+    Route::post('/admin/enrollment-lifecycle/preview', [EnrollmentLifecycleController::class, 'preview'])->name('admin.enrollment-lifecycle.preview');
+    Route::post('/admin/enrollment-lifecycle/apply', [EnrollmentLifecycleController::class, 'apply'])->name('admin.enrollment-lifecycle.apply');
 });
 
-Route::middleware(['auth',EnsureStaffSession::class,EnsureStaffRole::class.':Admin'])->group(function() {
-    Route::get('/admin/lookup-keys',[\App\Http\Controllers\LookupKeyMaintenanceController::class,'index'])->name('admin.lookup-keys');
-    Route::post('/admin/lookup-keys',[\App\Http\Controllers\LookupKeyMaintenanceController::class,'apply'])->middleware('throttle:6,1')->name('admin.lookup-keys.apply');
+Route::middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':Admin'])->group(function () {
+    Route::get('/admin/lookup-keys', [LookupKeyMaintenanceController::class, 'index'])->name('admin.lookup-keys');
+    Route::post('/admin/lookup-keys', [LookupKeyMaintenanceController::class, 'apply'])->middleware('throttle:6,1')->name('admin.lookup-keys.apply');
 });

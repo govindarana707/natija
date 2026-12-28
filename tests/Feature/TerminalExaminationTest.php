@@ -19,7 +19,7 @@ class TerminalExaminationTest extends PublishedResultTestCase
         $this->post('/admin/results/publication', $this->publicationPayload($run))->assertRedirect();
         $result = $run->studentResults()->with('participant.student', 'participant.currentSymbol')->firstOrFail();
         $tuple = ['code' => 'EXM000002', 'symbol' => $result->identity_snapshot['symbol'], 'dob' => $result->participant->student->dob->toDateString()];
-        DB::table('sessions')->insert(['id'=>'terminal-session','payload'=>'','last_activity'=>time()]);
+        DB::table('sessions')->insert(['id' => 'terminal-session', 'payload' => '', 'last_activity' => time()]);
         $token = app(PublicResultAccess::class)->issue('terminal-session', $tuple);
         $transition('Completed')->assertRedirect();
         $this->assertSame('Completed', Examination::find($this->f['exam'])->status);
@@ -54,6 +54,6 @@ class TerminalExaminationTest extends PublishedResultTestCase
         DB::unprepared("CREATE TRIGGER test_terminal_audit_failure BEFORE INSERT ON audit_events FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='terminal rollback'");
         $this->post($url, $data)->assertServerError();
         $this->assertSame('Processing', Examination::find($this->f['exam'])->status);
-        $this->assertSame($data['expected_revision'],$this->examRevision());
+        $this->assertSame($data['expected_revision'], $this->examRevision());
     }
 }

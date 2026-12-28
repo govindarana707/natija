@@ -202,7 +202,7 @@ class EnrollmentLifecycleTest extends PublishedResultTestCase
             $outcome = app(EnrollmentLifecycle::class)->execute($this->admin->id, 1, $data);
             $this->assertSame(['completion' => 'Completed', 'graduation' => 'Graduated', 'repetition' => 'Repeated'][$operation], Enrollment::findOrFail($r->participant->enrollment_id)->status);
             $this->assertDatabaseHas('students', ['id' => $r->participant->student_id, 'status' => 'Active']);
-            $this->assertSame($r->identity_snapshot,$r->fresh()->identity_snapshot);
+            $this->assertSame($r->identity_snapshot, $r->fresh()->identity_snapshot);
         }
     }
 }

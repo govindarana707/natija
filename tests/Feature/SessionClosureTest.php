@@ -37,6 +37,6 @@ class SessionClosureTest extends ExaminationWorkflowTestCase
         DB::unprepared('DROP TRIGGER test_session_audit_failure');
         $this->post($url, $data)->assertRedirect();
         $this->assertDatabaseHas('academic_sessions', ['id' => $id, 'status' => 'Completed']);
-        $this->post($url,$data)->assertForbidden();
+        $this->post($url, $data)->assertForbidden();
     }
 }

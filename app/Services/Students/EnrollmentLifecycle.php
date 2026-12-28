@@ -109,7 +109,7 @@ class EnrollmentLifecycle
                 AuditEvent::forceCreate(['actor_id' => $actor->id, 'actor_kind' => 'Staff', 'action' => 'enrollment.lifecycle_applied', 'entity_type' => 'AcademicSession', 'entity_id' => $hints->first()->session_id, 'correlation_id' => $data['request_key'], 'reason' => $data['reason'], 'after_data' => ['fingerprint' => $fingerprint, 'operation' => $data['operation'], 'source_offering_ids' => $hints->pluck('class_offering_id')->unique()->values()->all(), 'configurations' => $configs, 'outcome' => $outcome], 'occurred_at' => now()]);
             }
 
-            return json_decode(ExactArithmetic::canonical($outcome),true,512,JSON_THROW_ON_ERROR);
+            return json_decode(ExactArithmetic::canonical($outcome), true, 512, JSON_THROW_ON_ERROR);
         }, 3);
     }
 }

@@ -1570,3 +1570,5 @@ Inventory remains 45 tables; approved column total is now 502 (previous 500 + 2)
 ## Approved lifecycle amendment — implementation contract
 
 Owner approved B13's four-table architecture, two nullable offering bindings/revision and omission of a receipt table. Pre-migration review against L01–L30/E01–E07 confirms: configuration is explicit, scope-aligned and immutable on approval; SQL guarantees at most one final while sealing enforces exactly one; graph acyclicity remains locked service validation; missing bindings fail closed; no historical backfill/default rules. Existing append-only audit receipts plus the school singleton serialize durable retries; identical/conflicting/concurrent/rollback tests are mandatory. No receipt table is added. Exact dictionary: [B13](B13-SECURITY-AND-DEFERRED-OPERATIONS.md).
+
+Current approved local inventory after this additive amendment: 49 application/infrastructure tables (50 including migration ledger), 525 columns excluding the ledger. This includes the previously approved two optional-zero-confirmation columns; no receipt/correction tables or default configuration records were added.

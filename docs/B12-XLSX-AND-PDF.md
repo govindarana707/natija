@@ -1,0 +1,3 @@
+# XLSX import/export and PDF marksheets
+
+Dependency review: PHP 8.3.30, Composer 2.9.4, Laravel 12.77.0 and required installed extensions satisfy PhpSpreadsheet 5.14.0 / Laravel-DomPDF 3.1.2 (Dompdf 3.1.6). Reviewed upstream [spreadsheet advisories](https://github.com/PHPOffice/PhpSpreadsheet/security/advisories) and [Dompdf security guidance](https://github.com/dompdf/dompdf/wiki/Securing-dompdf). Twelve packages added, no existing package updates; Composer platform checks and real XLSX round-trip/PDF binary smoke checks passed. Composer audit reports 29 pre-existing advisories across nine existing packages, none in the additions. Security maintenance is a release blocker; this batch does not claim a clean audit or perform an unrelated dependency upgrade.

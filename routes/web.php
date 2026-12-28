@@ -7,6 +7,7 @@ use App\Http\Controllers\ExaminationController;
 use App\Http\Controllers\ExaminationWorkflowController;
 use App\Http\Controllers\ExamTypeController;
 use App\Http\Controllers\MarksEntryController;
+use App\Http\Controllers\PublicResultController;
 use App\Http\Controllers\ResultController;
 use App\Http\Controllers\StaffAccountController;
 use App\Http\Controllers\StaffPasswordController;
@@ -23,11 +24,7 @@ use App\Http\Middleware\EnsureStaffRole;
 use App\Http\Middleware\EnsureStaffSession;
 use Illuminate\Support\Facades\Route;
 
-Route::get('/', function () {
-    abort_unless(app()->environment(['local', 'testing']), 404);
-
-    return view('portal.home', ['preview' => require resource_path('data/admin-preview.php')]);
-})->name('preview.home');
+Route::get('/', [PublicResultController::class, 'index'])->name('preview.home');
 
 // Authenticated synthetic staff previews remain restricted to local/testing.
 Route::get('/admin/dashboard', function () {
@@ -114,11 +111,9 @@ Route::middleware(['auth', EnsureStaffSession::class])->group(function () {
     Route::post('/logout', [StaffSessionController::class, 'destroy'])->name('staff.logout');
 });
 
-Route::get('/results', function () {
-    abort_unless(app()->environment(['local', 'testing']), 404);
-
-    return view('portal.results', ['preview' => require resource_path('data/admin-preview.php')]);
-})->name('preview.results');
+Route::get('/results', [PublicResultController::class, 'index'])->name('preview.results');
+Route::post('/results', [PublicResultController::class, 'lookup'])->middleware('throttle:public-results')->name('results.lookup');
+Route::get('/results/view', [PublicResultController::class, 'show'])->middleware('throttle:public-results')->name('results.show');
 
 Route::get('/teacher/dashboard', function () {
     abort_unless(app()->environment(['local', 'testing']), 404);

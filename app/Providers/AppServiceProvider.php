@@ -81,6 +81,7 @@ class AppServiceProvider extends ServiceProvider
         foreach (array_keys(StaffPermissions::ROLE_ABILITIES) as $ability) {
             Gate::define($ability, fn (User $user): bool => StaffPermissions::allows($user, $ability));
         }
+        RateLimiter::for('public-results', fn (Request $request) => Limit::perMinute(10)->by('result-ip:'.$request->ip()));
         RateLimiter::for('staff-login', fn (Request $request): array => [
             Limit::perMinute(5)->by('staff-identifier:'.hash('sha256', StaffLoginRequest::normalizeIdentifier($request->input('identifier')).'|'.$request->ip())),
             Limit::perMinute(20)->by('staff-ip:'.$request->ip()),

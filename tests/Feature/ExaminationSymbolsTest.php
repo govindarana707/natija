@@ -6,6 +6,7 @@ use App\Models\ExamParticipant;
 use App\Models\IdentifierSequence;
 use App\Models\ParticipantSymbol;
 use Illuminate\Support\Facades\DB;
+use Tests\Support\CombinedTeacherFixtures;
 use Tests\Support\ExaminationWorkflowTestCase;
 
 class ExaminationSymbolsTest extends ExaminationWorkflowTestCase
@@ -78,7 +79,7 @@ class ExaminationSymbolsTest extends ExaminationWorkflowTestCase
         $this->assertDatabaseCount('participant_symbols', 0);
         $this->assertDatabaseCount('identifier_sequences', 0);
         $this->assertNull(DB::table('examinations')->where('id', $this->f['exam'])->value('symbol_year_locked_at'));
-        $this->admin->forceFill(['role' => 'Teacher'])->save();
+        CombinedTeacherFixtures::asTeacher($this->admin);
         $this->postJson($this->workflowUrl('symbols'), $this->payload())->assertForbidden();
     }
 }

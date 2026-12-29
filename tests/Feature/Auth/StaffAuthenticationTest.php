@@ -2,13 +2,13 @@
 
 namespace Tests\Feature\Auth;
 
-use App\Models\Teacher;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
-use Tests\Support\AcademicDatabaseTestCase;
+use Tests\Support\CombinedStaffLifecycleTestCase;
+use Tests\Support\CombinedTeacherFixtures;
 
-class StaffAuthenticationTest extends AcademicDatabaseTestCase
+class StaffAuthenticationTest extends CombinedStaffLifecycleTestCase
 {
     private const PASSWORD = 'synthetic-password-only';
 
@@ -20,14 +20,14 @@ class StaffAuthenticationTest extends AcademicDatabaseTestCase
 
     private function staff(string $role = 'Admin', array $changes = []): User
     {
-        $user = User::forceCreate(array_replace([
+        $user = $this->account(array_replace([
             'name' => 'Synthetic Staff', 'username' => 'test.staff', 'email' => 'staff@example.test',
             'password' => Hash::make(self::PASSWORD), 'role' => $role,
             'status' => 'Active', 'must_change_password' => false,
             'temporary_password_expires_at' => ($changes['must_change_password'] ?? false) ? now()->addHours(24) : null,
         ], $changes));
         if ($role === 'Teacher') {
-            Teacher::forceCreate([
+            CombinedTeacherFixtures::create([
                 'user_id' => $user->id, 'teacher_code' => 'TCH0001', 'full_name' => 'Synthetic Teacher',
                 'gender' => 'Test label', 'dob' => '1990-01-01', 'phone' => '0000000000',
                 'email' => 'contact@example.test', 'address' => 'Test Address', 'qualification' => 'Test qualification',
@@ -92,7 +92,7 @@ class StaffAuthenticationTest extends AcademicDatabaseTestCase
         }
         $user->forceFill(['status' => 'Disabled'])->save();
         $this->login()->assertSessionHasErrors(['identifier' => 'The supplied credentials are invalid.']);
-        $user->forceFill(['status' => 'Active', 'role' => 'Teacher'])->save();
+        $this->rejected(fn () => $user->forceFill(['status' => 'Active', 'role' => 'Teacher'])->save(), 3819, 'ck_users_teacher_profile');
         $this->login()->assertSessionHasErrors(['identifier' => 'The supplied credentials are invalid.']);
         $this->assertGuest();
         $this->assertSame(1, DB::table('users')->count());

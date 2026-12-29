@@ -8,6 +8,7 @@ use App\Models\SubjectResult;
 use App\Services\Results\ResultProcessingService;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
+use Tests\Support\CombinedTeacherFixtures;
 use Tests\Support\ResultWorkflowTestCase;
 
 class ResultsTest extends ResultWorkflowTestCase
@@ -99,8 +100,7 @@ class ResultsTest extends ResultWorkflowTestCase
         $this->postJson('/admin/results/process', $this->resultPayload(['source_revision' => 999]))->assertConflict();
         $this->postJson('/admin/results/process', $this->resultPayload(['exam_class_id' => 999]))->assertNotFound();
         $this->postJson('/admin/results/process', $this->resultPayload(['rank_number' => 1]))->assertUnprocessable();
-        $this->admin->role = 'Teacher';
-        $this->admin->save();
+        CombinedTeacherFixtures::asTeacher($this->admin);
         $this->get('/admin/results')->assertForbidden();
         $this->postJson('/admin/results/process', $this->resultPayload())->assertForbidden();
         $this->assertDatabaseCount('result_runs', 0);

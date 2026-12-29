@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\MarksBatch;
 use Illuminate\Support\Facades\DB;
+use Tests\Support\CombinedTeacherFixtures;
 use Tests\Support\ResultWorkflowTestCase;
 
 class ProcessingReadinessTest extends ResultWorkflowTestCase
@@ -30,8 +31,7 @@ class ProcessingReadinessTest extends ResultWorkflowTestCase
         $url = '/admin/examinations/'.$this->f['exam'].'/transition';
         $data = ['expected_revision' => $this->examRevision(), 'target' => 'Processing', 'reason' => 'Review', 'confirmed' => 1];
         $this->postJson($url, $data)->assertUnprocessable();
-        $this->admin->role = 'Teacher';
-        $this->admin->save();
+        CombinedTeacherFixtures::asTeacher($this->admin);
         $this->postJson($url, $data)->assertForbidden();
         $this->assertDatabaseCount('result_runs', 0);
     }

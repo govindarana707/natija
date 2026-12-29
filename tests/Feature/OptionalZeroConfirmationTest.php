@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\ExamParticipant;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Tests\Support\CombinedTeacherFixtures;
 use Tests\Support\ExaminationWorkflowTestCase;
 
 class OptionalZeroConfirmationTest extends ExaminationWorkflowTestCase
@@ -55,7 +56,7 @@ class OptionalZeroConfirmationTest extends ExaminationWorkflowTestCase
         DB::table('enrollment_subject_choices')->insert(['enrollment_id' => $this->f['enrollment'], 'class_offering_id' => $this->f['offering'], 'subject_offering_id' => $optional, 'selected_at' => '2026-06-01', 'selected_by' => $this->admin->id]);
         $this->assertNull($p->fresh()->optional_zero_confirmed_at);
         $this->postJson($this->workflowUrl(), $this->rosterPayload('confirm_zero', ['participant_id' => $p->id]))->assertUnprocessable();
-        $this->admin->forceFill(['role' => 'Teacher'])->save();
+        CombinedTeacherFixtures::asTeacher($this->admin);
         $this->postJson($this->workflowUrl(), $this->rosterPayload('confirm_zero', ['participant_id' => $p->id]))->assertForbidden();
     }
 }

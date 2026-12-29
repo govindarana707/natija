@@ -6,9 +6,9 @@ use App\Models\AuditEvent;
 use App\Models\MarksBatch;
 use App\Models\ResultRun;
 use App\Models\Subject;
-use App\Models\Teacher;
 use App\Services\Dashboard\AdminDashboard;
 use Illuminate\Support\Facades\DB;
+use Tests\Support\CombinedTeacherFixtures;
 use Tests\Support\PublishedResultTestCase;
 
 class AdminDashboardTest extends PublishedResultTestCase
@@ -18,7 +18,7 @@ class AdminDashboardTest extends PublishedResultTestCase
         DB::table('academic_sessions')->where('id', $this->f['session'])->update(['status' => 'Active']);
         $other = $this->academicSession('2084');
         DB::table('examinations')->insert($this->examRow($other, 'EXM000009', 'Other session exam'));
-        Teacher::forceCreate(['teacher_code' => 'TCH0001', 'full_name' => 'Named Teacher', 'dob' => '1980-01-01', 'gender' => 'Female', 'phone' => '0000000000', 'address' => 'Locality', 'qualification' => 'BEd', 'designation' => 'Teacher', 'joining_date' => '2026-04-01', 'employment_status' => 'Active']);
+        CombinedTeacherFixtures::create(['teacher_code' => 'TCH0001', 'full_name' => 'Named Teacher', 'dob' => '1980-01-01', 'gender' => 'Female', 'phone' => '0000000000', 'address' => 'Locality', 'qualification' => 'BEd', 'designation' => 'Teacher', 'joining_date' => '2026-04-01', 'employment_status' => 'Active']);
         AuditEvent::forceCreate(['actor_id' => $this->admin->id, 'actor_kind' => 'Staff', 'action' => 'student.registered', 'entity_type' => 'Student', 'entity_id' => $this->f['student'], 'correlation_id' => '12345678-0000-4000-8000-000000000001', 'reason' => 'PRIVATE REASON', 'after_data' => ['dob' => 'PRIVATE DOB', 'password' => 'PRIVATE SECRET'], 'occurred_at' => '2026-07-15 10:00:00']);
         AuditEvent::forceCreate(['actor_id' => $this->admin->id, 'actor_kind' => 'Staff', 'action' => 'staff.password_changed', 'entity_type' => 'User', 'entity_id' => $this->admin->id, 'correlation_id' => '12345678-0000-4000-8000-000000000002', 'after_data' => ['token' => 'HIDDEN TOKEN'], 'occurred_at' => '2026-07-15 11:00:00']);
         $response = $this->get('/admin/dashboard')->assertOk()->assertSee('Synthetic School')->assertSee($this->admin->name)->assertSee('2026-07-15 15:45 NPT')->assertDontSee('Other session exam')->assertDontSee('PRIVATE')->assertDontSee('HIDDEN TOKEN')->assertDontSee('Frontend preview')->assertDontSee('Sample data')->assertDontSee('512')->assertSee('aria-controls="academic-menu"', false)->assertSee('aria-controls="teachers-menu"', false)->assertSee('aria-controls="results-menu"', false);
@@ -34,7 +34,7 @@ class AdminDashboardTest extends PublishedResultTestCase
         $blocked = $this->get('/admin/dashboard')->assertOk()->assertSee('Recovery approval required');
         $this->assertSame([], $blocked->viewData('pendingWork'));
         $this->assertFalse($blocked->viewData('showMarksAction'));
-        $this->admin->forceFill(['role' => 'Teacher'])->save();
+        CombinedTeacherFixtures::asTeacher($this->admin);
         $this->get('/admin/dashboard')->assertForbidden();
         $this->admin->forceFill(['role' => 'Admin', 'must_change_password' => true, 'temporary_password_expires_at' => now()->addHours(24)])->save();
         $this->get('/admin/dashboard')->assertRedirect(route('staff.password-required'));

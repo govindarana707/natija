@@ -6,6 +6,7 @@ use App\Models\AuditEvent;
 use App\Models\ExamParticipant;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Tests\Support\CombinedTeacherFixtures;
 use Tests\Support\ExaminationWorkflowTestCase;
 
 class ExaminationRosterTest extends ExaminationWorkflowTestCase
@@ -63,7 +64,7 @@ class ExaminationRosterTest extends ExaminationWorkflowTestCase
         $this->postJson($this->workflowUrl(), $this->rosterPayload())->assertStatus(500);
         $this->assertDatabaseCount('exam_participants', 0);
         $this->assertSame(1, (int) DB::table('examinations')->where('id', $this->f['exam'])->value('revision'));
-        $this->admin->forceFill(['role' => 'Teacher'])->save();
+        CombinedTeacherFixtures::asTeacher($this->admin);
         $this->get($this->workflowUrl('workflow'))->assertForbidden();
         $this->postJson($this->workflowUrl(), $this->rosterPayload())->assertForbidden();
     }

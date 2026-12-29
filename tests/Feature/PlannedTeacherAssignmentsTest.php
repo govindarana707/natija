@@ -7,6 +7,7 @@ use App\Services\Teachers\CreatePlannedAssignment;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
+use Tests\Support\CombinedTeacherFixtures;
 use Tests\Support\TeacherManagementTestCase;
 
 class PlannedTeacherAssignmentsTest extends TeacherManagementTestCase
@@ -22,7 +23,7 @@ class PlannedTeacherAssignmentsTest extends TeacherManagementTestCase
         $session = $this->academicSession();
         [$offering, $cohort] = $this->scope($session);
 
-        return ['teacher_id' => $this->officialTeacher()->id, 'class_offering_id' => $offering, 'cohort_id' => $cohort, 'subject_offering_id' => $this->subjectOffering($offering), 'starts_at' => '2026-05-01T00:00:00', 'ends_at' => '2026-06-01T00:00:00', 'reason' => 'Approved synthetic responsibility', 'confirmed' => '1'];
+        return ['teacher_user_id' => $this->officialTeacher()->id, 'class_offering_id' => $offering, 'cohort_id' => $cohort, 'subject_offering_id' => $this->subjectOffering($offering), 'starts_at' => '2026-05-01T00:00:00', 'ends_at' => '2026-06-01T00:00:00', 'reason' => 'Approved synthetic responsibility', 'confirmed' => '1'];
     }
 
     public function test_planned_creation_duplicate_prevention_and_adjacent_intervals(): void
@@ -36,13 +37,13 @@ class PlannedTeacherAssignmentsTest extends TeacherManagementTestCase
         $this->assertSame($this->admin->id, $row->assigned_by);
         $this->assertDatabaseHas('audit_events', ['action' => 'teacher.assignment_planned', 'entity_id' => $row->id]);
         $this->postJson('/admin/teacher-assignments', $data)->assertUnprocessable();
-        $data['teacher_id'] = $this->officialTeacher('TCH0002')->id;
+        $data['teacher_user_id'] = $this->officialTeacher('TCH0002')->id;
         $this->postJson('/admin/teacher-assignments', $data)->assertUnprocessable();
         $data['starts_at'] = '2026-06-01T00:00:00';
         $data['ends_at'] = null;
         $this->post('/admin/teacher-assignments', $data)->assertRedirect();
         $this->assertDatabaseCount('teacher_assignments', 2);
-        $this->assertDatabaseCount('users', 1);
+        $this->assertDatabaseCount('users', 3);
         $this->assertSame('Planned', $row->fresh()->status);
     }
 
@@ -59,7 +60,7 @@ class PlannedTeacherAssignmentsTest extends TeacherManagementTestCase
         $this->postJson('/admin/teacher-assignments', $data)->assertUnprocessable();
         $this->assertDatabaseCount('teacher_assignments', 0);
         $this->assertDatabaseCount('audit_events', 0);
-        $this->admin->forceFill(['role' => 'Teacher'])->save();
+        CombinedTeacherFixtures::asTeacher($this->admin);
         $this->get('/admin/teacher-assignments/create')->assertForbidden();
         $this->postJson('/admin/teacher-assignments', $data)->assertForbidden();
     }

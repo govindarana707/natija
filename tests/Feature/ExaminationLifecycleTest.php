@@ -6,6 +6,7 @@ use App\Models\ExamParticipant;
 use App\Services\Examinations\ProvisionInitialGradingPolicy;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
+use Tests\Support\CombinedTeacherFixtures;
 use Tests\Support\ExaminationWorkflowTestCase;
 
 class ExaminationLifecycleTest extends ExaminationWorkflowTestCase
@@ -80,7 +81,7 @@ class ExaminationLifecycleTest extends ExaminationWorkflowTestCase
         $this->postJson($this->url(), $this->target('Scheduled'))->assertStatus(500);
         $this->assertSame($revision, $this->expected());
         $this->assertDatabaseHas('examinations', ['id' => $this->f['exam'], 'status' => 'Draft']);
-        $this->admin->forceFill(['role' => 'Teacher'])->save();
+        CombinedTeacherFixtures::asTeacher($this->admin);
         $this->postJson($this->url(), $this->target('Scheduled'))->assertForbidden();
     }
 }

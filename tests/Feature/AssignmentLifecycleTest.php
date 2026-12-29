@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\TeacherAssignment;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
+use Tests\Support\CombinedTeacherFixtures;
 use Tests\Support\TeacherManagementTestCase;
 
 class AssignmentLifecycleTest extends TeacherManagementTestCase
@@ -16,12 +17,12 @@ class AssignmentLifecycleTest extends TeacherManagementTestCase
         DB::table('academic_sessions')->where('id', $session)->update(['status' => 'Active']);
         [$offering,$cohort] = $this->scope($session);
 
-        return TeacherAssignment::forceCreate(['teacher_id' => $this->officialTeacher()->id, 'class_offering_id' => $offering, 'cohort_id' => $cohort, 'subject_offering_id' => $this->subjectOffering($offering), 'status' => 'Planned', 'starts_at' => '2026-05-01', 'ends_at' => '2026-06-01', 'reason' => 'Original reason', 'assigned_by' => $this->admin->id]);
+        return TeacherAssignment::forceCreate(['teacher_user_id' => $this->officialTeacher()->id, 'class_offering_id' => $offering, 'cohort_id' => $cohort, 'subject_offering_id' => $this->subjectOffering($offering), 'status' => 'Planned', 'starts_at' => '2026-05-01', 'ends_at' => '2026-06-01', 'reason' => 'Original reason', 'assigned_by' => $this->admin->id]);
     }
 
     private function payload(TeacherAssignment $row, string $action = 'activate'): array
     {
-        return ['action' => $action, 'reason' => 'Confirmed synthetic action', 'confirmed' => 1, 'expected_updated_at' => $row->updated_at->format('Y-m-d H:i:s.u')] + ($action === 'reassign' ? ['replacement_teacher_id' => $row->teacher_id] : []);
+        return ['action' => $action, 'reason' => 'Confirmed synthetic action', 'confirmed' => 1, 'expected_updated_at' => $row->updated_at->format('Y-m-d H:i:s.u')] + ($action === 'reassign' ? ['replacement_teacher_user_id' => $row->teacher_user_id] : []);
     }
 
     public function test_explicit_activation_preserves_scope_and_history_and_defers_ending(): void
@@ -52,9 +53,9 @@ class AssignmentLifecycleTest extends TeacherManagementTestCase
         $this->postJson($url, $this->payload($row))->assertUnprocessable();
         $row->ends_at = '2026-06-01';
         $row->save();
-        TeacherAssignment::forceCreate(array_merge($row->only(['teacher_id', 'class_offering_id', 'cohort_id', 'subject_offering_id', 'starts_at', 'ends_at', 'reason', 'assigned_by']), ['status' => 'Planned']));
+        TeacherAssignment::forceCreate(array_merge($row->only(['teacher_user_id', 'class_offering_id', 'cohort_id', 'subject_offering_id', 'starts_at', 'ends_at', 'reason', 'assigned_by']), ['status' => 'Planned']));
         $this->postJson($url, $this->payload($row))->assertUnprocessable();
-        $this->admin->forceFill(['role' => 'Teacher'])->save();
+        CombinedTeacherFixtures::asTeacher($this->admin);
         $this->postJson($url, $this->payload($row))->assertForbidden();
         $this->assertDatabaseCount('audit_events', 0);
     }

@@ -5,9 +5,7 @@ namespace Tests\Support;
 use App\Models\MarksBatch;
 use App\Models\MarksEntry;
 use App\Models\ParticipantSubject;
-use App\Models\Teacher;
 use App\Models\TeacherAssignment;
-use App\Models\User;
 use Illuminate\Support\Facades\DB;
 
 abstract class MarksWorkflowTestCase extends ExaminationWorkflowTestCase
@@ -46,9 +44,9 @@ abstract class MarksWorkflowTestCase extends ExaminationWorkflowTestCase
 
     protected function assignedTeacher(): array
     {
-        $user = User::forceCreate(['name' => 'Synthetic Teacher', 'username' => 'marks.teacher', 'password' => 'synthetic-password', 'role' => 'Teacher', 'status' => 'Active', 'auth_version' => 1, 'must_change_password' => false]);
-        $teacher = Teacher::forceCreate(['teacher_code' => 'TCH0001', 'user_id' => $user->id, 'full_name' => 'Synthetic Educator', 'gender' => 'Test', 'dob' => '1990-01-01', 'phone' => '000', 'address' => 'Private educator address', 'qualification' => 'Test', 'designation' => 'Teacher', 'joining_date' => '2025-01-01']);
-        $assignment = TeacherAssignment::forceCreate(['teacher_id' => $teacher->id, 'class_offering_id' => $this->f['offering'], 'cohort_id' => $this->f['cohort'], 'subject_offering_id' => $this->f['subject'], 'starts_at' => now()->subDay(), 'ends_at' => now()->addDay(), 'status' => 'Active', 'reason' => 'Synthetic responsibility', 'assigned_by' => $this->admin->id]);
+        $user = CombinedTeacherFixtures::account(['name' => 'Synthetic Teacher', 'username' => 'marks.teacher', 'password' => 'synthetic-password', 'role' => 'Teacher', 'status' => 'Active', 'auth_version' => 1, 'must_change_password' => false]);
+        $teacher = CombinedTeacherFixtures::create(['teacher_code' => 'TCH0001', 'user_id' => $user->id, 'full_name' => 'Synthetic Educator', 'gender' => 'Test', 'dob' => '1990-01-01', 'phone' => '000', 'address' => 'Private educator address', 'qualification' => 'Test', 'designation' => 'Teacher', 'joining_date' => '2025-01-01']);
+        $assignment = TeacherAssignment::forceCreate(['teacher_user_id' => $teacher->id, 'class_offering_id' => $this->f['offering'], 'cohort_id' => $this->f['cohort'], 'subject_offering_id' => $this->f['subject'], 'starts_at' => now()->subDay(), 'ends_at' => now()->addDay(), 'status' => 'Active', 'reason' => 'Synthetic responsibility', 'assigned_by' => $this->admin->id]);
         $this->actingAs($user)->withSession(['staff_auth_version' => 1]);
 
         return [$user, $assignment];

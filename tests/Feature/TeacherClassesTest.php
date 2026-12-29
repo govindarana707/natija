@@ -6,9 +6,10 @@ use App\Models\Teacher;
 use App\Models\User;
 use App\Services\Students\TeacherRoster;
 use Illuminate\Support\Facades\DB;
-use Tests\Support\AcademicDatabaseTestCase;
+use Tests\Support\CombinedStaffLifecycleTestCase;
+use Tests\Support\CombinedTeacherFixtures;
 
-class TeacherClassesTest extends AcademicDatabaseTestCase
+class TeacherClassesTest extends CombinedStaffLifecycleTestCase
 {
     private User $teacher;
 
@@ -22,16 +23,16 @@ class TeacherClassesTest extends AcademicDatabaseTestCase
         foreach (['2026_12_22_000200_create_academic_scopes_and_curriculum.php', '2026_12_22_000400_create_teacher_assignments_and_sequences.php', '2026_12_23_000100_add_temporary_password_expiry_to_users.php'] as $file) {
             $this->migrateFile($file);
         }
-        $admin = User::forceCreate(['name' => 'Synthetic Admin', 'username' => 'scope.admin', 'password' => 'synthetic-password', 'role' => 'Admin', 'status' => 'Active', 'must_change_password' => false, 'auth_version' => 1]);
-        $this->teacher = User::forceCreate(['name' => 'Synthetic Teacher', 'username' => 'scope.teacher', 'password' => 'synthetic-password', 'role' => 'Teacher', 'status' => 'Active', 'must_change_password' => false, 'auth_version' => 1]);
-        $profile = Teacher::forceCreate(['user_id' => $this->teacher->id, 'teacher_code' => 'TCH0001', 'full_name' => 'Synthetic Teacher', 'gender' => 'Test', 'dob' => '1990-01-01', 'phone' => '0000', 'address' => 'Private test', 'qualification' => 'Test', 'designation' => 'Teacher', 'joining_date' => '2025-01-01']);
+        $admin = CombinedTeacherFixtures::account(['name' => 'Synthetic Admin', 'username' => 'scope.admin', 'password' => 'synthetic-password', 'role' => 'Admin', 'status' => 'Active', 'must_change_password' => false, 'auth_version' => 1]);
+        $this->teacher = CombinedTeacherFixtures::account(['name' => 'Synthetic Teacher', 'username' => 'scope.teacher', 'password' => 'synthetic-password', 'role' => 'Teacher', 'status' => 'Active', 'must_change_password' => false, 'auth_version' => 1]);
+        $profile = CombinedTeacherFixtures::create(['user_id' => $this->teacher->id, 'teacher_code' => 'TCH0001', 'full_name' => 'Synthetic Teacher', 'gender' => 'Test', 'dob' => '1990-01-01', 'phone' => '0000', 'address' => 'Private test', 'qualification' => 'Test', 'designation' => 'Teacher', 'joining_date' => '2025-01-01']);
         $this->migrateFile('2026_12_22_000300_create_rolls_and_enrollments.php');
         $session = $this->academicSession();
         DB::table('academic_sessions')->where('id', $session)->update(['status' => 'Active']);
         [$offering, $cohort] = $this->scope($session);
         $subject = $this->subjectOffering($offering, 'MATH-9', 'Compulsory');
         $this->assignmentScope = ['session_id' => $session, 'class_offering_id' => $offering, 'cohort_id' => $cohort, 'subject_offering_id' => $subject, 'section_id' => null];
-        $this->assignment = DB::table('teacher_assignments')->insertGetId(['teacher_id' => $profile->id, 'class_offering_id' => $offering, 'cohort_id' => $cohort, 'subject_offering_id' => $subject, 'starts_at' => now()->subDay(), 'status' => 'Active', 'reason' => 'Synthetic assignment', 'assigned_by' => $admin->id]);
+        $this->assignment = DB::table('teacher_assignments')->insertGetId(['teacher_user_id' => $profile->id, 'class_offering_id' => $offering, 'cohort_id' => $cohort, 'subject_offering_id' => $subject, 'starts_at' => now()->subDay(), 'status' => 'Active', 'reason' => 'Synthetic assignment', 'assigned_by' => $admin->id]);
         $this->actingAs($this->teacher)->withSession(['staff_auth_version' => 1]);
     }
 
@@ -105,8 +106,8 @@ class TeacherClassesTest extends AcademicDatabaseTestCase
         $offering = DB::table('class_offerings')->insertGetId(['session_id' => $session, 'class_id' => $class, 'section_mode' => 'Sectioned']);
         $cohort = DB::table('cohorts')->insertGetId(['class_offering_id' => $offering, 'section_id' => $section]);
         $subject = $this->subjectOffering($offering, 'SCI-10', 'Compulsory');
-        $profile = DB::table('teacher_assignments')->where('id', $this->assignment)->value('teacher_id');
-        $assignment = DB::table('teacher_assignments')->insertGetId(['teacher_id' => $profile, 'class_offering_id' => $offering, 'cohort_id' => $cohort, 'subject_offering_id' => $subject, 'starts_at' => now()->subDay(), 'status' => 'Active', 'reason' => 'Synthetic sectioned scope', 'assigned_by' => 1]);
+        $profile = DB::table('teacher_assignments')->where('id', $this->assignment)->value('teacher_user_id');
+        $assignment = DB::table('teacher_assignments')->insertGetId(['teacher_user_id' => $profile, 'class_offering_id' => $offering, 'cohort_id' => $cohort, 'subject_offering_id' => $subject, 'starts_at' => now()->subDay(), 'status' => 'Active', 'reason' => 'Synthetic sectioned scope', 'assigned_by' => 1]);
         $scope = ['session_id' => $session, 'class_offering_id' => $offering, 'cohort_id' => $cohort];
         foreach (range(1, 17) as $n) {
             $this->enrolled('ST'.str_pad((string) $n, 6, '0', STR_PAD_LEFT), $scope);
@@ -122,12 +123,11 @@ class TeacherClassesTest extends AcademicDatabaseTestCase
     public function test_reassignment_ends_old_access_and_grants_only_new_owner_scope(): void
     {
         $this->enrolled();
-        $other = User::forceCreate(['name' => 'Other Teacher', 'username' => 'other.roster.teacher', 'password' => 'synthetic-password', 'role' => 'Teacher', 'status' => 'Active', 'must_change_password' => false, 'auth_version' => 1]);
-        $profile = Teacher::where('user_id', $this->teacher->id)->firstOrFail()->replicate();
-        $profile->forceFill(['teacher_code' => 'TCH0002', 'user_id' => $other->id])->save();
+        $other = CombinedTeacherFixtures::account(['name' => 'Other Teacher', 'username' => 'other.roster.teacher', 'password' => 'synthetic-password', 'role' => 'Teacher', 'status' => 'Active', 'must_change_password' => false, 'auth_version' => 1]);
+        $profile = Teacher::findOrFail($other->id);
         DB::table('teacher_assignments')->where('id', $this->assignment)->update(['status' => 'Ended', 'ends_at' => now()]);
         $scope = $this->assignmentScope;
-        $new = DB::table('teacher_assignments')->insertGetId(['teacher_id' => $profile->id, 'class_offering_id' => $scope['class_offering_id'], 'cohort_id' => $scope['cohort_id'], 'subject_offering_id' => $scope['subject_offering_id'], 'starts_at' => now(), 'status' => 'Active', 'reason' => 'Synthetic reassignment', 'assigned_by' => 1]);
+        $new = DB::table('teacher_assignments')->insertGetId(['teacher_user_id' => $profile->id, 'class_offering_id' => $scope['class_offering_id'], 'cohort_id' => $scope['cohort_id'], 'subject_offering_id' => $scope['subject_offering_id'], 'starts_at' => now(), 'status' => 'Active', 'reason' => 'Synthetic reassignment', 'assigned_by' => 1]);
         $this->get('/teacher/classes/'.$this->assignment.'/roster')->assertForbidden();
         $this->get('/teacher/classes/'.$new.'/roster')->assertForbidden();
         $this->actingAs($other)->withSession(['staff_auth_version' => 1]);

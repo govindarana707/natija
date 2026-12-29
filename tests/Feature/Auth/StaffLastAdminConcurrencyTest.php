@@ -6,9 +6,9 @@ use App\Models\SchoolProfile;
 use App\Models\User;
 use App\Services\Staff\StaffAccounts;
 use Illuminate\Support\Facades\DB;
-use Tests\Support\StaffLifecycleTestCase;
+use Tests\Support\CombinedStaffLifecycleTestCase;
 
-class StaffLastAdminConcurrencyTest extends StaffLifecycleTestCase
+class StaffLastAdminConcurrencyTest extends CombinedStaffLifecycleTestCase
 {
     public function test_competing_admin_disables_serialize_on_the_school_row_and_preserve_one_active_admin(): void
     {

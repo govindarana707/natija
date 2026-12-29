@@ -6,11 +6,10 @@ use App\Models\MarksBatch;
 use App\Models\MarksEntry;
 use App\Models\MarksSubmission;
 use App\Models\SubmittedMark;
-use App\Models\Teacher;
 use App\Models\TeacherAssignment;
-use App\Models\User;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
+use Tests\Support\CombinedTeacherFixtures;
 use Tests\Support\MarksWorkflowTestCase;
 
 class MarksSubmissionTest extends MarksWorkflowTestCase
@@ -72,9 +71,9 @@ class MarksSubmissionTest extends MarksWorkflowTestCase
         [$original,$assignment] = $this->assignedTeacher();
         $this->post($this->marksUrl(true), $this->draft(['theory_mark' => '20.00', 'practical_mark' => '10.00']))->assertRedirect();
         $assignment->forceFill(['status' => 'Ended', 'ends_at' => now()])->save();
-        $replacement = User::forceCreate(['name' => 'Synthetic Replacement', 'username' => 'replacement.teacher', 'password' => 'synthetic-password', 'role' => 'Teacher', 'status' => 'Active', 'auth_version' => 1, 'must_change_password' => false]);
-        $teacher = Teacher::forceCreate($assignment->teacher->only(['full_name', 'gender', 'dob', 'phone', 'address', 'qualification', 'designation', 'joining_date']) + ['teacher_code' => 'TCH0002', 'user_id' => $replacement->id]);
-        TeacherAssignment::forceCreate(['teacher_id' => $teacher->id, 'class_offering_id' => $this->f['offering'], 'cohort_id' => $this->f['cohort'], 'subject_offering_id' => $this->f['subject'], 'starts_at' => now(), 'ends_at' => now()->addDay(), 'status' => 'Active', 'reason' => 'Synthetic replacement fixture', 'assigned_by' => $this->admin->id]);
+        $replacement = CombinedTeacherFixtures::account(['name' => 'Synthetic Replacement', 'username' => 'replacement.teacher', 'password' => 'synthetic-password', 'role' => 'Teacher', 'status' => 'Active', 'auth_version' => 1, 'must_change_password' => false]);
+        $teacher = CombinedTeacherFixtures::create($assignment->teacher->only(['full_name', 'gender', 'dob', 'phone', 'address', 'qualification', 'designation', 'joining_date']) + ['teacher_code' => 'TCH0002', 'user_id' => $replacement->id]);
+        TeacherAssignment::forceCreate(['teacher_user_id' => $teacher->id, 'class_offering_id' => $this->f['offering'], 'cohort_id' => $this->f['cohort'], 'subject_offering_id' => $this->f['subject'], 'starts_at' => now(), 'ends_at' => now()->addDay(), 'status' => 'Active', 'reason' => 'Synthetic replacement fixture', 'assigned_by' => $this->admin->id]);
         $this->actingAs($replacement)->withSession(['staff_auth_version' => 1]);
         $this->post($this->marksUrl(true), $this->draft(['theory_mark' => '30.00', 'practical_mark' => '10.00']))->assertRedirect();
         $entry = MarksEntry::sole();

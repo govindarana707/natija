@@ -11,6 +11,7 @@ use App\Services\Students\CorrectStudent;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
+use Tests\Support\CombinedTeacherFixtures;
 use Tests\Support\PublishedResultTestCase;
 
 class LookupMaintenanceTest extends PublishedResultTestCase
@@ -87,7 +88,7 @@ class LookupMaintenanceTest extends PublishedResultTestCase
         } catch (HttpExceptionInterface $e) {
             $this->assertSame(409, $e->getStatusCode());
         }
-        $this->admin->forceFill(['role' => 'Teacher'])->save();
+        CombinedTeacherFixtures::asTeacher($this->admin);
         $this->get('/admin/lookup-keys')->assertForbidden();
         $this->post('/admin/lookup-keys', $data)->assertForbidden();
     }

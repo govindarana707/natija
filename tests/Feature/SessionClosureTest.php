@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
+use Tests\Support\CombinedTeacherFixtures;
 use Tests\Support\ExaminationWorkflowTestCase;
 
 class SessionClosureTest extends ExaminationWorkflowTestCase
@@ -20,7 +21,7 @@ class SessionClosureTest extends ExaminationWorkflowTestCase
         DB::table('enrollments')->where('id', $this->f['enrollment'])->update(['status' => 'Completed', 'ends_on' => '2027-04-13']);
         $this->post($url, $data)->assertConflict();
         $this->assertDatabaseHas('academic_sessions', ['id' => $id, 'status' => 'Active']);
-        $this->admin->forceFill(['role' => 'Teacher'])->save();
+        CombinedTeacherFixtures::asTeacher($this->admin);
         $this->post($url, $data)->assertForbidden();
     }
 

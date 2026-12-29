@@ -11,6 +11,7 @@ use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 use Symfony\Component\Process\Process;
+use Tests\Support\CombinedTeacherFixtures;
 use Tests\Support\PublishedResultTestCase;
 
 class EnrollmentLifecycleTest extends PublishedResultTestCase
@@ -176,7 +177,7 @@ class EnrollmentLifecycleTest extends PublishedResultTestCase
         $this->assertDatabaseCount('roll_allocations', 2);
         $this->assertSame(2, Enrollment::where('session_id', $nextSession)->where('status', 'Pending')->count());
         $this->post('/admin/enrollment-lifecycle/preview', array_replace($data, ['entries' => array_merge($rows, $rows)]))->assertSessionHasErrors();
-        $this->admin->forceFill(['role' => 'Teacher'])->save();
+        CombinedTeacherFixtures::asTeacher($this->admin);
         $this->post('/admin/enrollment-lifecycle/preview', $data)->assertForbidden();
     }
 

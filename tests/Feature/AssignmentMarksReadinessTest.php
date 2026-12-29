@@ -5,12 +5,11 @@ namespace Tests\Feature;
 use App\Models\MarksBatch;
 use App\Models\MarksEntry;
 use App\Models\MarksSubmission;
-use App\Models\Teacher;
 use App\Models\TeacherAssignment;
-use App\Models\User;
 use App\Services\Teachers\AssignmentLifecycle;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
+use Tests\Support\CombinedTeacherFixtures;
 use Tests\Support\MarksWorkflowTestCase;
 
 class AssignmentMarksReadinessTest extends MarksWorkflowTestCase
@@ -19,8 +18,8 @@ class AssignmentMarksReadinessTest extends MarksWorkflowTestCase
     {
         DB::table('academic_sessions')->where('id', $this->f['session'])->update(['status' => 'Active']);
         [$user,$assignment] = $this->assignedTeacher();
-        $replacement = User::forceCreate(['name' => 'Synthetic Replacement', 'username' => 'next.teacher', 'password' => 'synthetic-password', 'role' => 'Teacher', 'status' => 'Active', 'must_change_password' => false, 'auth_version' => 1]);
-        $teacher = Teacher::forceCreate($assignment->teacher->only(['full_name', 'gender', 'dob', 'phone', 'address', 'qualification', 'designation', 'joining_date']) + ['teacher_code' => 'TCH0002', 'user_id' => $replacement->id]);
+        $replacement = CombinedTeacherFixtures::account(['name' => 'Synthetic Replacement', 'username' => 'next.teacher', 'password' => 'synthetic-password', 'role' => 'Teacher', 'status' => 'Active', 'must_change_password' => false, 'auth_version' => 1]);
+        $teacher = CombinedTeacherFixtures::create($assignment->teacher->only(['full_name', 'gender', 'dob', 'phone', 'address', 'qualification', 'designation', 'joining_date']) + ['teacher_code' => 'TCH0002', 'user_id' => $replacement->id]);
 
         return [$user, $assignment, $replacement, $teacher];
     }
@@ -29,10 +28,10 @@ class AssignmentMarksReadinessTest extends MarksWorkflowTestCase
     {
         $data = ['action' => $action, 'expected_updated_at' => $row->updated_at->format('Y-m-d H:i:s.u'), 'reason' => 'Explicit synthetic handoff', 'confirmed' => 1];
         if ($replacement) {
-            $data['replacement_teacher_id'] = $replacement;
+            $data['replacement_teacher_user_id'] = $replacement;
         }
 
-return $data;
+        return $data;
     }
 
     private function admin(): void
@@ -79,7 +78,7 @@ return $data;
         $this->admin();
         $this->post($this->url($row), $this->data($row))->assertRedirect();
         $this->assertDatabaseHas('marks_batches', ['exam_subject_id' => $subject, 'status' => 'Pending']);
-        $row2 = TeacherAssignment::forceCreate($row->only(['teacher_id', 'class_offering_id', 'cohort_id', 'subject_offering_id', 'reason', 'assigned_by']) + ['status' => 'Active', 'starts_at' => now()->subSecond(), 'ends_at' => now()->addDay()]);
+        $row2 = TeacherAssignment::forceCreate($row->only(['teacher_user_id', 'class_offering_id', 'cohort_id', 'subject_offering_id', 'reason', 'assigned_by']) + ['status' => 'Active', 'starts_at' => now()->subSecond(), 'ends_at' => now()->addDay()]);
         DB::table('result_runs')->insert(['exam_class_id' => $this->f['class'], 'run_no' => 1, 'source_revision' => 1, 'configuration_revision' => 1, 'roster_revision' => 1, 'grading_policy_id' => DB::table('exam_classes')->where('id', $this->f['class'])->value('grading_policy_id'), 'calculation_version' => 'synthetic-v1', 'request_key' => '00000000-0000-4000-8000-000000000001', 'school_snapshot' => '{}', 'policy_snapshot' => '{}', 'input_manifest' => '{}', 'processed_by' => $this->admin->id]);
         $this->postJson($this->url($row2), $this->data($row2))->assertConflict();
         $this->assertSame('Active', $row2->fresh()->status);
@@ -113,7 +112,7 @@ return $data;
         $this->assertSame('Active', $row->fresh()->status);
         $this->assertDatabaseCount('teacher_assignments', 1);
         DB::unprepared('DROP TRIGGER reject_assignment_handoff_audit');
-        $this->post($this->url($row), $this->data($row,'reassign',$teacher->id))->assertRedirect();
-        $this->postJson($this->url($row),$this->data($row,'reassign',$teacher->id))->assertConflict();
+        $this->post($this->url($row), $this->data($row, 'reassign', $teacher->id))->assertRedirect();
+        $this->postJson($this->url($row), $this->data($row, 'reassign', $teacher->id))->assertConflict();
     }
 }

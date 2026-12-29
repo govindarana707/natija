@@ -2,11 +2,10 @@
 
 namespace Tests\Feature;
 
-use App\Models\Teacher;
 use App\Models\TeacherAssignment;
-use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
+use Tests\Support\CombinedTeacherFixtures;
 use Tests\Support\ExaminationWorkflowTestCase;
 
 class TeacherExaminationsTest extends ExaminationWorkflowTestCase
@@ -15,9 +14,9 @@ class TeacherExaminationsTest extends ExaminationWorkflowTestCase
     {
         $this->finalizeRoster();
         $this->travelTo(CarbonImmutable::parse('2026-07-05', 'UTC'));
-        $account = User::forceCreate(['name' => 'Synthetic Teacher', 'username' => 'scope.teacher', 'password' => 'synthetic-password', 'role' => 'Teacher', 'status' => 'Active', 'must_change_password' => false, 'auth_version' => 1]);
-        $teacher = Teacher::forceCreate(['teacher_code' => 'TCH0001', 'user_id' => $account->id, 'full_name' => 'Synthetic Educator', 'gender' => 'Test', 'dob' => '1990-01-01', 'phone' => '000', 'address' => 'Private teacher address', 'qualification' => 'Test', 'designation' => 'Teacher', 'joining_date' => '2025-01-01']);
-        $assignment = TeacherAssignment::forceCreate(['teacher_id' => $teacher->id, 'class_offering_id' => $this->f['offering'], 'cohort_id' => $this->f['cohort'], 'subject_offering_id' => $this->f['subject'], 'starts_at' => '2026-05-01', 'ends_at' => '2026-08-01', 'status' => 'Active', 'reason' => 'Private assignment reason', 'assigned_by' => $this->admin->id]);
+        $account = CombinedTeacherFixtures::account(['name' => 'Synthetic Teacher', 'username' => 'scope.teacher', 'password' => 'synthetic-password', 'role' => 'Teacher', 'status' => 'Active', 'must_change_password' => false, 'auth_version' => 1]);
+        $teacher = CombinedTeacherFixtures::create(['teacher_code' => 'TCH0001', 'user_id' => $account->id, 'full_name' => 'Synthetic Educator', 'gender' => 'Test', 'dob' => '1990-01-01', 'phone' => '000', 'address' => 'Private teacher address', 'qualification' => 'Test', 'designation' => 'Teacher', 'joining_date' => '2025-01-01']);
+        $assignment = TeacherAssignment::forceCreate(['teacher_user_id' => $teacher->id, 'class_offering_id' => $this->f['offering'], 'cohort_id' => $this->f['cohort'], 'subject_offering_id' => $this->f['subject'], 'starts_at' => '2026-05-01', 'ends_at' => '2026-08-01', 'status' => 'Active', 'reason' => 'Private assignment reason', 'assigned_by' => $this->admin->id]);
         $this->actingAs($account)->withSession(['staff_auth_version' => 1]);
         $this->get('/teacher/examinations')->assertOk()->assertSee('EXM000001')->assertDontSee('Private assignment reason');
         $url = '/teacher/examinations/'.$assignment->id.'/subjects/'.$this->f['examSubject'].'/roster';
@@ -52,8 +51,7 @@ class TeacherExaminationsTest extends ExaminationWorkflowTestCase
     public function test_cross_subject_teacher_and_admin_direct_access_are_denied(): void
     {
         $this->get('/teacher/examinations')->assertForbidden();
-        $this->admin->role = 'Teacher';
-        $this->admin->save();
+        CombinedTeacherFixtures::asTeacher($this->admin);
         $this->get('/teacher/examinations')->assertOk()->assertSee('No examinations in your current assignment scope.');
         $this->get('/teacher/examinations/1/subjects/'.$this->f['examSubject'].'/roster')->assertForbidden();
         $this->getJson('/teacher/examinations?session_id[]=1')->assertUnprocessable();

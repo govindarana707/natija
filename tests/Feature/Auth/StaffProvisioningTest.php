@@ -11,9 +11,10 @@ use App\Services\Staff\StaffAccounts;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
-use Tests\Support\StaffLifecycleTestCase;
+use Tests\Support\CombinedStaffLifecycleTestCase;
+use Tests\Support\CombinedTeacherFixtures;
 
-class StaffProvisioningTest extends StaffLifecycleTestCase
+class StaffProvisioningTest extends CombinedStaffLifecycleTestCase
 {
     protected function setUp(): void
     {
@@ -28,7 +29,7 @@ class StaffProvisioningTest extends StaffLifecycleTestCase
 
     private function teacher(): Teacher
     {
-        return Teacher::forceCreate([
+        return CombinedTeacherFixtures::create([
             'teacher_code' => 'TCH0001', 'full_name' => 'Synthetic Teacher', 'gender' => 'Test label',
             'dob' => '1990-01-01', 'phone' => '0000000000', 'email' => 'contact@example.test',
             'address' => 'Test Address', 'qualification' => 'Test qualification', 'designation' => 'Test teacher', 'joining_date' => '2025-01-01',
@@ -83,22 +84,28 @@ class StaffProvisioningTest extends StaffLifecycleTestCase
         $this->travelBack();
     }
 
-    public function test_teacher_account_reuses_one_profile_and_does_not_register_contact_email(): void
+    public function test_teacher_registration_creates_one_combined_identity_and_keeps_contact_email_private(): void
     {
         $actor = $this->account();
-        $teacher = $this->teacher();
         $this->signIn($actor);
-        $this->post('/staff/accounts', $this->data(['role' => 'Teacher', 'teacher_id' => $teacher->id, 'email' => '']))->assertOk();
-        $target = $teacher->fresh()->user;
+        $response = $this->post('/admin/teachers', ['full_name' => 'Synthetic Teacher', 'gender' => 'Synthetic', 'dob' => '1990-01-01', 'phone' => '000', 'email' => 'profile@example.test', 'address' => 'Synthetic address', 'qualification' => 'Synthetic degree', 'designation' => 'Teacher', 'joining_date' => '2025-01-01', 'username' => 'combined.teacher'])->assertOk();
+        $plain = $this->plain($response);
+        $teacher = Teacher::sole();
+        $target = $teacher->user;
         $this->assertSame('Teacher', $target->role);
         $this->assertSame($teacher->full_name, $target->name);
         $this->assertNull($target->email);
+        $this->assertSame('profile@example.test', $teacher->email);
+        $this->assertTrue(Hash::check($plain, $target->password));
+        $this->assertTrue($target->must_change_password);
+        $this->assertTrue($target->temporary_password_expires_at->greaterThan(now()));
+        $this->assertStringNotContainsString($plain, json_encode(session()->all()).json_encode(DB::table('audit_events')->get()));
         $this->post('/staff/accounts', $this->data(['username' => 'another.teacher', 'role' => 'Teacher', 'teacher_id' => $teacher->id, 'email' => null]))->assertSessionHasErrors('teacher_id');
         $this->post('/staff/accounts', $this->data(['username' => 'another.admin', 'teacher_id' => $teacher->id, 'email' => null]))->assertSessionHasErrors('teacher_id');
         $this->post('/staff/accounts', $this->data(['role' => 'Student', 'username' => 'student.account']))->assertSessionHasErrors('role');
         $this->post('/staff/accounts', $this->data(['role' => ['Admin', 'Teacher'], 'username' => 'invalid.role']))->assertSessionHasErrors('role');
         $this->assertSame(2, User::count());
-        $this->assertSame(1, AuditEvent::count());
+        $this->assertSame(2, AuditEvent::count());
     }
 
     public function test_normalized_duplicate_usernames_emails_and_username_spaces_are_rejected(): void
@@ -192,11 +199,11 @@ class StaffProvisioningTest extends StaffLifecycleTestCase
         $this->post('/staff/accounts/'.$actor->id.'/status', ['status' => 'Disabled'])->assertForbidden();
         $this->post('/logout');
         $this->get('/staff/accounts')->assertRedirect('/login');
-        $actor->forceFill(['role' => 'Admin'])->save();
-        $this->signIn($actor);
-        $actor->forceFill(['auth_version' => 2])->save();
+        $stale = $this->account(['username' => 'stale.admin', 'email' => null]);
+        $this->signIn($stale);
+        $stale->forceFill(['auth_version' => 2])->save();
         $this->post('/staff/accounts', $this->data())->assertRedirect('/login');
-        $this->assertSame(1, User::count());
+        $this->assertSame(2, User::count());
         $this->assertSame(0, AuditEvent::count());
     }
 
@@ -223,13 +230,11 @@ class StaffProvisioningTest extends StaffLifecycleTestCase
     {
         $actor = $this->account();
         $this->signIn($actor);
-        $target = $this->account(['username' => 'unlinked.teacher', 'email' => null, 'role' => 'Teacher', 'status' => 'Disabled']);
-        $this->post('/staff/accounts/'.$target->id.'/status', ['status' => 'Active'])->assertSessionHasErrors('account');
-        $this->assertSame('Disabled', $target->fresh()->status);
+        $this->rejected(fn () => DB::table('users')->insert(['username' => 'unlinked.teacher', 'name' => 'Synthetic', 'password' => 'synthetic-not-a-credential', 'role' => 'Teacher', 'status' => 'Disabled']), 3819, 'ck_users_teacher_profile');
         // The isolated singleton has no dependents here. Do not invent a school row in the service.
         SchoolProfile::whereKey(1)->delete();
         $this->post('/staff/accounts', $this->data())->assertSessionHasErrors('account');
-        $this->assertSame(2, User::count());
+        $this->assertSame(1, User::count());
         $this->assertSame(0, AuditEvent::count());
     }
 }

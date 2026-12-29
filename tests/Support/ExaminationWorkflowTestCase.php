@@ -32,6 +32,8 @@ abstract class ExaminationWorkflowTestCase extends MarksDatabaseTestCase
         $student = $this->student();
         $enrollment = DB::table('enrollments')->insertGetId($this->enrollmentRow($session, $offering, $cohort, $student, $this->admin->id) + ['status' => 'Active']);
         $this->f = compact('session', 'offering', 'cohort', 'exam', 'class', 'subject', 'examSubject', 'student', 'enrollment');
+        $this->migrateFile('2026_12_29_010000_merge_teacher_profiles_into_users.php');
+        $this->migrateFile('2026_12_29_010100_retire_legacy_teachers.php');
     }
 
     protected function workflowUrl(string $operation = 'roster'): string

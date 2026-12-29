@@ -302,7 +302,10 @@ class FoundationTest extends TestCase
     {
         $this->migrateFoundation();
         $user = User::forceCreate($this->row('users'));
-        $teacher = Teacher::forceCreate($this->row('teachers') + ['user_id' => $user->id]);
+        DB::table('teachers')->insert($this->row('teachers') + ['user_id' => $user->id]);
+        $this->migrateFile('2026_12_29_010000_merge_teacher_profiles_into_users.php');
+        $this->migrateFile('2026_12_29_010100_retire_legacy_teachers.php');
+        $teacher = Teacher::findOrFail($user->id);
         $this->assertTrue($user->teacher->is($teacher));
         $this->assertTrue($teacher->user->is($user));
         $this->assertInstanceOf(CarbonImmutable::class, $teacher->dob);
@@ -334,8 +337,8 @@ class FoundationTest extends TestCase
                 $this->assertFalse($model->isFillable($field));
             }
         }
-        DB::table('users')->insert(array_replace($this->row('users'), ['username' => 'no-email-1', 'email' => null]));
-        DB::table('users')->insert(array_replace($this->row('users'), ['username' => 'no-email-2', 'email' => null]));
+        DB::table('users')->insert(array_replace($this->row('users'), ['username' => 'no-email-1', 'email' => null, 'role' => 'Admin']));
+        DB::table('users')->insert(array_replace($this->row('users'), ['username' => 'no-email-2', 'email' => null, 'role' => 'Admin']));
         $this->assertSame(3, User::count());
         $factoryUser = User::factory()->create();
         $this->assertSame('Admin', $factoryUser->role);

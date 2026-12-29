@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\ResultAccessGrant;
 use App\Services\Results\ResultDocument;
 use Illuminate\Support\Facades\DB;
+use Tests\Support\CombinedTeacherFixtures;
 use Tests\Support\PublishedResultTestCase;
 
 class MarksheetPdfTest extends PublishedResultTestCase
@@ -41,7 +42,7 @@ class MarksheetPdfTest extends PublishedResultTestCase
         $this->withSession(['staff_auth_version' => 1]);
         $this->post('/admin/results/publication', $this->publicationPayload($run, ['action' => 'withdraw']))->assertRedirect();
         $this->get('/results/pdf')->assertNotFound();
-        $this->admin->forceFill(['role' => 'Teacher'])->save();
+        CombinedTeacherFixtures::asTeacher($this->admin);
         $this->get('/admin/marksheets/'.$result->id.'/pdf')->assertForbidden();
     }
 }

@@ -7,6 +7,7 @@ use App\Services\Examinations\ExaminationRoster;
 use App\Services\Examinations\ExaminationScheduling;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
+use Tests\Support\CombinedTeacherFixtures;
 use Tests\Support\ExaminationWorkflowTestCase;
 
 class PreliminarySchedulingTest extends ExaminationWorkflowTestCase
@@ -51,7 +52,7 @@ class PreliminarySchedulingTest extends ExaminationWorkflowTestCase
         $this->post($this->workflowUrl(), $this->rosterPayload('finalize'))->assertRedirect();
         $this->assertDatabaseCount('participant_subjects', 2);
         $this->post($this->workflowUrl('schedule'), array_replace($this->slot($second, '10:00:00', '11:00:00', 1), ['expected_revision' => 1]))->assertConflict();
-        $this->admin->forceFill(['role' => 'Teacher'])->save();
+        CombinedTeacherFixtures::asTeacher($this->admin);
         $this->post($this->workflowUrl('schedule'), $this->slot($second, '10:00:00', '11:00:00', 1))->assertForbidden();
     }
 

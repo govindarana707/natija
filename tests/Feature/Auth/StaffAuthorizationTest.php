@@ -5,15 +5,15 @@ namespace Tests\Feature\Auth;
 use App\Http\Middleware\EnsureStaffSession;
 use App\Models\AuditEvent;
 use App\Models\SchoolProfile;
-use App\Models\Teacher;
 use App\Models\User;
 use App\Services\Staff\StaffAccounts;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Route;
-use Tests\Support\StaffLifecycleTestCase;
+use Tests\Support\CombinedStaffLifecycleTestCase;
+use Tests\Support\CombinedTeacherFixtures;
 
-class StaffAuthorizationTest extends StaffLifecycleTestCase
+class StaffAuthorizationTest extends CombinedStaffLifecycleTestCase
 {
     protected function setUp(): void
     {
@@ -24,7 +24,7 @@ class StaffAuthorizationTest extends StaffLifecycleTestCase
     private function teacherAccount(): User
     {
         $user = $this->account(['username' => 'test.teacher', 'email' => null, 'role' => 'Teacher']);
-        Teacher::forceCreate([
+        CombinedTeacherFixtures::create([
             'user_id' => $user->id, 'teacher_code' => 'TCH0001', 'full_name' => 'Synthetic Teacher', 'gender' => 'Test label',
             'dob' => '1990-01-01', 'phone' => '0000000000', 'email' => 'contact@example.test', 'address' => 'Test Address',
             'qualification' => 'Test qualification', 'designation' => 'Test teacher', 'joining_date' => '2025-01-01',
@@ -104,7 +104,7 @@ class StaffAuthorizationTest extends StaffLifecycleTestCase
         $this->signIn($actor);
         $before = $target->getAttributes();
         // Simulate an identity change after the request loaded its principal; this is not a role-change workflow.
-        User::whereKey($actor->id)->update(['role' => 'Teacher']);
+        User::whereKey($actor->id)->update(['role' => 'Teacher'] + CombinedTeacherFixtures::profile(['teacher_code' => 'TCH0099']));
         try {
             app(StaffAccounts::class)->reset($actor->id, 1, $target->id);
             $this->fail('A stale role must not authorize a reset.');

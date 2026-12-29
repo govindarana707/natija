@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\ResultRun;
 use App\Models\StudentResult;
 use Illuminate\Support\Facades\DB;
+use Tests\Support\CombinedTeacherFixtures;
 use Tests\Support\ResultWorkflowTestCase;
 
 class ResultVerificationTest extends ResultWorkflowTestCase
@@ -51,8 +52,7 @@ class ResultVerificationTest extends ResultWorkflowTestCase
         DB::table('exam_classes')->where('id', $this->f['class'])->increment('source_revision');
         $this->postJson('/admin/results/'.$run->id.'/verify', $this->verification())->assertConflict();
         $this->assertNull($run->fresh()->verified_at);
-        $this->admin->role = 'Teacher';
-        $this->admin->save();
+        CombinedTeacherFixtures::asTeacher($this->admin);
         $this->postJson('/admin/results/'.$run->id.'/verify', $this->verification())->assertForbidden();
     }
 

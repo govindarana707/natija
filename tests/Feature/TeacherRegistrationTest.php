@@ -10,9 +10,10 @@ use App\Models\User;
 use App\Services\Teachers\RegisterTeacher;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
-use Tests\Support\AcademicDatabaseTestCase;
+use Tests\Support\CombinedStaffLifecycleTestCase;
+use Tests\Support\CombinedTeacherFixtures;
 
-class TeacherRegistrationTest extends AcademicDatabaseTestCase
+class TeacherRegistrationTest extends CombinedStaffLifecycleTestCase
 {
     protected User $admin;
 
@@ -32,38 +33,40 @@ class TeacherRegistrationTest extends AcademicDatabaseTestCase
 
     private function input(array $changes = []): array
     {
-        return array_replace(['full_name' => 'Synthetic Teacher', 'gender' => 'Owner supplied label', 'dob' => '1990-01-01', 'phone' => '00000', 'address' => 'Synthetic Address', 'qualification' => 'Synthetic qualification', 'designation' => 'Teacher', 'joining_date' => '2025-01-01'], $changes);
+        return array_replace(['username' => 'registered.teacher', 'full_name' => 'Synthetic Teacher', 'gender' => 'Owner supplied label', 'dob' => '1990-01-01', 'phone' => '00000', 'address' => 'Synthetic Address', 'qualification' => 'Synthetic qualification', 'designation' => 'Teacher', 'joining_date' => '2025-01-01'], $changes);
     }
 
-    public function test_registration_issues_permanent_teacher_id_without_account_or_assignment(): void
+    public function test_registration_issues_permanent_teacher_code_with_account_and_no_assignment(): void
     {
         $this->get('/admin/teachers/create')->assertOk()->assertSee('Register Teacher');
-        $this->post('/admin/teachers', $this->input(['email' => 'CONTACT@EXAMPLE.TEST', 'full_name' => "  Synthetic E\u{0301}ducator  "]))->assertRedirect();
+        $this->post('/admin/teachers', $this->input(['email' => 'CONTACT@EXAMPLE.TEST', 'full_name' => "  Synthetic E\u{0301}ducator  "]))->assertOk()->assertHeader('Pragma', 'no-cache');
         $teacher = Teacher::sole();
         $this->assertSame('TCH0001', $teacher->teacher_code);
         $this->assertSame("Synthetic \u{00c9}ducator", $teacher->full_name);
         $this->assertSame('contact@example.test', $teacher->email);
-        $this->assertNull($teacher->user_id);
+        $this->assertSame($teacher->id, $teacher->user_id);
+        $this->assertTrue($teacher->user->must_change_password);
+        $this->assertNull($teacher->user->email);
         $this->assertNull($teacher->photo_path);
         $this->assertSame('Active', $teacher->employment_status);
-        $this->assertDatabaseCount('users', 1);
+        $this->assertDatabaseCount('users', 2);
         $this->assertDatabaseCount('teacher_assignments', 0);
         $this->assertDatabaseHas('identifier_sequences', ['kind' => 'Teacher', 'scope_key' => 'global', 'next_number' => 2]);
-        $this->assertDatabaseHas('audit_events', ['entity_type' => 'Teacher', 'actor_id' => $this->admin->id, 'action' => 'teacher.registered']);
-        $audit = AuditEvent::sole();
+        $this->assertDatabaseHas('audit_events', ['entity_type' => 'User', 'actor_id' => $this->admin->id, 'action' => 'teacher.registered']);
+        $audit = AuditEvent::where('action', 'teacher.registered')->sole();
         $this->assertArrayNotHasKey('dob', $audit->after_data);
         $this->assertArrayNotHasKey('phone', $audit->after_data);
         $this->assertArrayNotHasKey('password', $audit->after_data);
-        $this->patch('/admin/teachers/'.$teacher->id, ['teacher_code' => 'TCH9999'])->assertStatus(405);
-        $this->get('/admin/teachers/'.$teacher->id)->assertOk()->assertSee('No linked staff account')->assertSee('No assignments recorded.');
+        $this->patch('/admin/teachers/'.$teacher->teacher_code, ['teacher_code' => 'TCH9999'])->assertStatus(405);
+        $this->get('/admin/teachers/'.$teacher->teacher_code)->assertOk()->assertSee('Teacher / Active')->assertSee('No assignments recorded.');
     }
 
     public function test_required_date_optional_and_forbidden_fields_are_validated(): void
     {
-        foreach ([['full_name' => ''], ['gender' => ['forged']], ['phone' => str_repeat('x', 31)], ['dob' => '2026-02-30'], ['dob' => '2026-01-01'], ['joining_date' => '0000-01-01'], ['email' => 'invalid'], ['teacher_code' => 'TCH0009'], ['user_id' => 1], ['employment_status' => 'Retired'], ['photo_path' => 'private/forged'], ['password' => 'forged'], ['username' => 'forged']] as $change) {
+        foreach ([['full_name' => ''], ['gender' => ['forged']], ['phone' => str_repeat('x', 31)], ['dob' => '2026-02-30'], ['dob' => '2026-01-01'], ['joining_date' => '0000-01-01'], ['email' => 'invalid'], ['teacher_code' => 'TCH0009'], ['user_id' => 1], ['employment_status' => 'Retired'], ['photo_path' => 'private/forged'], ['password' => 'forged'], ['username' => 'bad user'], ['legacy_teacher_id' => 7]] as $change) {
             $this->postJson('/admin/teachers', $this->input($change))->assertUnprocessable();
         }
-        $this->assertDatabaseCount('teachers', 0);
+        $this->assertSame(0, Teacher::count());
         $this->assertDatabaseCount('identifier_sequences', 0);
         $this->assertDatabaseCount('audit_events', 0);
         $this->from('/admin/teachers/create')->post('/admin/teachers', $this->input(['qualification' => '']))->assertSessionHasErrors('qualification', null, 'teacherRegistration');
@@ -79,16 +82,16 @@ class TeacherRegistrationTest extends AcademicDatabaseTestCase
         } catch (QueryException $e) {
             $this->assertStringContainsString('Synthetic teacher audit failure', $e->getMessage());
         }
-        $this->assertDatabaseCount('teachers', 0);
+        $this->assertSame(0, Teacher::count());
         $this->assertDatabaseCount('identifier_sequences', 0);
         DB::unprepared('DROP TRIGGER reject_teacher_audit');
-        Teacher::forceCreate($this->input() + ['teacher_code' => 'TCH0001']);
+        CombinedTeacherFixtures::create($this->input() + ['teacher_code' => 'TCH0001']);
         $this->postJson('/admin/teachers', $this->input())->assertUnprocessable();
         IdentifierSequence::forceCreate(['kind' => 'Teacher', 'scope_key' => 'global', 'next_number' => 1]);
         $this->postJson('/admin/teachers', $this->input())->assertUnprocessable();
         IdentifierSequence::query()->update(['next_number' => 10000]);
         $this->postJson('/admin/teachers', $this->input())->assertUnprocessable();
-        $this->assertDatabaseCount('teachers', 1);
+        $this->assertSame(1, Teacher::count());
         $this->assertDatabaseCount('audit_events', 0);
     }
 
@@ -107,15 +110,16 @@ class TeacherRegistrationTest extends AcademicDatabaseTestCase
         } finally {
             $pdo->rollBack();
         }
-        $this->assertDatabaseCount('teachers', 0);
-        $this->post('/admin/teachers', $this->input())->assertRedirect();
-        $this->post('/admin/teachers', $this->input())->assertRedirect();
+        $this->assertSame(0, Teacher::count());
+        $this->post('/admin/teachers', $this->input())->assertOk();
+        $this->post('/admin/teachers', $this->input(['username' => 'second.teacher']))->assertOk();
         $this->assertSame(['TCH0001', 'TCH0002'], Teacher::orderBy('id')->pluck('teacher_code')->all());
-        $this->admin->role = 'Teacher';
-        $this->admin->save();
+        $teacherActor = Teacher::firstOrFail()->user;
+        $teacherActor->forceFill(['must_change_password' => false, 'temporary_password_expires_at' => null])->save();
+        $this->actingAs($teacherActor)->withSession(['staff_auth_version' => 1]);
         $this->postJson('/admin/teachers', $this->input())->assertForbidden();
         $this->get('/admin/teachers/create')->assertForbidden();
-        $this->assertDatabaseCount('teachers', 2);
+        $this->assertSame(2, Teacher::count());
     }
 
     public function test_disabled_revoked_and_first_login_accounts_cannot_register(): void
@@ -126,7 +130,7 @@ class TeacherRegistrationTest extends AcademicDatabaseTestCase
             $this->actingAs($this->admin)->withSession(['staff_auth_version' => 1]);
             $this->post('/admin/teachers', $this->input())->assertRedirect(isset($change['must_change_password']) ? '/staff/password-change-required' : '/login');
         }
-        $this->assertDatabaseCount('teachers', 0);
+        $this->assertSame(0, Teacher::count());
         $this->assertDatabaseCount('identifier_sequences', 0);
         $this->assertDatabaseCount('audit_events', 0);
     }

@@ -7,12 +7,14 @@ use Tests\Support\TeacherManagementTestCase;
 
 class TeacherProfileTest extends TeacherManagementTestCase
 {
+    protected bool $completeTeacherSchema = true;
+
     private User $teacherAccount;
 
     protected function setUp(): void
     {
         parent::setUp();
-        $this->teacherAccount = User::forceCreate(['name' => 'Synthetic Account', 'username' => 'profile.teacher', 'email' => 'registered@example.test', 'password' => 'synthetic-secret', 'remember_token' => 'PRIVATE-REMEMBER', 'role' => 'Teacher', 'status' => 'Active', 'auth_version' => 1, 'must_change_password' => false]);
+        $this->teacherAccount = $this->account(['name' => 'Synthetic Account', 'username' => 'profile.teacher', 'email' => 'registered@example.test', 'password' => 'synthetic-secret', 'remember_token' => 'PRIVATE-REMEMBER', 'role' => 'Teacher', 'status' => 'Active', 'auth_version' => 1, 'must_change_password' => false]);
         $this->officialTeacher('TCH0001', ['user_id' => $this->teacherAccount->id, 'email' => 'official@example.test']);
         $this->actingAs($this->teacherAccount)->withSession(['staff_auth_version' => 1]);
     }
@@ -56,8 +58,7 @@ class TeacherProfileTest extends TeacherManagementTestCase
         $this->get('/teacher/profile')->assertRedirect('/login');
         $this->actingAs($this->admin)->withSession(['staff_auth_version' => 1]);
         $this->get('/teacher/profile')->assertForbidden();
-        $this->admin->forceFill(['role' => 'Teacher'])->save();
-        $this->get('/teacher/profile')->assertForbidden();
+        $this->rejected(fn () => $this->admin->forceFill(['role' => 'Teacher'])->save(), 3819, 'ck_users_teacher_profile');
     }
 
     public function test_account_settings_navigation_preserves_real_password_destination(): void

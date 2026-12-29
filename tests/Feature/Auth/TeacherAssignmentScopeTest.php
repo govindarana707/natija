@@ -12,9 +12,10 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Route;
-use Tests\Support\StaffLifecycleTestCase;
+use Tests\Support\CombinedStaffLifecycleTestCase;
+use Tests\Support\CombinedTeacherFixtures;
 
-class TeacherAssignmentScopeTest extends StaffLifecycleTestCase
+class TeacherAssignmentScopeTest extends CombinedStaffLifecycleTestCase
 {
     private User $admin;
 
@@ -84,14 +85,14 @@ class TeacherAssignmentScopeTest extends StaffLifecycleTestCase
 
     private function profile(User $user, string $code): Teacher
     {
-        return Teacher::forceCreate(['user_id' => $user->id, 'teacher_code' => $code, 'full_name' => 'Synthetic Teacher',
+        return CombinedTeacherFixtures::create(['user_id' => $user->id, 'teacher_code' => $code, 'full_name' => 'Synthetic Teacher',
             'gender' => 'Test label', 'dob' => '1990-01-01', 'phone' => '0000000000', 'address' => 'Test Address',
             'qualification' => 'Test qualification', 'designation' => 'Test teacher', 'joining_date' => '2025-01-01']);
     }
 
     private function assign(Teacher $teacher, array $context): TeacherAssignment
     {
-        return TeacherAssignment::forceCreate(['teacher_id' => $teacher->id, 'class_offering_id' => $context['class_offering_id'],
+        return TeacherAssignment::forceCreate(['teacher_user_id' => $teacher->id, 'class_offering_id' => $context['class_offering_id'],
             'cohort_id' => $context['cohort_id'], 'subject_offering_id' => $context['subject_offering_id'],
             'starts_at' => $this->instant->subHour(), 'status' => 'Active', 'reason' => 'Synthetic assignment', 'assigned_by' => $this->admin->id])->fresh();
     }
@@ -131,7 +132,7 @@ class TeacherAssignmentScopeTest extends StaffLifecycleTestCase
         $this->assertScope($this->owner, $foreignScope, []);
         $this->assertScope($this->other, $foreignScope, [$this->otherAssignment->id]);
         $forged = clone $this->otherAssignment;
-        $forged->teacher_id = $this->teacher->id;
+        $forged->teacher_user_id = $this->teacher->id;
         $forged->cohort_id = $this->assignment->cohort_id;
         $this->assertFalse(Gate::forUser($this->owner)->allows('view', [$forged, $this->context]));
     }
@@ -143,7 +144,7 @@ class TeacherAssignmentScopeTest extends StaffLifecycleTestCase
             unset($missing[$key]);
             $this->assertScope($this->owner, $missing, []);
         }
-        foreach ([null, [], 'invalid', false, array_replace($this->context, ['teacher_id' => $this->otherTeacher->id])] as $invalid) {
+        foreach ([null, [], 'invalid', false, array_replace($this->context, ['teacher_user_id' => $this->otherTeacher->id])] as $invalid) {
             $this->assertScope($this->owner, $invalid, []);
         }
         foreach ([0, -1, true, 1.0, [], '1 OR 1=1', '999999999999999999999999999', 999999] as $id) {
@@ -182,10 +183,9 @@ class TeacherAssignmentScopeTest extends StaffLifecycleTestCase
     public function test_link_and_live_account_checks_do_not_trust_cached_profiles_or_principals(): void
     {
         $this->owner->load('teacher');
-        DB::table('teachers')->where('id', $this->teacher->id)->update(['user_id' => null]);
-        $this->assertScope($this->owner, $this->context, []);
-        DB::table('teachers')->where('id', $this->teacher->id)->update(['user_id' => $this->owner->id]);
-        foreach ([['status' => 'Disabled'], ['role' => 'Admin'], ['auth_version' => 2],
+        $this->rejected(fn () => DB::table('users')->where('id', $this->owner->id)->update(['teacher_code' => null]), 1644, 'Teacher identity is immutable');
+        $this->rejected(fn () => DB::table('users')->where('id', $this->owner->id)->update(['role' => 'Admin']), 1644, 'Teacher identity is immutable');
+        foreach ([['status' => 'Disabled'], ['auth_version' => 2],
             ['must_change_password' => 1, 'temporary_password_expires_at' => $this->instant->addDay()->format('Y-m-d H:i:s.u')]] as $change) {
             DB::table('users')->where('id', $this->owner->id)->update($change);
             $this->assertScope($this->owner, $this->context, []);
@@ -220,7 +220,7 @@ class TeacherAssignmentScopeTest extends StaffLifecycleTestCase
         $this->assertScope($this->owner, $this->context, []);
         $this->assertScope($this->other, $this->context, [$replacement->id]);
         $historical = $this->assignment->fresh();
-        foreach (['id', 'teacher_id', 'assigned_by', 'starts_at', 'reason'] as $field) {
+        foreach (['id', 'teacher_user_id', 'assigned_by', 'starts_at', 'reason'] as $field) {
             $this->assertSame($original[$field], $historical->getRawOriginal($field));
         }
         $this->assertSame('Ended', $historical->status);
@@ -248,7 +248,7 @@ class TeacherAssignmentScopeTest extends StaffLifecycleTestCase
         $this->signIn($this->owner);
         $this->get($url)->assertNoContent();
         $this->get('/_assignment-scope/'.$this->assignment->id)->assertForbidden();
-        $foreign = array_replace($this->context, ['cohort_id' => $this->cohortB, 'section_id' => $this->sectionB, 'teacher_id' => $this->otherTeacher->id]);
+        $foreign = array_replace($this->context, ['cohort_id' => $this->cohortB, 'section_id' => $this->sectionB, 'teacher_user_id' => $this->otherTeacher->id]);
         $this->get('/_assignment-scope/'.$this->otherAssignment->id.'?'.http_build_query($foreign))->assertForbidden();
         $this->withSession(['staff_auth_version' => 0]);
         $this->get($url)->assertRedirect('/login');

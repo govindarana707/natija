@@ -3,11 +3,11 @@
 namespace Tests\Feature\Database;
 
 use App\Models\IdentifierSequence;
-use App\Models\TeacherAssignment;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Tests\Support\AcademicDatabaseTestCase;
+use Tests\Support\LegacyTeacherAssignment as TeacherAssignment;
 
 class AcademicAssignmentsTest extends AcademicDatabaseTestCase
 {

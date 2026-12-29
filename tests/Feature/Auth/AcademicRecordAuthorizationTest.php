@@ -23,9 +23,10 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Route;
-use Tests\Support\StaffLifecycleTestCase;
+use Tests\Support\CombinedStaffLifecycleTestCase;
+use Tests\Support\CombinedTeacherFixtures;
 
-class AcademicRecordAuthorizationTest extends StaffLifecycleTestCase
+class AcademicRecordAuthorizationTest extends CombinedStaffLifecycleTestCase
 {
     private User $admin;
 
@@ -97,14 +98,14 @@ class AcademicRecordAuthorizationTest extends StaffLifecycleTestCase
 
     private function profile(User $user, string $code): Teacher
     {
-        return Teacher::forceCreate(['user_id' => $user->id, 'teacher_code' => $code, 'full_name' => 'Synthetic Teacher', 'gender' => 'Test label',
+        return CombinedTeacherFixtures::create(['user_id' => $user->id, 'teacher_code' => $code, 'full_name' => 'Synthetic Teacher', 'gender' => 'Test label',
             'dob' => '1990-01-01', 'phone' => '0000000000', 'email' => 'official@example.test', 'address' => 'Private synthetic address',
             'qualification' => 'Test qualification', 'designation' => 'Test teacher', 'joining_date' => '2025-01-01', 'photo_path' => 'private/teacher-photo.png']);
     }
 
     private function assign(Teacher $teacher, array $scope): TeacherAssignment
     {
-        return TeacherAssignment::forceCreate(['teacher_id' => $teacher->id, 'class_offering_id' => $scope['class_offering_id'], 'cohort_id' => $scope['cohort_id'],
+        return TeacherAssignment::forceCreate(['teacher_user_id' => $teacher->id, 'class_offering_id' => $scope['class_offering_id'], 'cohort_id' => $scope['cohort_id'],
             'subject_offering_id' => $scope['subject_offering_id'], 'starts_at' => now()->subHour(), 'status' => 'Active', 'reason' => 'Synthetic assignment', 'assigned_by' => $this->admin->id]);
     }
 
@@ -165,7 +166,7 @@ class AcademicRecordAuthorizationTest extends StaffLifecycleTestCase
         $cohortB = DB::table('cohorts')->insertGetId(['class_offering_id' => $this->scope['class_offering_id'], 'section_id' => $sectionB]);
         foreach ([['session_id' => $this->foreignScope['session_id']], ['class_offering_id' => $this->foreignScope['class_offering_id']],
             ['cohort_id' => $cohortB], ['section_id' => $sectionB], ['subject_offering_id' => $this->foreignScope['subject_offering_id']],
-            ['teacher_id' => $this->otherProfile->id]] as $change) {
+            ['teacher_user_id' => $this->otherProfile->id]] as $change) {
             foreach (array_keys($this->academicFields()) as $resource) {
                 $scope = array_replace($this->scope, $change);
                 $this->assertSame(0, AcademicRecordReads::query($resource, $this->owner, $scope)->count());
@@ -199,9 +200,9 @@ class AcademicRecordAuthorizationTest extends StaffLifecycleTestCase
         $this->assignment->forceFill(['status' => 'Ended'])->save();
         $this->assertTrue(Gate::forUser($this->owner)->allows('view', [$this->profile]));
         $this->assertFalse(Gate::forUser($this->owner)->allows('view', [$this->otherProfile]));
-        $this->assertSame([$this->profile->id], AcademicRecordReads::query(Teacher::class, $this->owner)->pluck('teachers.id')->all());
+        $this->assertSame([$this->profile->id], AcademicRecordReads::query(Teacher::class, $this->owner)->pluck('users.id')->all());
         $row = AcademicRecordReads::query(Teacher::class, $this->owner)->with('user')
-            ->addSelect(['teachers.photo_path', 'teachers.user_id'])->firstOrFail();
+            ->addSelect(['users.photo_path', 'users.id as user_id', 'users.password', 'users.auth_version', 'users.remember_token'])->firstOrFail();
         $this->assertTrue($row->relationLoaded('user'));
         $payload = $row->toArray();
         foreach (['user', 'user_id', 'photo_path', 'password', 'auth_version', 'remember_token'] as $field) {
@@ -230,7 +231,8 @@ class AcademicRecordAuthorizationTest extends StaffLifecycleTestCase
         $forgedAdmin = clone $this->owner;
         $forgedAdmin->role = 'Admin';
         $this->assertSame(0, AcademicRecordReads::query(Student::class, $forgedAdmin)->count());
-        DB::table('teachers')->where('id', $this->profile->id)->update(['user_id' => null]);
+        $this->rejected(fn () => DB::table('users')->where('id', $this->profile->id)->update(['teacher_code' => null]), 1644, 'Teacher identity is immutable');
+        DB::table('users')->where('id', $this->owner->id)->update(['status' => 'Disabled']);
         $this->assertSame(0, AcademicRecordReads::query(Teacher::class, $this->owner)->count());
         $this->assertSame(0, AcademicRecordReads::query(Subject::class, $this->owner, $this->scope)->count());
     }
@@ -257,10 +259,10 @@ class AcademicRecordAuthorizationTest extends StaffLifecycleTestCase
 
             return AcademicRecordReads::query(Teacher::class, $request->user())->findOrFail($teacher->getKey());
         })->middleware(['web', 'auth', EnsureStaffSession::class, EnsureStaffRole::class.':Teacher']);
-        $url = '/_record-read/teachers/'.$this->profile->id;
+        $url = '/_record-read/teachers/'.$this->profile->teacher_code;
         $this->signIn($this->owner);
         $this->getJson($url)->assertOk()->assertJsonMissingPath('user_id')->assertJsonMissingPath('photo_path')->assertJsonMissingPath('user');
-        $this->get('/_record-read/teachers/'.$this->otherProfile->id)->assertForbidden();
+        $this->get('/_record-read/teachers/'.$this->otherProfile->teacher_code)->assertForbidden();
         $this->withSession(['staff_auth_version' => 0]);
         $this->get($url)->assertRedirect('/login');
         $this->owner->forceFill(['must_change_password' => true, 'temporary_password_expires_at' => now()->addDay()])->save();

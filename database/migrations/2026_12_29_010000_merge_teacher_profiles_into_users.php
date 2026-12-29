@@ -4,6 +4,7 @@ use Database\Support\TeacherIdentityConsolidation;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 require_once __DIR__.'/../support/TeacherIdentityConsolidation.php';
 
@@ -48,7 +49,7 @@ return new class extends Migration
             if ($db->table('teachers')->exists() && $db->getSchemaBuilder()->hasTable('audit_events')) {
                 $db->table('audit_events')->insert([
                     'actor_kind' => 'System', 'action' => 'ds03.teacher_profiles_merged', 'entity_type' => 'Schema',
-                    'correlation_id' => (string) \Illuminate\Support\Str::uuid(),
+                    'correlation_id' => (string) Str::uuid(),
                     'reason' => 'Owner-authorized DS03 Teacher/User consolidation; existing account credentials retained.',
                     'after_data' => json_encode(['profiles' => $db->table('teachers')->count()], JSON_THROW_ON_ERROR),
                 ]);

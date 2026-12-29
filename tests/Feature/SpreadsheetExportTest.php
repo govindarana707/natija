@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use Illuminate\Support\Facades\DB;
 use PhpOffice\PhpSpreadsheet\Reader\Xlsx;
+use Tests\Support\CombinedTeacherFixtures;
 use Tests\Support\PublishedResultTestCase;
 
 class SpreadsheetExportTest extends PublishedResultTestCase
@@ -46,7 +47,7 @@ class SpreadsheetExportTest extends PublishedResultTestCase
         $this->post('/admin/results/publication', $this->publicationPayload($run, ['action' => 'withdraw']))->assertRedirect();
         $historical = $this->rows($this->get('/admin/exports/results?exam_class_id='.$class.'&run_id='.$run->id));
         $this->assertStringStartsWith('UNPUBLISHED', $historical[1][11]);
-        $this->admin->forceFill(['role' => 'Teacher'])->save();
+        CombinedTeacherFixtures::asTeacher($this->admin);
         $this->get('/admin/exports/students')->assertForbidden();
         $this->get('/teacher/exports/results?exam_class_id='.$class)->assertNotFound();
         $this->get('/teacher/exports/students?assignment_id=999')->assertForbidden();

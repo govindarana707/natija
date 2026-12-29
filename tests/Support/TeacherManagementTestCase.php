@@ -6,8 +6,11 @@ use App\Models\SchoolProfile;
 use App\Models\Teacher;
 use App\Models\User;
 
-abstract class TeacherManagementTestCase extends AcademicDatabaseTestCase
+abstract class TeacherManagementTestCase extends CombinedStaffLifecycleTestCase
 {
+    // Keep this module's original minimal academic schema: absent marks storage fails closed.
+    protected bool $completeTeacherSchema = false;
+
     protected User $admin;
 
     protected function setUp(): void
@@ -24,6 +27,6 @@ abstract class TeacherManagementTestCase extends AcademicDatabaseTestCase
 
     protected function officialTeacher(string $code = 'TCH0001', array $changes = []): Teacher
     {
-        return Teacher::forceCreate(array_replace(['teacher_code' => $code, 'full_name' => 'Synthetic Educator', 'gender' => 'Test label', 'dob' => '1990-01-01', 'phone' => '00000', 'address' => 'Synthetic Address', 'qualification' => 'Synthetic Degree', 'designation' => 'Teacher', 'joining_date' => '2025-01-01', 'photo_path' => 'private/never-expose'], $changes));
+        return CombinedTeacherFixtures::create(array_replace(['teacher_code' => $code, 'full_name' => 'Synthetic Educator', 'gender' => 'Test label', 'dob' => '1990-01-01', 'phone' => '00000', 'address' => 'Synthetic Address', 'qualification' => 'Synthetic Degree', 'designation' => 'Teacher', 'joining_date' => '2025-01-01', 'photo_path' => 'private/never-expose'], $changes));
     }
 }

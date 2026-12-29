@@ -7,6 +7,7 @@ use App\Models\Publication;
 use App\Services\Results\PublicationService;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
+use Tests\Support\CombinedTeacherFixtures;
 use Tests\Support\PublishedResultTestCase;
 
 class ResultPublicationTest extends PublishedResultTestCase
@@ -70,7 +71,7 @@ class ResultPublicationTest extends PublishedResultTestCase
         $this->assertDatabaseCount('publications', 0);
         DB::table('exam_classes')->where('id', $this->f['class'])->increment('source_revision');
         $this->postJson('/admin/results/publication', $this->publicationPayload($run))->assertConflict();
-        $this->admin->forceFill(['role' => 'Teacher'])->save();
+        CombinedTeacherFixtures::asTeacher($this->admin);
         $this->postJson('/admin/results/publication', $this->publicationPayload($run))->assertForbidden();
     }
 }

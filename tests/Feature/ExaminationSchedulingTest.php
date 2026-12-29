@@ -8,6 +8,7 @@ use App\Models\ParticipantSubject;
 use App\Services\Examinations\ExaminationScheduling;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
+use Tests\Support\CombinedTeacherFixtures;
 use Tests\Support\ExaminationWorkflowTestCase;
 
 class ExaminationSchedulingTest extends ExaminationWorkflowTestCase
@@ -64,7 +65,7 @@ class ExaminationSchedulingTest extends ExaminationWorkflowTestCase
         DB::unprepared("CREATE TRIGGER reject_schedule_audit BEFORE INSERT ON audit_events FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Synthetic schedule audit failure'");
         $this->postJson($this->workflowUrl('schedule'), $this->payload())->assertStatus(500);
         $this->assertDatabaseCount('exam_schedules', 0);
-        $this->admin->forceFill(['role' => 'Teacher'])->save();
+        CombinedTeacherFixtures::asTeacher($this->admin);
         $this->postJson($this->workflowUrl('schedule'), $this->payload())->assertForbidden();
     }
 }

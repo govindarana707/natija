@@ -14,7 +14,7 @@ class TeacherRosterController extends Controller
     private function guard(Request $request): array
     {
         abort_unless(app()->environment(['local', 'testing']), 404);
-        abort_unless(Teacher::where('user_id', $request->user()->id)->exists(), 403);
+        abort_unless(Teacher::whereKey($request->user()->id)->exists(), 403);
 
         return ['school' => SchoolProfile::find(1)?->name ?? 'NATIJA', 'year' => AcademicSession::where('status', 'Active')->value('label') ?? 'Not set'];
     }

@@ -31,7 +31,7 @@ try {
     }
     app(LookupIndex::class)->keys();
     $before = [];
-    foreach (['users', 'school_profile', 'students', 'academic_sessions', 'classes', 'subjects', 'teachers'] as $table) {
+    foreach (['users', 'school_profile', 'students', 'academic_sessions', 'classes', 'subjects'] as $table) {
         $before[$table] = DB::table($table)->count();
     }
     DB::transaction(function () {
@@ -87,13 +87,13 @@ try {
         }
         app(ProvisionInitialGradingPolicy::class)->provision($id, $v, 'Owner-approved fictional operational data provisioning');
         foreach ([['Sushila Sharma', 'Female', 'sushila.sharma'], ['Ramesh Thapa', 'Male', 'ramesh.thapa'], ['Anil Karki', 'Male', 'anil.karki'], ['Sunita Bhandari', 'Female', 'sunita.bhandari'], ['Prakash Adhikari', 'Male', 'prakash.adhikari']] as [$name,$gender,$slug]) {
-            if (Teacher::where('email', $slug.'@example.test')->exists()) {
+            if (Teacher::where('profile_email', $slug.'@example.test')->exists()) {
                 continue;
-            }app(RegisterTeacher::class)->register($id, $v, ['full_name' => $name, 'gender' => $gender, 'dob' => '1988-05-12', 'phone' => '0000000000', 'email' => $slug.'@example.test', 'address' => 'Dillibazar, Kathmandu', 'qualification' => 'Bachelor of Education', 'designation' => 'Subject Teacher', 'joining_date' => now('Asia/Kathmandu')->toDateString()]);
+            }throw new RuntimeException('Missing combined Teacher account; register through the authorized Admin Teacher form.');
         }
     }, 3);
     $after = [];
-    foreach (['users', 'school_profile', 'students', 'academic_sessions', 'classes', 'cohorts', 'subjects', 'subject_offerings', 'teachers', 'teacher_assignments', 'examinations', 'grading_policies'] as $t) {
+    foreach (['users', 'school_profile', 'students', 'academic_sessions', 'classes', 'cohorts', 'subjects', 'subject_offerings', 'teacher_assignments', 'examinations', 'grading_policies'] as $t) {
         $after[$t] = DB::table($t)->count();
     }echo json_encode(['before' => $before, 'after' => $after], JSON_PRETTY_PRINT),PHP_EOL;
 

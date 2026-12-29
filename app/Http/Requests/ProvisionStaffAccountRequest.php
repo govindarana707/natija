@@ -28,11 +28,11 @@ class ProvisionStaffAccountRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'role' => ['required', 'string', Rule::in(['Admin', 'Teacher'])],
+            'role' => ['required', 'string', Rule::in(['Admin'])],
             'name' => ['nullable', 'required_if:role,Admin', 'string', 'max:255'],
             'username' => ['required', 'string', 'regex:/\A[!-?A-~]{3,50}\z/', Rule::unique('users', 'username')],
             'email' => ['nullable', 'string', 'max:254', 'email:rfc', Rule::unique('users', 'email')],
-            'teacher_id' => ['nullable', 'prohibited_unless:role,Teacher', 'required_if:role,Teacher', 'integer', Rule::exists('teachers', 'id')->whereNull('user_id')],
+            'teacher_id' => ['prohibited'],
         ];
     }
 }

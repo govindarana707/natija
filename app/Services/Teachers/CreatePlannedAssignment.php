@@ -26,7 +26,7 @@ class CreatePlannedAssignment
             $actor = User::whereKey($actorId)->lockForUpdate()->first();
             abort_unless($actor && $actor->auth_version === $version, 403);
             Gate::forUser($actor)->authorize('create', TeacherAssignment::class);
-            $teacher = Teacher::whereKey($data['teacher_id'])->lockForUpdate()->firstOrFail();
+            $teacher = Teacher::whereKey($data['teacher_user_id'])->lockForUpdate()->firstOrFail();
             $sessionId = ClassOffering::whereKey($data['class_offering_id'])->value('session_id');
             $session = AcademicSession::whereKey($sessionId)->lockForUpdate()->firstOrFail();
             $offering = ClassOffering::whereKey($data['class_offering_id'])->lockForUpdate()->firstOrFail();
@@ -55,11 +55,11 @@ class CreatePlannedAssignment
                 throw ValidationException::withMessages(['assignment' => 'This teaching scope already has an overlapping responsibility interval.']);
             }
             $assignment = TeacherAssignment::forceCreate([
-                'teacher_id' => $teacher->id, 'class_offering_id' => $offering->id, 'cohort_id' => $cohort->id,
+                'teacher_user_id' => $teacher->id, 'class_offering_id' => $offering->id, 'cohort_id' => $cohort->id,
                 'subject_offering_id' => $subject->id, 'starts_at' => $start, 'ends_at' => $end,
                 'status' => 'Planned', 'reason' => $data['reason'], 'assigned_by' => $actor->id,
             ]);
-            AuditEvent::forceCreate(['actor_id' => $actor->id, 'actor_kind' => 'Staff', 'action' => 'teacher.assignment_planned', 'entity_type' => 'TeacherAssignment', 'entity_id' => $assignment->id, 'correlation_id' => (string) Str::uuid(), 'before_data' => null, 'after_data' => $assignment->only(['teacher_id', 'class_offering_id', 'cohort_id', 'subject_offering_id', 'starts_at', 'ends_at', 'status', 'reason']), 'occurred_at' => now()]);
+            AuditEvent::forceCreate(['actor_id' => $actor->id, 'actor_kind' => 'Staff', 'action' => 'teacher.assignment_planned', 'entity_type' => 'TeacherAssignment', 'entity_id' => $assignment->id, 'correlation_id' => (string) Str::uuid(), 'before_data' => null, 'after_data' => $assignment->only(['teacher_user_id', 'class_offering_id', 'cohort_id', 'subject_offering_id', 'starts_at', 'ends_at', 'status', 'reason']), 'occurred_at' => now()]);
 
             return $assignment;
         }, 3);

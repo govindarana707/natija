@@ -7,6 +7,8 @@ use App\Models\IdentifierSequence;
 use App\Models\SchoolProfile;
 use App\Models\Teacher;
 use App\Models\User;
+use App\Services\Staff\IssuedStaffCredential;
+use App\Services\Staff\StaffAccounts;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
@@ -19,9 +21,9 @@ class RegisterTeacher
         throw ValidationException::withMessages(['identity' => $message])->errorBag('teacherRegistration');
     }
 
-    public function register(int $actorId, int $version, array $data): Teacher
+    public function register(int $actorId, int $version, array $data): IssuedStaffCredential
     {
-        return DB::transaction(function () use ($actorId, $version, $data): Teacher {
+        return DB::transaction(function () use ($actorId, $version, $data): IssuedStaffCredential {
             abort_unless(SchoolProfile::whereKey(1)->lockForUpdate()->first(), 409, 'Configure the school first.');
             $actor = User::whereKey($actorId)->lockForUpdate()->first();
             abort_unless($actor && $actor->auth_version === $version, 403);
@@ -48,12 +50,16 @@ class RegisterTeacher
             if (! empty($values['email'])) {
                 $values['email'] = mb_strtolower($values['email']);
             }
-            $teacher = Teacher::forceCreate($values + ['teacher_code' => $code, 'employment_status' => 'Active'])->refresh();
+            $values['profile_email'] = $values['email'] ?? null;
+            unset($values['email']);
+            $issued = app(StaffAccounts::class)->provisionTeacher($actorId, $version,
+                ['name' => $values['full_name'], 'username' => $data['username'], 'email' => $data['login_email'] ?? null],
+                $values + ['teacher_code' => $code]);
             $sequence->next_number = $number + 1;
             $sequence->save();
-            AuditEvent::forceCreate(['actor_id' => $actor->id, 'actor_kind' => 'Staff', 'action' => 'teacher.registered', 'entity_type' => 'Teacher', 'entity_id' => $teacher->id, 'correlation_id' => (string) Str::uuid(), 'before_data' => null, 'after_data' => ['teacher_code' => $code, 'employment_status' => 'Active'], 'occurred_at' => now()]);
+            AuditEvent::forceCreate(['actor_id' => $actor->id, 'actor_kind' => 'Staff', 'action' => 'teacher.registered', 'entity_type' => 'User', 'entity_id' => $issued->user->id, 'correlation_id' => (string) Str::uuid(), 'before_data' => null, 'after_data' => ['teacher_code' => $code, 'employment_status' => 'Active'], 'occurred_at' => now()]);
 
-            return $teacher;
+            return $issued;
         }, 3);
     }
 }

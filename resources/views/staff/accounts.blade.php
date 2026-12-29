@@ -16,9 +16,9 @@
 </x-admin.panel>
 <x-admin.panel title="Add staff account" heading-id="add-staff-account-heading" class="mt-3">
     <form method="POST" action="{{ route('staff.accounts.store') }}">@csrf<div class="row g-3">
-        <div class="col-md-4"><label class="form-label" for="staff-role">Role</label><select class="form-select form-select-sm" id="staff-role" name="role"><option value="Admin" @selected(old('role') === 'Admin')>Admin</option><option value="Teacher" @selected(old('role') === 'Teacher')>Teacher</option></select></div>
+        <div class="col-md-4"><label class="form-label" for="staff-role">Role</label><select class="form-select form-select-sm" id="staff-role" name="role"><option value="Admin" @selected(old('role') === 'Admin')>Admin</option></select></div>
         <div class="col-md-4"><label class="form-label" for="staff-name">Admin display name</label><input class="form-control form-control-sm" id="staff-name" name="name" maxlength="255" value="{{ old('name') }}"></div>
-        <div class="col-md-4"><label class="form-label" for="staff-teacher">Teacher profile ID</label><input class="form-control form-control-sm" id="staff-teacher" name="teacher_id" type="number" min="1" value="{{ old('teacher_id') }}"><p class="small text-secondary">Teacher accounts require an existing unlinked database profile; its name is reused.</p></div>
+        <div class="col-md-4"><p class="small text-secondary">Create Teachers with their account through <a href="{{ route('admin.teachers.create') }}">Teacher registration</a>.</p></div>
         <div class="col-md-6"><label class="form-label" for="staff-username">Username</label><input class="form-control form-control-sm" id="staff-username" name="username" required maxlength="50" value="{{ old('username') }}"><p class="small text-secondary">3–50 ASCII characters, without spaces or @.</p></div>
         <div class="col-md-6"><label class="form-label" for="staff-email">Registered login email (optional)</label><input class="form-control form-control-sm" id="staff-email" name="email" type="email" maxlength="254" value="{{ old('email') }}"></div>
     </div><button class="btn btn-sm btn-primary" type="submit">Create account</button></form>

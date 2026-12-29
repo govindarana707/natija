@@ -26,15 +26,15 @@ class AssignmentLifecycle
             abort_unless($actor && $actor->auth_version === $version, 403);
             Gate::forUser($actor)->authorize('create', TeacherAssignment::class);
             $hint = TeacherAssignment::findOrFail($id);
-            $teachers = Teacher::whereIn('id', [$hint->teacher_id, $data['replacement_teacher_id'] ?? $hint->teacher_id])->orderBy('id')->lockForUpdate()->get()->keyBy('id');
-            $teacher = $teachers->get($hint->teacher_id);
+            $teachers = Teacher::whereIn('id', [$hint->teacher_user_id, $data['replacement_teacher_user_id'] ?? $hint->teacher_user_id])->orderBy('id')->lockForUpdate()->get()->keyBy('id');
+            $teacher = $teachers->get($hint->teacher_user_id);
             abort_unless($teacher, 409);
             $session = AcademicSession::whereKey(ClassOffering::whereKey($hint->class_offering_id)->value('session_id'))->lockForUpdate()->firstOrFail();
             $offering = ClassOffering::whereKey($hint->class_offering_id)->lockForUpdate()->firstOrFail();
             $cohort = Cohort::whereKey($hint->cohort_id)->where('class_offering_id', $offering->id)->lockForUpdate()->firstOrFail();
             $subject = SubjectOffering::whereKey($hint->subject_offering_id)->where('class_offering_id', $offering->id)->lockForUpdate()->firstOrFail();
             $row = TeacherAssignment::whereKey($id)->lockForUpdate()->firstOrFail();
-            abort_unless($row->only(['teacher_id', 'class_offering_id', 'cohort_id', 'subject_offering_id']) === $hint->only(['teacher_id', 'class_offering_id', 'cohort_id', 'subject_offering_id']), 409);
+            abort_unless($row->only(['teacher_user_id', 'class_offering_id', 'cohort_id', 'subject_offering_id']) === $hint->only(['teacher_user_id', 'class_offering_id', 'cohort_id', 'subject_offering_id']), 409);
             abort_unless($row->updated_at->format('Y-m-d H:i:s.u') === $data['expected_updated_at'], 409, 'Assignment changed. Refresh before retrying.');
             if (in_array($data['action'], ['end', 'reassign'], true)) {
                 app(AssignmentMarksReadiness::class)->check($row->class_offering_id, $row->cohort_id, $row->subject_offering_id, $data['action'] === 'end');
@@ -45,11 +45,11 @@ class AssignmentLifecycle
                     throw ValidationException::withMessages(['assignment' => 'Active academic scope and current session dates are required.']);
                 }
                 $replacement = null;
-                $before = $row->only(['status', 'ends_at', 'teacher_id']);
+                $before = $row->only(['status', 'ends_at', 'teacher_user_id']);
                 if ($data['action'] === 'reassign') {
-                    $next = $teachers->get((int) $data['replacement_teacher_id']);
+                    $next = $teachers->get((int) $data['replacement_teacher_user_id']);
                     if (! $next || $next->id === $teacher->id || $next->employment_status !== 'Active') {
-                        throw ValidationException::withMessages(['replacement_teacher_id' => 'Select a different Active replacement teacher.']);
+                        throw ValidationException::withMessages(['replacement_teacher_user_id' => 'Select a different Active replacement teacher.']);
                     }
                     $overlap = TeacherAssignment::where('cohort_id', $row->cohort_id)->where('subject_offering_id', $row->subject_offering_id)->whereKeyNot($row->id)->where('status', '<>', 'Cancelled')->where(fn ($q) => $q->whereNull('ends_at')->orWhere('ends_at', '>', $handoff));
                     if ($row->ends_at) {
@@ -59,7 +59,7 @@ class AssignmentLifecycle
                         throw ValidationException::withMessages(['assignment' => 'Another responsibility overlaps the handoff interval.']);
                     }
                     $replacement = new TeacherAssignment;
-                    $replacement->forceFill($row->only(['class_offering_id', 'cohort_id', 'subject_offering_id', 'ends_at']) + ['teacher_id' => $next->id, 'starts_at' => $handoff, 'status' => 'Active', 'reason' => $data['reason'], 'assigned_by' => $actor->id]);
+                    $replacement->forceFill($row->only(['class_offering_id', 'cohort_id', 'subject_offering_id', 'ends_at']) + ['teacher_user_id' => $next->id, 'starts_at' => $handoff, 'status' => 'Active', 'reason' => $data['reason'], 'assigned_by' => $actor->id]);
                 }
                 $row->forceFill(['status' => 'Ended', 'ends_at' => $handoff])->save();
                 $replacement?->save();

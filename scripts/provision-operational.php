@@ -90,14 +90,14 @@ try {
         foreach ($teachers as $code => $slug) {
             DB::transaction(function () use ($o, $cohort, $code, $slug, $a, $v) {
                 SchoolProfile::whereKey(1)->lockForUpdate()->firstOrFail();
-                $t = Teacher::where('email', $slug.'@example.test')->sole();
+                $t = Teacher::where('profile_email', $slug.'@example.test')->sole();
                 $so = $o->subjectOfferings()->whereHas('subject', fn ($q) => $q->where('code', $code))->sole();
-                $matches = TeacherAssignment::where('teacher_id', $t->id)->where('cohort_id', $cohort->id)->where('subject_offering_id', $so->id)->get();
+                $matches = TeacherAssignment::where('teacher_user_id', $t->id)->where('cohort_id', $cohort->id)->where('subject_offering_id', $so->id)->get();
                 if ($matches->count() > 1) {
                     throw new RuntimeException('Assignment ambiguity');
                 }$row = $matches->first();
                 if (! $row) {
-                    $row = app(CreatePlannedAssignment::class)->create($a, $v, ['teacher_id' => $t->id, 'class_offering_id' => $o->id, 'cohort_id' => $cohort->id, 'subject_offering_id' => $so->id, 'starts_at' => now('UTC')->addSeconds(2)->format('Y-m-d\TH:i:s'), 'ends_at' => null, 'reason' => 'Owner-approved fictional operational assignment']);
+                    $row = app(CreatePlannedAssignment::class)->create($a, $v, ['teacher_user_id' => $t->id, 'class_offering_id' => $o->id, 'cohort_id' => $cohort->id, 'subject_offering_id' => $so->id, 'starts_at' => now('UTC')->addSeconds(2)->format('Y-m-d\TH:i:s'), 'ends_at' => null, 'reason' => 'Owner-approved fictional operational assignment']);
                 }if ($row->status === 'Planned') {
                     $wait = now('UTC')->diffInMilliseconds($row->starts_at, false);
                     if ($wait > 5000) {
@@ -164,7 +164,7 @@ try {
         app(ExaminationLifecycle::class)->transition($a, $v, $exam->id, ['expected_revision' => $exam->fresh()->revision, 'target' => 'Scheduled', 'reason' => 'Owner-approved completed preparation', 'confirmed' => 1]);
     }
     $counts = [];
-    foreach (['students', 'enrollments', 'teachers', 'teacher_assignments', 'examinations', 'exam_classes', 'exam_subjects', 'exam_schedules', 'exam_participants', 'participant_symbols', 'participant_subjects'] as $t) {
+    foreach (['students', 'enrollments', 'teacher_assignments', 'examinations', 'exam_classes', 'exam_subjects', 'exam_schedules', 'exam_participants', 'participant_symbols', 'participant_subjects'] as $t) {
         $counts[$t] = DB::table($t)->count();
     }echo json_encode(['counts' => $counts, 'fictional_students' => count($students), 'exam_code' => $exam->code, 'exam_status' => $exam->fresh()->status, 'earliest_marks_entry_kathmandu' => $exam->starts_on->toDateString().' 12:45:00'], JSON_PRETTY_PRINT),PHP_EOL;
 

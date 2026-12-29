@@ -40,7 +40,7 @@ class MarksEntryService
             $hintCohort = MarksAccess::cohorts($actor, $hint)->whereKey($data['cohort_id'])->first();
             abort_unless($hintCohort, 403);
             if ($actor->role === 'Teacher') {
-                Teacher::where('user_id', $actor->id)->lockForUpdate()->firstOrFail();
+                Teacher::whereKey($actor->id)->lockForUpdate()->firstOrFail();
             }
             Student::whereIn('id', DB::table('exam_participants')->where('exam_class_id', $hint->exam_class_id)->where('cohort_id', $hintCohort->id)->select('student_id'))->orderBy('id')->lockForUpdate()->get(['id']);
             $session = AcademicSession::whereKey($hint->examClass->session_id)->lockForUpdate()->firstOrFail();

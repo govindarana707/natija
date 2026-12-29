@@ -14,7 +14,7 @@ $app->make(Kernel::class)->bootstrap();
 if (! $app->environment('local') || config('database.default') !== 'mysql' || config('database.connections.mysql.database') !== 'natija' || ! in_array(config('database.connections.mysql.host'), ['127.0.0.1', 'localhost', '::1'], true)) {
     throw new RuntimeException('Wrong target');
 }
-$tables = ['users', 'school_profile', 'classes', 'cohorts', 'subjects', 'subject_offerings', 'students', 'enrollments', 'teachers', 'teacher_assignments', 'examinations', 'exam_classes', 'exam_subjects', 'exam_schedules', 'exam_participants', 'participant_symbols', 'participant_subjects', 'marks_batches', 'student_results', 'result_runs', 'publications', 'audit_events'];
+$tables = ['users', 'school_profile', 'classes', 'cohorts', 'subjects', 'subject_offerings', 'students', 'enrollments', 'teacher_assignments', 'examinations', 'exam_classes', 'exam_subjects', 'exam_schedules', 'exam_participants', 'participant_symbols', 'participant_subjects', 'marks_batches', 'student_results', 'result_runs', 'publications', 'audit_events'];
 $before = [];
 foreach ($tables as $t) {
     $before[$t] = DB::table($t)->count();

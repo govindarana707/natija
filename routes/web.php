@@ -67,7 +67,7 @@ Route::get('/admin/students', [StudentController::class, 'index'])->middleware([
 Route::get('/admin/students/{student}', [StudentController::class, 'index'])->middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':Admin'])->whereNumber('student')->name('admin.students.show');
 
 Route::get('/admin/teachers', [TeacherController::class, 'index'])->middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':Admin'])->name('admin.teachers');
-Route::get('/admin/teachers/{teacher}', [TeacherController::class, 'index'])->whereNumber('teacher')->middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':Admin'])->name('admin.teachers.show');
+Route::get('/admin/teachers/{teacher}', [TeacherController::class, 'index'])->where('teacher', '(?:TCH[0-9]{4}|[0-9]+)')->middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':Admin'])->name('admin.teachers.show');
 
 Route::get('/admin/teacher-assignments/create', [TeacherAssignmentController::class, 'create'])->middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':Admin'])->name('admin.assignments.create');
 Route::post('/admin/teacher-assignments', [TeacherAssignmentController::class, 'store'])->middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':Admin'])->name('admin.assignments.store');

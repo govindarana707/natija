@@ -60,7 +60,7 @@ class AcademicRecordReads
         }
         $model = new $resource;
         $fields = self::FIELDS[$resource][$actor?->role === 'Admin' ? 'admin' : 'teacher'];
-        $query = $model->newQuery()->select(array_map(fn ($field) => $model->qualifyColumn($field), $fields ?: ['id']));
+        $query = $model->newQuery()->select(array_map(fn ($field) => $model->qualifyColumn($resource === Teacher::class && $field === 'email' ? 'profile_email' : $field), $fields ?: ['id']));
         // Restrict serialization as well as SQL projection; eager-loaded relations are not response fields.
         $query->afterQuery(function ($records) use ($fields) {
             if (is_iterable($records)) {
@@ -84,7 +84,7 @@ class AcademicRecordReads
         }
         if ($resource === Teacher::class) {
             return $scope === null
-                ? $query->where('teachers.user_id', $actor->getKey())->whereExists(self::currentActor($actor, 'Teacher')->selectRaw('1')->toBase())
+                ? $query->where('users.id', $actor->getKey())->whereExists(self::currentActor($actor, 'Teacher')->selectRaw('1')->toBase())
                 : $query->whereRaw('1 = 0');
         }
         $assignments = TeacherAssignment::query()->accessibleTo($actor, $scope);

@@ -24,7 +24,7 @@ class CreateTeacherAssignmentRequest extends FormRequest
     public function rules(): array
     {
         $rules = [];
-        foreach (['teacher_id', 'class_offering_id', 'cohort_id', 'subject_offering_id'] as $field) {
+        foreach (['teacher_user_id', 'class_offering_id', 'cohort_id', 'subject_offering_id'] as $field) {
             $rules[$field] = ['required', 'integer', 'min:1'];
         }
 

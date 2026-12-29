@@ -36,6 +36,9 @@ class User extends Authenticatable
     protected $hidden = [
         'password',
         'remember_token',
+        'legacy_teacher_id', 'teacher_code', 'full_name', 'gender', 'dob', 'phone', 'profile_email',
+        'address', 'qualification', 'designation', 'joining_date', 'photo_path', 'employment_status',
+        'teacher_created_at', 'teacher_updated_at',
     ];
 
     /**
@@ -55,6 +58,10 @@ class User extends Authenticatable
             'disabled_at' => 'immutable_datetime',
             'created_at' => 'immutable_datetime',
             'updated_at' => 'immutable_datetime',
+            'dob' => 'immutable_date',
+            'joining_date' => 'immutable_date',
+            'teacher_created_at' => 'immutable_datetime',
+            'teacher_updated_at' => 'immutable_datetime',
         ];
     }
 
@@ -66,6 +73,6 @@ class User extends Authenticatable
 
     public function teacher(): HasOne
     {
-        return $this->hasOne(Teacher::class);
+        return $this->hasOne(Teacher::class, 'id', 'id');
     }
 }

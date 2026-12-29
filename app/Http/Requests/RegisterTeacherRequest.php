@@ -5,6 +5,7 @@ namespace App\Http\Requests;
 use App\Models\Teacher;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
 
 class RegisterTeacherRequest extends FormRequest
@@ -16,7 +17,8 @@ class RegisterTeacherRequest extends FormRequest
         foreach (array_keys($this->rules()) as $field) {
             $value = $this->input($field);
             if (is_string($value)) {
-                $this->merge([$field => $field === 'email' ? mb_strtolower(\Normalizer::normalize(trim($value), \Normalizer::FORM_C)) : \Normalizer::normalize(trim($value), \Normalizer::FORM_C)]);
+                $normalized = \Normalizer::normalize(trim($value), \Normalizer::FORM_C);
+                $this->merge([$field => in_array($field, ['email', 'login_email', 'username'], true) ? mb_strtolower($normalized) : $normalized]);
             }
         }
     }
@@ -33,7 +35,9 @@ class RegisterTeacherRequest extends FormRequest
             $rules[$key] = ['required', 'string', 'max:'.$length, 'not_regex:/[\x00-\x1F\x7F]/u'];
         }
 
-        return $rules + ['dob' => ['required', 'date', 'date_format:Y-m-d', 'before_or_equal:joining_date'], 'joining_date' => ['required', 'date', 'date_format:Y-m-d'], 'email' => ['nullable', 'email', 'max:254']];
+        return $rules + ['dob' => ['required', 'date', 'date_format:Y-m-d', 'before_or_equal:joining_date'], 'joining_date' => ['required', 'date', 'date_format:Y-m-d'], 'email' => ['nullable', 'email', 'max:254'],
+            'username' => ['required', 'string', 'regex:/\A[!-?A-~]{3,50}\z/', Rule::unique('users', 'username')],
+            'login_email' => ['nullable', 'email:rfc', 'max:254', Rule::unique('users', 'email')]];
     }
 
     public function withValidator(Validator $validator): void

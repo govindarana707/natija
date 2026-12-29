@@ -12,12 +12,12 @@ class TeacherAssignment extends Model
 {
     protected $dateFormat = 'Y-m-d H:i:s.u';
 
-    protected $fillable = ['teacher_id', 'class_offering_id', 'cohort_id', 'subject_offering_id', 'starts_at', 'reason'];
+    protected $fillable = ['teacher_user_id', 'class_offering_id', 'cohort_id', 'subject_offering_id', 'starts_at', 'reason'];
 
     protected function casts(): array
     {
         return [
-            'teacher_id' => 'integer', 'class_offering_id' => 'integer', 'cohort_id' => 'integer', 'subject_offering_id' => 'integer',
+            'teacher_user_id' => 'integer', 'class_offering_id' => 'integer', 'cohort_id' => 'integer', 'subject_offering_id' => 'integer',
             'starts_at' => 'immutable_datetime', 'ends_at' => 'immutable_datetime', 'active_guard' => 'integer', 'assigned_by' => 'integer',
             'created_at' => 'immutable_datetime', 'updated_at' => 'immutable_datetime',
         ];
@@ -32,7 +32,8 @@ class TeacherAssignment extends Model
 
         return $query->whereRaw('CAST(teacher_assignments.status AS BINARY) = ?', ['Active'])->where('teacher_assignments.starts_at', '<=', $now)
             ->where(fn (Builder $dates) => $dates->whereNull('teacher_assignments.ends_at')->orWhere('teacher_assignments.ends_at', '>', $now))
-            ->whereHas('teacher', fn (Builder $teacher) => $teacher->where('user_id', $actor->getKey())->whereRaw('CAST(teachers.employment_status AS BINARY) = ?', ['Active'])->whereHas('user', fn (Builder $account) => $account->whereKey($actor->getKey())->whereRaw('CAST(users.role AS BINARY) = ?', ['Teacher'])->whereRaw('CAST(users.status AS BINARY) = ?', ['Active'])->where('must_change_password', 0)->where('auth_version', $actor->auth_version)));
+            ->where('teacher_assignments.teacher_user_id', $actor->getKey())
+            ->whereHas('teacher', fn (Builder $teacher) => $teacher->whereKey($actor->getKey())->whereRaw('CAST(users.employment_status AS BINARY) = ?', ['Active'])->whereRaw('CAST(users.status AS BINARY) = ?', ['Active'])->where('must_change_password', 0)->where('auth_version', $actor->auth_version));
     }
 
     public function scopeAccessibleTo(Builder $query, ?User $actor, mixed $scope = null): Builder
@@ -73,7 +74,7 @@ class TeacherAssignment extends Model
 
     public function teacher(): BelongsTo
     {
-        return $this->belongsTo(Teacher::class);
+        return $this->belongsTo(Teacher::class, 'teacher_user_id');
     }
 
     public function classOffering(): BelongsTo

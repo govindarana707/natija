@@ -3,7 +3,6 @@
 namespace App\Services\Staff;
 
 use App\Models\SchoolProfile;
-use App\Models\Teacher;
 use App\Models\User;
 use App\Rules\StaffPassword;
 use Illuminate\Database\QueryException;
@@ -44,27 +43,33 @@ class StaffAccounts
 
     public function provision(int $actorId, int $version, array $data): IssuedStaffCredential
     {
+        if (($data['role'] ?? null) !== 'Admin') {
+            throw ValidationException::withMessages(['role' => 'Register the Teacher and account together through Teacher registration.']);
+        }
+
+        return $this->createAccount($actorId, $version, $data, null);
+    }
+
+    public function provisionTeacher(int $actorId, int $version, array $data, array $profile): IssuedStaffCredential
+    {
+        $profile = array_intersect_key($profile, array_flip(['teacher_code', 'full_name', 'gender', 'dob', 'phone', 'profile_email', 'address', 'qualification', 'designation', 'joining_date']));
+        $profile += ['employment_status' => 'Active', 'teacher_created_at' => now(), 'teacher_updated_at' => now()];
+
+        return $this->createAccount($actorId, $version, array_replace($data, ['role' => 'Teacher']), $profile);
+    }
+
+    private function createAccount(int $actorId, int $version, array $data, ?array $profile): IssuedStaffCredential
+    {
         [$plain, $hash] = $this->temporaryPassword();
         try {
-            $user = DB::transaction(function () use ($actorId, $version, $data, $hash): User {
+            $user = DB::transaction(function () use ($actorId, $version, $data, $hash, $profile): User {
                 [$actor] = $this->lockScope($actorId, $version);
                 Gate::forUser($actor)->authorize('create', User::class);
-                $teacher = null;
-                if ($data['role'] === 'Teacher') {
-                    $teacher = Teacher::whereKey($data['teacher_id'])->lockForUpdate()->first();
-                    if (! $teacher || $teacher->user_id !== null) {
-                        throw ValidationException::withMessages(['teacher_id' => 'Choose an unlinked teacher profile.']);
-                    }
-                }
                 $user = User::forceCreate([
-                    'name' => $teacher?->full_name ?? $data['name'], 'username' => $data['username'], 'email' => $data['email'] ?? null,
+                    'name' => $data['name'], 'username' => $data['username'], 'email' => $data['email'] ?? null,
                     'password' => $hash, 'role' => $data['role'], 'status' => 'Active', 'must_change_password' => true,
                     'temporary_password_expires_at' => now()->addHours(24), 'auth_version' => 1,
-                ]);
-                if ($teacher) {
-                    $teacher->user_id = $user->id;
-                    $teacher->save();
-                }
+                ] + ($profile ?? []));
                 StaffAudit::record($actor, $user, 'staff.account_provisioned');
 
                 return $user->fresh();

@@ -1,6 +1,6 @@
 <?php
 
-// DS04 clean development baseline: schema only; no operational records or credentials.
+// DS05 clean development baseline: schema only; no operational records or credentials.
 return [
     'tables' => [
         'academic_sessions' => <<<'SQL'
@@ -86,23 +86,6 @@ CREATE TABLE `classes` (
   CONSTRAINT `ck_classes_name` CHECK (CHAR_LENGTH(TRIM(`name`))>0 AND CHAR_LENGTH(TRIM(`name_normalized`))>0)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci
 SQL,
-        'enrollment_subject_choices' => <<<'SQL'
-CREATE TABLE `enrollment_subject_choices` (
-  `id` bigint unsigned NOT NULL AUTO_INCREMENT,
-  `enrollment_id` bigint unsigned NOT NULL,
-  `class_id` bigint unsigned NOT NULL,
-  `subject_id` bigint unsigned NOT NULL,
-  `selected_at` datetime(6) NOT NULL,
-  `ended_at` datetime(6) DEFAULT NULL,
-  `active_guard` tinyint unsigned GENERATED ALWAYS AS (if((`ended_at` is null),1,NULL)) STORED,
-  `selected_by` bigint unsigned NOT NULL,
-  `created_at` datetime(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
-  `updated_at` datetime(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `uq_enrollment_subject_choices_1` (`enrollment_id`,`subject_id`,`active_guard`),
-  CONSTRAINT `ck_enrollment_subject_choices_dates` CHECK (((`ended_at` is null) or (`ended_at` >= `selected_at`)))
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci
-SQL,
         'enrollments' => <<<'SQL'
 CREATE TABLE `enrollments` (
   `id` bigint unsigned NOT NULL AUTO_INCREMENT,
@@ -110,13 +93,17 @@ CREATE TABLE `enrollments` (
   `session_id` bigint unsigned NOT NULL,
   `class_id` bigint unsigned NOT NULL,
   `section_label` varchar(40) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL DEFAULT '',
-  `roll_allocation_id` bigint unsigned DEFAULT NULL,
+  `roll_number` varchar(4) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `allocation_mode` varchar(10) NOT NULL,
+  `allocated_by` bigint unsigned NOT NULL,
+  `allocated_at` datetime(6) NOT NULL,
+  `roll_next_number` bigint unsigned DEFAULT NULL,
+  `anchor_guard` tinyint unsigned GENERATED ALWAYS AS (if(roll_next_number IS NULL,NULL,1)) STORED,
   `previous_enrollment_id` bigint unsigned DEFAULT NULL,
   `change_kind` varchar(12) NOT NULL DEFAULT 'Entry',
   `starts_on` date NOT NULL,
   `ends_on` date DEFAULT NULL,
   `status` varchar(15) NOT NULL DEFAULT 'Pending',
-  `active_student_id` bigint unsigned GENERATED ALWAYS AS (if((`status` = _utf8mb4'Active'),`student_id`,NULL)) STORED,
   `change_reason` varchar(500) NOT NULL,
   `confirmed_by` bigint unsigned NOT NULL,
   `confirmed_at` datetime(6) NOT NULL,
@@ -127,16 +114,20 @@ CREATE TABLE `enrollments` (
   UNIQUE KEY `uq_enrollments_2` (`id`,`class_id`),
   UNIQUE KEY `uq_enrollments_3` (`id`,`class_id`,`section_label`),
   UNIQUE KEY `uq_enrollments_4` (`id`,`student_id`,`class_id`,`section_label`),
-  UNIQUE KEY `uq_enrollments_1` (`session_id`,`active_student_id`),
-  KEY `enrollments_student_id_session_id_index` (`student_id`,`session_id`),
+  UNIQUE KEY `uq_enrollments_student_session` (`student_id`,`session_id`),
+  UNIQUE KEY `uq_enrollments_roll_scope` (`class_id`,`section_label`,`roll_number`),
+  UNIQUE KEY `uq_enrollments_counter_anchor` (`class_id`,`section_label`,`anchor_guard`),
+  CONSTRAINT `ck_enrollments_roll_format` CHECK (REGEXP_LIKE(roll_number,'^[1-9][0-9]{0,3}$','c')),
+  CONSTRAINT `ck_enrollments_allocation_mode` CHECK (allocation_mode IN ('Manual','Automatic')),
+  CONSTRAINT `ck_enrollments_counter` CHECK (roll_next_number IS NULL OR (roll_next_number BETWEEN 1 AND 10000 AND roll_next_number>CAST(roll_number AS UNSIGNED))),
   KEY `enrollments_cohort_id_status_index` (`class_id`,`section_label`,`status`),
   KEY `enrollments_previous_enrollment_id_index` (`previous_enrollment_id`),
   CONSTRAINT `ck_enrollments_active_dates` CHECK (((`status` <> _utf8mb4'Active') or (`ends_on` is null))),
-  CONSTRAINT `ck_enrollments_change_kind` CHECK ((`change_kind` in (_utf8mb4'Entry',_utf8mb4'Transfer',_utf8mb4'Promotion',_utf8mb4'Repeat',_utf8mb4'Reentry'))),
+  CONSTRAINT `ck_enrollments_change_kind` CHECK ((`change_kind` in (_utf8mb4'Entry',_utf8mb4'Promotion',_utf8mb4'Repeat'))),
   CONSTRAINT `ck_enrollments_dates` CHECK (((`ends_on` is null) or (`ends_on` >= `starts_on`))),
   CONSTRAINT `ck_enrollments_reason` CHECK ((char_length(trim(`change_reason`)) > 0)),
   CONSTRAINT `ck_enrollments_revision` CHECK ((`revision` >= 1)),
-  CONSTRAINT `ck_enrollments_status` CHECK ((`status` in (_utf8mb4'Pending',_utf8mb4'Active',_utf8mb4'Transferred',_utf8mb4'Promoted',_utf8mb4'Repeated',_utf8mb4'Graduated',_utf8mb4'Withdrawn',_utf8mb4'Completed',_utf8mb4'Cancelled'))),
+  CONSTRAINT `ck_enrollments_status` CHECK ((`status` in (_utf8mb4'Pending',_utf8mb4'Active',_utf8mb4'Promoted',_utf8mb4'Repeated',_utf8mb4'Graduated',_utf8mb4'Withdrawn',_utf8mb4'Completed',_utf8mb4'Cancelled'))),
   CONSTRAINT `ck_enrollments_terminal_dates` CHECK (((`status` in (_utf8mb4'Pending',_utf8mb4'Active')) or (`ends_on` is not null))),
   CONSTRAINT `ck_enrollments_section` CHECK (BINARY section_label=BINARY UPPER(TRIM(section_label)) AND NOT REGEXP_LIKE(section_label,'[[:cntrl:]]|  '))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci
@@ -186,8 +177,6 @@ CREATE TABLE `exam_participants` (
   `student_id` bigint unsigned NOT NULL,
   `created_at` datetime(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
   `updated_at` datetime(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
-  `optional_zero_confirmed_by` bigint unsigned DEFAULT NULL,
-  `optional_zero_confirmed_at` datetime(6) DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `uq_exam_participants_1` (`exam_id`,`student_id`),
   UNIQUE KEY `uq_exam_participants_2` (`id`,`exam_class_id`,`class_id`,`section_label`),
@@ -196,7 +185,6 @@ CREATE TABLE `exam_participants` (
   CONSTRAINT `ck_exam_participants_reason_revision` CHECK (((char_length(trim(`reason`)) > 0) and (`roster_revision` >= 1))),
   CONSTRAINT `ck_exam_participants_roll_snapshot` CHECK (((`roll_snapshot` is null) or regexp_like(`roll_snapshot`,_utf8mb4'^[1-9][0-9]{0,3}$',_utf8mb4'c'))),
   CONSTRAINT `ck_exam_participants_roster_status` CHECK ((`roster_status` in (_utf8mb4'Included',_utf8mb4'Excluded'))),
-  CONSTRAINT `ck_participants_optional_zero` CHECK (((`optional_zero_confirmed_by` is null) = (`optional_zero_confirmed_at` is null))),
   CONSTRAINT `ck_exam_participants_section` CHECK (BINARY section_label=BINARY UPPER(TRIM(section_label)) AND NOT REGEXP_LIKE(section_label,'[[:cntrl:]]|  '))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci
 SQL,
@@ -352,7 +340,7 @@ CREATE TABLE `identifier_sequences` (
   `updated_at` datetime(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
   PRIMARY KEY (`id`),
   UNIQUE KEY `uq_identifier_sequences_1` (`kind`,`scope_key`),
-  CONSTRAINT `ck_identifier_sequences_kind` CHECK ((`kind` in (_utf8mb4'Student',_utf8mb4'Teacher',_utf8mb4'Examination',_utf8mb4'Symbol',_utf8mb4'Roll'))),
+  CONSTRAINT `ck_identifier_sequences_kind` CHECK ((`kind` in (_utf8mb4'Student',_utf8mb4'Teacher',_utf8mb4'Examination',_utf8mb4'Symbol'))),
   CONSTRAINT `ck_identifier_sequences_positive` CHECK ((`next_number` >= 1))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci
 SQL,
@@ -513,7 +501,6 @@ CREATE TABLE `participant_subjects` (
   `class_id` bigint unsigned NOT NULL,
   `section_label` varchar(40) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL DEFAULT '',
   `exam_subject_id` bigint unsigned NOT NULL,
-  `choice_id` bigint unsigned DEFAULT NULL,
   `is_applicable` tinyint(1) NOT NULL DEFAULT '1',
   `reason` varchar(500) DEFAULT NULL,
   `created_at` datetime(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
@@ -658,27 +645,6 @@ CREATE TABLE `result_runs` (
   CONSTRAINT `ck_result_runs_verification_actor` CHECK (((`verified_by` is null) = (`verified_at` is null))),
   CONSTRAINT `ck_result_runs_verified_source` CHECK (((`verified_source_revision` is null) or (`verified_source_revision` = `source_revision`))),
   CONSTRAINT `ck_result_runs_versions` CHECK (((`run_no` >= 1) and (`source_revision` >= 1) and (`configuration_revision` >= 1) and (`roster_revision` >= 1)))
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci
-SQL,
-        'roll_allocations' => <<<'SQL'
-CREATE TABLE `roll_allocations` (
-  `id` bigint unsigned NOT NULL AUTO_INCREMENT,
-  `class_id` bigint unsigned NOT NULL,
-  `section_label` varchar(40) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL DEFAULT '',
-  `student_id` bigint unsigned NOT NULL,
-  `roll_number` varchar(4) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
-  `allocation_mode` varchar(10) NOT NULL,
-  `allocated_by` bigint unsigned NOT NULL,
-  `allocated_at` datetime(6) NOT NULL,
-  `created_at` datetime(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
-  `updated_at` datetime(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `uq_roll_allocations_1` (`class_id`,`section_label`,`roll_number`),
-  UNIQUE KEY `uq_roll_allocations_2` (`id`,`class_id`,`section_label`,`student_id`),
-  KEY `roll_allocations_student_id_cohort_id_index` (`student_id`,`class_id`,`section_label`),
-  CONSTRAINT `ck_roll_allocations_allocation_mode` CHECK ((`allocation_mode` in (_utf8mb4'Manual',_utf8mb4'Automatic'))),
-  CONSTRAINT `ck_roll_allocations_roll_format` CHECK (regexp_like(`roll_number`,_utf8mb4'^[1-9][0-9]{0,3}$',_utf8mb4'c')),
-  CONSTRAINT `ck_roll_allocations_section` CHECK (BINARY section_label=BINARY UPPER(TRIM(section_label)) AND NOT REGEXP_LIKE(section_label,'[[:cntrl:]]|  '))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci
 SQL,
         'school_profile' => <<<'SQL'
@@ -954,6 +920,9 @@ SQL,
     ],
     'foreign_keys' => [
         <<<'SQL'
+ALTER TABLE enrollments ADD CONSTRAINT fk_enrollments_allocator FOREIGN KEY (allocated_by) REFERENCES users(id) ON DELETE RESTRICT ON UPDATE RESTRICT
+SQL,
+        <<<'SQL'
 ALTER TABLE `audit_events` ADD CONSTRAINT `fk_audit_events_1` FOREIGN KEY (`actor_id`) REFERENCES `users` (`id`) ON DELETE RESTRICT ON UPDATE RESTRICT
 SQL,
         <<<'SQL'
@@ -963,15 +932,6 @@ SQL,
 ALTER TABLE classes ADD CONSTRAINT fk_classes_progression_exam FOREIGN KEY (progression_exam_class_id,id,session_id) REFERENCES exam_classes(id,class_id,session_id) ON DELETE RESTRICT ON UPDATE RESTRICT
 SQL,
         <<<'SQL'
-ALTER TABLE `enrollment_subject_choices` ADD CONSTRAINT `fk_enrollment_subject_choices_1` FOREIGN KEY (`enrollment_id`,`class_id`) REFERENCES `enrollments` (`id`,`class_id`) ON DELETE RESTRICT ON UPDATE RESTRICT
-SQL,
-        <<<'SQL'
-ALTER TABLE `enrollment_subject_choices` ADD CONSTRAINT `fk_enrollment_subject_choices_2` FOREIGN KEY (`subject_id`) REFERENCES `subjects` (`id`) ON DELETE RESTRICT ON UPDATE RESTRICT
-SQL,
-        <<<'SQL'
-ALTER TABLE `enrollment_subject_choices` ADD CONSTRAINT `fk_enrollment_subject_choices_3` FOREIGN KEY (`selected_by`) REFERENCES `users` (`id`) ON DELETE RESTRICT ON UPDATE RESTRICT
-SQL,
-        <<<'SQL'
 ALTER TABLE `enrollments` ADD CONSTRAINT `fk_enrollments_1` FOREIGN KEY (`student_id`) REFERENCES `students` (`id`) ON DELETE RESTRICT ON UPDATE RESTRICT
 SQL,
         <<<'SQL'
@@ -979,9 +939,6 @@ ALTER TABLE `enrollments` ADD CONSTRAINT `fk_enrollments_2` FOREIGN KEY (`class_
 SQL,
         <<<'SQL'
 ALTER TABLE `enrollments` ADD CONSTRAINT `fk_enrollments_3` FOREIGN KEY (`class_id`) REFERENCES `classes` (`id`) ON DELETE RESTRICT ON UPDATE RESTRICT
-SQL,
-        <<<'SQL'
-ALTER TABLE `enrollments` ADD CONSTRAINT `fk_enrollments_4` FOREIGN KEY (`roll_allocation_id`,`class_id`,`section_label`,`student_id`) REFERENCES `roll_allocations` (`id`,`class_id`,`section_label`,`student_id`) ON DELETE RESTRICT ON UPDATE RESTRICT
 SQL,
         <<<'SQL'
 ALTER TABLE `enrollments` ADD CONSTRAINT `fk_enrollments_5` FOREIGN KEY (`previous_enrollment_id`) REFERENCES `enrollments` (`id`) ON DELETE RESTRICT ON UPDATE RESTRICT
@@ -1012,9 +969,6 @@ ALTER TABLE `exam_participants` ADD CONSTRAINT `fk_exam_participants_2` FOREIGN 
 SQL,
         <<<'SQL'
 ALTER TABLE `exam_participants` ADD CONSTRAINT `fk_exam_participants_3` FOREIGN KEY (`enrollment_id`,`student_id`,`class_id`,`section_label`) REFERENCES `enrollments` (`id`,`student_id`,`class_id`,`section_label`) ON DELETE RESTRICT ON UPDATE RESTRICT
-SQL,
-        <<<'SQL'
-ALTER TABLE `exam_participants` ADD CONSTRAINT `fk_participants_optional_zero` FOREIGN KEY (`optional_zero_confirmed_by`) REFERENCES `users` (`id`) ON DELETE RESTRICT ON UPDATE RESTRICT
 SQL,
         <<<'SQL'
 ALTER TABLE `exam_schedules` ADD CONSTRAINT `fk_exam_schedules_1` FOREIGN KEY (`exam_subject_id`) REFERENCES `exam_subjects` (`id`) ON DELETE RESTRICT ON UPDATE RESTRICT
@@ -1089,9 +1043,6 @@ SQL,
 ALTER TABLE `participant_subjects` ADD CONSTRAINT `fk_participant_subjects_2` FOREIGN KEY (`exam_subject_id`,`exam_class_id`,`class_id`) REFERENCES `exam_subjects` (`id`,`exam_class_id`,`class_id`) ON DELETE RESTRICT ON UPDATE RESTRICT
 SQL,
         <<<'SQL'
-ALTER TABLE `participant_subjects` ADD CONSTRAINT `fk_participant_subjects_3` FOREIGN KEY (`choice_id`) REFERENCES `enrollment_subject_choices` (`id`) ON DELETE RESTRICT ON UPDATE RESTRICT
-SQL,
-        <<<'SQL'
 ALTER TABLE `participant_symbols` ADD CONSTRAINT `fk_participant_symbols_1` FOREIGN KEY (`participant_id`) REFERENCES `exam_participants` (`id`) ON DELETE RESTRICT ON UPDATE RESTRICT
 SQL,
         <<<'SQL'
@@ -1135,18 +1086,6 @@ ALTER TABLE `result_runs` ADD CONSTRAINT `fk_result_runs_3` FOREIGN KEY (`proces
 SQL,
         <<<'SQL'
 ALTER TABLE `result_runs` ADD CONSTRAINT `fk_result_runs_4` FOREIGN KEY (`verified_by`) REFERENCES `users` (`id`) ON DELETE RESTRICT ON UPDATE RESTRICT
-SQL,
-        <<<'SQL'
-ALTER TABLE `roll_allocations` ADD CONSTRAINT `fk_roll_allocations_1` FOREIGN KEY (`class_id`) REFERENCES `classes` (`id`) ON DELETE RESTRICT ON UPDATE RESTRICT
-SQL,
-        <<<'SQL'
-ALTER TABLE `roll_allocations` ADD CONSTRAINT `fk_roll_allocations_2` FOREIGN KEY (`student_id`) REFERENCES `students` (`id`) ON DELETE RESTRICT ON UPDATE RESTRICT
-SQL,
-        <<<'SQL'
-ALTER TABLE `roll_allocations` ADD CONSTRAINT `fk_roll_allocations_3` FOREIGN KEY (`allocated_by`) REFERENCES `users` (`id`) ON DELETE RESTRICT ON UPDATE RESTRICT
-SQL,
-        <<<'SQL'
-ALTER TABLE roll_allocations ADD CONSTRAINT fk_roll_allocations_class FOREIGN KEY (class_id) REFERENCES classes(id) ON DELETE RESTRICT ON UPDATE RESTRICT
 SQL,
         <<<'SQL'
 ALTER TABLE `sessions` ADD CONSTRAINT `fk_sessions_1` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE ON UPDATE RESTRICT
@@ -1208,6 +1147,18 @@ SQL,
     ],
     'triggers' => [
         <<<'SQL'
+CREATE TRIGGER trg_enrollments_identity BEFORE UPDATE ON enrollments FOR EACH ROW BEGIN
+ IF NOT (NEW.id <=> OLD.id) OR NEW.student_id<>OLD.student_id OR NEW.session_id<>OLD.session_id OR NEW.class_id<>OLD.class_id OR BINARY NEW.section_label<>BINARY OLD.section_label OR NEW.roll_number<>OLD.roll_number OR NEW.allocation_mode<>OLD.allocation_mode OR NEW.allocated_by<>OLD.allocated_by OR NEW.allocated_at<>OLD.allocated_at OR NOT (NEW.previous_enrollment_id <=> OLD.previous_enrollment_id) OR NEW.change_kind<>OLD.change_kind THEN
+ SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Enrollment identity and permanent roll ownership are immutable'; END IF;
+ IF (OLD.roll_next_number IS NULL AND NEW.roll_next_number IS NOT NULL) OR (OLD.roll_next_number IS NOT NULL AND (NEW.roll_next_number IS NULL OR NEW.roll_next_number<OLD.roll_next_number)) THEN
+ SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Roll counter anchor cannot move or decrease'; END IF;
+END
+SQL,
+        <<<'SQL'
+CREATE TRIGGER trg_enrollments_no_delete BEFORE DELETE ON enrollments FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Permanent enrollment roll ownership cannot be deleted'
+SQL,
+
+        <<<'SQL'
 CREATE TRIGGER trg_enrollments_section_insert BEFORE INSERT ON enrollments FOR EACH ROW BEGIN DECLARE mode_value VARCHAR(12); SELECT section_mode INTO mode_value FROM classes WHERE id=NEW.class_id FOR SHARE; IF mode_value IS NULL OR (mode_value='Sectionless' AND NEW.section_label<>'') OR (mode_value='Sectioned' AND NEW.section_label='') THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Section label must match the class mode'; END IF; END
 SQL,
         <<<'SQL'
@@ -1238,12 +1189,6 @@ SQL,
 CREATE TRIGGER trg_participant_subjects_section_update BEFORE UPDATE ON participant_subjects FOR EACH ROW BEGIN DECLARE mode_value VARCHAR(12); SELECT section_mode INTO mode_value FROM classes WHERE id=NEW.class_id FOR SHARE; IF mode_value IS NULL OR (mode_value='Sectionless' AND NEW.section_label<>'') OR (mode_value='Sectioned' AND NEW.section_label='') THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Section label must match the class mode'; END IF; END
 SQL,
         <<<'SQL'
-CREATE TRIGGER trg_roll_allocations_section_insert BEFORE INSERT ON roll_allocations FOR EACH ROW BEGIN DECLARE mode_value VARCHAR(12); SELECT section_mode INTO mode_value FROM classes WHERE id=NEW.class_id FOR SHARE; IF mode_value IS NULL OR (mode_value='Sectionless' AND NEW.section_label<>'') OR (mode_value='Sectioned' AND NEW.section_label='') THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Section label must match the class mode'; END IF; END
-SQL,
-        <<<'SQL'
-CREATE TRIGGER trg_roll_allocations_section_update BEFORE UPDATE ON roll_allocations FOR EACH ROW BEGIN DECLARE mode_value VARCHAR(12); SELECT section_mode INTO mode_value FROM classes WHERE id=NEW.class_id FOR SHARE; IF mode_value IS NULL OR (mode_value='Sectionless' AND NEW.section_label<>'') OR (mode_value='Sectioned' AND NEW.section_label='') THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Section label must match the class mode'; END IF; END
-SQL,
-        <<<'SQL'
 CREATE TRIGGER trg_teacher_assignments_section_insert BEFORE INSERT ON teacher_assignments FOR EACH ROW BEGIN DECLARE mode_value VARCHAR(12); SELECT section_mode INTO mode_value FROM classes WHERE id=NEW.class_id FOR SHARE; IF mode_value IS NULL OR (mode_value='Sectionless' AND NEW.section_label<>'') OR (mode_value='Sectioned' AND NEW.section_label='') THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Section label must match the class mode'; END IF; END
 SQL,
         <<<'SQL'
@@ -1256,49 +1201,6 @@ SQL,
 CREATE TRIGGER trg_audit_events_no_delete BEFORE DELETE ON audit_events FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Academic audit events are append-only'
 SQL,
         <<<'SQL'
-CREATE TRIGGER trg_zero_choices_insert AFTER INSERT ON enrollment_subject_choices FOR EACH ROW UPDATE exam_participants p JOIN exam_classes c ON c.id=p.exam_class_id
-                SET p.optional_zero_confirmed_by=NULL,p.optional_zero_confirmed_at=NULL
-                WHERE (p.enrollment_id=NEW.enrollment_id ) AND c.roster_confirmed_at IS NULL AND p.optional_zero_confirmed_at IS NOT NULL
-SQL,
-        <<<'SQL'
-CREATE TRIGGER trg_zero_choices_update AFTER UPDATE ON enrollment_subject_choices FOR EACH ROW UPDATE exam_participants p JOIN exam_classes c ON c.id=p.exam_class_id
-                SET p.optional_zero_confirmed_by=NULL,p.optional_zero_confirmed_at=NULL
-                WHERE (p.enrollment_id=NEW.enrollment_id  OR p.enrollment_id=OLD.enrollment_id) AND c.roster_confirmed_at IS NULL AND p.optional_zero_confirmed_at IS NOT NULL
-SQL,
-        <<<'SQL'
-CREATE TRIGGER trg_zero_choices_delete AFTER DELETE ON enrollment_subject_choices FOR EACH ROW UPDATE exam_participants p JOIN exam_classes c ON c.id=p.exam_class_id
-                SET p.optional_zero_confirmed_by=NULL,p.optional_zero_confirmed_at=NULL
-                WHERE (p.enrollment_id=OLD.enrollment_id ) AND c.roster_confirmed_at IS NULL AND p.optional_zero_confirmed_at IS NOT NULL
-SQL,
-        <<<'SQL'
-CREATE TRIGGER trg_zero_enrollment AFTER UPDATE ON enrollments FOR EACH ROW UPDATE exam_participants p JOIN exam_classes c ON c.id=p.exam_class_id
-            SET p.optional_zero_confirmed_by=NULL,p.optional_zero_confirmed_at=NULL
-            WHERE p.enrollment_id=NEW.id AND c.roster_confirmed_at IS NULL AND p.optional_zero_confirmed_at IS NOT NULL
-SQL,
-        <<<'SQL'
-CREATE TRIGGER trg_optional_zero_frozen BEFORE UPDATE ON exam_participants FOR EACH ROW BEGIN
-                IF (NOT (NEW.optional_zero_confirmed_by <=> OLD.optional_zero_confirmed_by) OR NOT (NEW.optional_zero_confirmed_at <=> OLD.optional_zero_confirmed_at))
-                    AND EXISTS (SELECT 1 FROM exam_classes WHERE id=OLD.exam_class_id AND roster_confirmed_at IS NOT NULL) THEN
-                    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Finalized optional confirmation is immutable';
-                END IF;
-            END
-SQL,
-        <<<'SQL'
-CREATE TRIGGER trg_zero_subjects_insert AFTER INSERT ON exam_subjects FOR EACH ROW UPDATE exam_participants p JOIN exam_classes c ON c.id=p.exam_class_id
-                SET p.optional_zero_confirmed_by=NULL,p.optional_zero_confirmed_at=NULL
-                WHERE (p.exam_class_id=NEW.exam_class_id ) AND c.roster_confirmed_at IS NULL AND p.optional_zero_confirmed_at IS NOT NULL
-SQL,
-        <<<'SQL'
-CREATE TRIGGER trg_zero_subjects_update AFTER UPDATE ON exam_subjects FOR EACH ROW UPDATE exam_participants p JOIN exam_classes c ON c.id=p.exam_class_id
-                SET p.optional_zero_confirmed_by=NULL,p.optional_zero_confirmed_at=NULL
-                WHERE (p.exam_class_id=NEW.exam_class_id  OR p.exam_class_id=OLD.exam_class_id) AND c.roster_confirmed_at IS NULL AND p.optional_zero_confirmed_at IS NOT NULL
-SQL,
-        <<<'SQL'
-CREATE TRIGGER trg_zero_subjects_delete AFTER DELETE ON exam_subjects FOR EACH ROW UPDATE exam_participants p JOIN exam_classes c ON c.id=p.exam_class_id
-                SET p.optional_zero_confirmed_by=NULL,p.optional_zero_confirmed_at=NULL
-                WHERE (p.exam_class_id=OLD.exam_class_id ) AND c.roster_confirmed_at IS NULL AND p.optional_zero_confirmed_at IS NOT NULL
-SQL,
-        <<<'SQL'
 CREATE TRIGGER trg_examinations_identity BEFORE UPDATE ON examinations FOR EACH ROW BEGIN
                 IF NOT (NEW.id <=> OLD.id) OR NOT (NEW.code <=> OLD.code) THEN
                     SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Examination identity is immutable';
@@ -1308,13 +1210,6 @@ CREATE TRIGGER trg_examinations_identity BEFORE UPDATE ON examinations FOR EACH 
                     SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Examination symbol year lock is permanent';
                 END IF;
             END
-SQL,
-        <<<'SQL'
-CREATE TRIGGER trg_zero_reference AFTER UPDATE ON examinations FOR EACH ROW BEGIN IF NOT (NEW.starts_on <=> OLD.starts_on) THEN
-                UPDATE exam_participants p JOIN exam_classes c ON c.id=p.exam_class_id
-                SET p.optional_zero_confirmed_by=NULL,p.optional_zero_confirmed_at=NULL
-                WHERE p.exam_id=NEW.id AND c.roster_confirmed_at IS NULL AND p.optional_zero_confirmed_at IS NOT NULL;
-            END IF; END
 SQL,
         <<<'SQL'
 CREATE TRIGGER trg_grading_bands_insert BEFORE INSERT ON grading_bands FOR EACH ROW BEGIN
@@ -1468,17 +1363,6 @@ CREATE TRIGGER trg_result_runs_no_delete BEFORE DELETE ON result_runs FOR EACH R
             END
 SQL,
         <<<'SQL'
-CREATE TRIGGER trg_roll_allocations_identity BEFORE UPDATE ON roll_allocations FOR EACH ROW BEGIN
-                IF NEW.class_id<>OLD.class_id OR NOT (NEW.id <=> OLD.id) OR NOT (NEW.section_label <=> OLD.section_label)
-                    OR NOT (NEW.student_id <=> OLD.student_id) OR NOT (NEW.roll_number <=> OLD.roll_number) THEN
-                    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Roll reservation identity is immutable';
-                END IF;
-            END
-SQL,
-        <<<'SQL'
-CREATE TRIGGER trg_roll_allocations_no_delete BEFORE DELETE ON roll_allocations FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Roll reservations cannot be deleted'
-SQL,
-        <<<'SQL'
 CREATE TRIGGER trg_student_results_insert BEFORE INSERT ON student_results FOR EACH ROW BEGIN
                 IF EXISTS (SELECT 1 FROM result_runs WHERE id=NEW.result_run_id AND status<>'Running') THEN
                     SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Student results require an unsealed Running run';
@@ -1553,10 +1437,7 @@ SQL,
 CREATE TRIGGER trg_year_end_plans_no_delete BEFORE DELETE ON year_end_plans FOR EACH ROW BEGIN IF OLD.approved_at IS NOT NULL THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Approved configuration is permanent'; END IF; END
 SQL,
         <<<'SQL'
-CREATE TRIGGER trg_classes_identity BEFORE UPDATE ON classes FOR EACH ROW BEGIN IF (NEW.session_id<>OLD.session_id OR NEW.section_mode<>OLD.section_mode OR BINARY NEW.name_normalized<>BINARY OLD.name_normalized) AND (EXISTS(SELECT 1 FROM enrollments WHERE class_id=OLD.id) OR EXISTS(SELECT 1 FROM teacher_assignments WHERE class_id=OLD.id) OR EXISTS(SELECT 1 FROM exam_classes WHERE class_id=OLD.id) OR EXISTS(SELECT 1 FROM roll_allocations WHERE class_id=OLD.id)) THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Used class identity and section mode are immutable'; END IF; END
-SQL,
-        <<<'SQL'
-CREATE TRIGGER trg_optional_choices_disabled BEFORE INSERT ON enrollment_subject_choices FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Only compulsory subjects are supported'
+CREATE TRIGGER trg_classes_identity BEFORE UPDATE ON classes FOR EACH ROW BEGIN IF (NEW.session_id<>OLD.session_id OR NEW.section_mode<>OLD.section_mode OR BINARY NEW.name_normalized<>BINARY OLD.name_normalized) AND (EXISTS(SELECT 1 FROM enrollments WHERE class_id=OLD.id) OR EXISTS(SELECT 1 FROM teacher_assignments WHERE class_id=OLD.id) OR EXISTS(SELECT 1 FROM exam_classes WHERE class_id=OLD.id)) THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Used class identity and section mode are immutable'; END IF; END
 SQL,
         <<<'SQL'
 CREATE TRIGGER trg_classes_revision BEFORE UPDATE ON classes FOR EACH ROW BEGIN IF (NOT(NEW.session_id<=>OLD.session_id) OR NOT(NEW.name<=>OLD.name) OR NOT(NEW.name_normalized<=>OLD.name_normalized) OR NOT(NEW.display_order<=>OLD.display_order) OR NOT(NEW.section_mode<=>OLD.section_mode) OR NOT(NEW.status<=>OLD.status) OR NOT(NEW.is_final_class<=>OLD.is_final_class) OR NOT(NEW.progression_exam_class_id<=>OLD.progression_exam_class_id)) THEN IF NEW.revision<>OLD.revision+1 THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Class revision increment required'; END IF; ELSEIF NEW.revision<>OLD.revision THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Unchanged class revision'; END IF; END

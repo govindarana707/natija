@@ -31,7 +31,9 @@ if (in_array('--replay', $argv ?? [], true)) {
     $p = new Process([PHP_BINARY, base_path('scripts/provision-operational.php'), '--execute']);
     $p->setTimeout(120);
     $p->run();
-    if (! str_contains($p->getOutput().$p->getErrorOutput(), 'partial locked examination')) {
+    $exam = Examination::where('code', 'EXM000001')->sole();
+    $blocked = $exam->configuration_locked_at && $exam->examClasses()->whereDoesntHave('examSubjects')->exists();
+    if ($blocked ? ! str_contains($p->getOutput().$p->getErrorOutput(), 'partial locked examination') : ! $p->isSuccessful()) {
         throw new RuntimeException('Expected fail-closed examination recovery gate');
     }
 }
@@ -46,4 +48,4 @@ if ($users->count() !== 5 || $users->contains(fn ($u) => ! $u->must_change_passw
     throw new RuntimeException('Account security check failed');
 }
 $distribution = DB::table('enrollments as e')->join('students as s', 's.id', '=', 'e.student_id')->join('class_offerings as o', 'o.id', '=', 'e.class_offering_id')->join('classes as c', 'c.id', '=', 'o.class_id')->selectRaw('c.name, SUM(s.gender="Male") AS male, SUM(s.gender="Female") AS female, COUNT(*) AS total')->groupBy('c.id', 'c.name')->orderBy('c.display_order')->get();
-echo json_encode(['counts' => $after, 'distribution' => $distribution, 'active_assignments' => TeacherAssignment::where('status', 'Active')->count(), 'exam' => Examination::get(['code', 'status', 'starts_on', 'ends_on']), 'accounts_security' => '5 Active Teacher accounts, mandatory change, nonexpired temporary credentials, valid hashes', 'idempotency' => in_array('--replay', $argv ?? [], true) ? 'academic/account reruns unchanged; examination fail-closed gate unchanged' : 'not rerun (use --replay explicitly)', 'lookup_keys_valid' => count(app(LookupIndex::class)->keys())], JSON_PRETTY_PRINT),PHP_EOL;
+echo json_encode(['counts' => $after, 'distribution' => $distribution, 'active_assignments' => TeacherAssignment::where('status', 'Active')->count(), 'exam' => Examination::get(['code', 'status', 'starts_on', 'ends_on']), 'accounts_security' => '5 Active Teacher accounts, mandatory change, nonexpired temporary credentials, valid hashes', 'idempotency' => in_array('--replay', $argv ?? [], true) ? 'provisioning reruns unchanged; examination readiness preserved' : 'not rerun (use --replay explicitly)', 'lookup_keys_valid' => count(app(LookupIndex::class)->keys())], JSON_PRETTY_PRINT),PHP_EOL;

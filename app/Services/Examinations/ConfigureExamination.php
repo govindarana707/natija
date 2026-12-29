@@ -12,6 +12,7 @@ use App\Models\GradingPolicy;
 use App\Models\SchoolProfile;
 use App\Models\SubjectOffering;
 use App\Models\User;
+use App\Support\MarksDecimal;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -78,6 +79,22 @@ class ConfigureExamination
         }, ['class_offering_id' => $data['class_offering_id']]);
     }
 
+    // Pure shared validation; this method never writes or authorizes a mutation.
+    public function newSubjectAttributes(ExamClass $class, SubjectOffering $source, array $data): array
+    {
+        $this->valid($source->class_offering_id === $class->class_offering_id && $source->is_active && $source->subject->is_active, 'subject_offering_id', 'Use an active subject in the exact class offering.');
+        $values = [];
+        foreach (['theory' => 'Theory', 'practical' => 'Practical'] as $key => $mode) {
+            $applies = in_array($data['mode'], [$mode, 'Both'], true);
+            $values[$key.'_max'] = $applies ? $data[$key.'_max'] : null;
+            $values[$key.'_pass'] = $applies ? $data[$key.'_pass'] : null;
+        }
+        $fields = $values + ['exam_class_id' => $class->id, 'class_offering_id' => $class->class_offering_id, 'subject_offering_id' => $source->id, 'code_snapshot' => $source->subject->code, 'name_snapshot' => $source->subject->name, 'requirement_kind' => $source->requirement_kind, 'credit_hours' => $source->credit_hours, 'revision' => 1];
+        MarksDecimal::configuration((new ExamSubject)->forceFill($fields));
+
+        return $fields;
+    }
+
     public function subject(int $actorId, int $version, int $examId, int $classId, ?int $subjectId, array $data): void
     {
         $this->change($actorId, $version, $examId, $data, function ($exam, $actor) use ($classId, $subjectId, $data) {
@@ -100,7 +117,7 @@ class ConfigureExamination
                 $values[$key.'_pass'] = $applies ? $data[$key.'_pass'] : null;
             }
             if (! $subjectId) {
-                $subject->forceFill(['exam_class_id' => $class->id, 'class_offering_id' => $class->class_offering_id, 'subject_offering_id' => $source->id, 'code_snapshot' => $master->code, 'name_snapshot' => $master->name, 'requirement_kind' => $source->requirement_kind, 'credit_hours' => $source->credit_hours, 'revision' => 1]);
+                $subject->forceFill($this->newSubjectAttributes($class, $source, $data));
             } else {
                 $subject->revision++;
             }

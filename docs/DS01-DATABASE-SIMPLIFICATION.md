@@ -1,5 +1,7 @@
 # DS01 — Database simplification audit and architecture decision
 
+**Superseded design direction:** the owner selected reduced architecture C in DS01.5. The [reduced academic contract](DS01.5-REDUCED-ACADEMIC-CONTRACT.md) replaces this document's candidate dictionary, blocked mappings and conservative recommendation. The inventory below remains the original audit evidence; no implementation approval is implied.
+
 **Status: analysis complete; architecture approval required. DS02–DS10 not authorized.**
 
 ## 1. Decision

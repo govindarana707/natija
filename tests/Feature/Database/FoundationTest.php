@@ -303,8 +303,9 @@ class FoundationTest extends TestCase
         $this->migrateFoundation();
         $user = User::forceCreate($this->row('users'));
         DB::table('teachers')->insert($this->row('teachers') + ['user_id' => $user->id]);
-        $this->migrateFile('2026_12_29_010000_merge_teacher_profiles_into_users.php');
-        $this->migrateFile('2026_12_29_010100_retire_legacy_teachers.php');
+        foreach (['2026_12_29_010000_merge_teacher_profiles_into_users.php', '2026_12_29_010100_retire_legacy_teachers.php'] as $file) {
+            $this->assertSame(0, Artisan::call('migrate', ['--database' => 'foundation_testing', '--path' => 'database/migrations/'.$file, '--force' => true]), Artisan::output());
+        }
         $teacher = Teacher::findOrFail($user->id);
         $this->assertTrue($user->teacher->is($teacher));
         $this->assertTrue($teacher->user->is($user));

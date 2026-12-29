@@ -13,7 +13,6 @@ use App\Services\Academic\CreatePlannedSession;
 use App\Services\Academic\SessionLifecycle;
 use App\Services\Examinations\ProvisionInitialGradingPolicy;
 use App\Services\Results\LookupIndex;
-use App\Services\Teachers\RegisterTeacher;
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Support\Facades\DB;
 

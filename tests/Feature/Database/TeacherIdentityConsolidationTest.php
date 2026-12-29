@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Database;
 
+use App\Models\Teacher;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -11,6 +12,7 @@ use Tests\Support\AcademicDatabaseTestCase;
 class TeacherIdentityConsolidationTest extends AcademicDatabaseTestCase
 {
     public const EXPAND = '2026_12_29_010000_merge_teacher_profiles_into_users.php';
+
     public const RETIRE = '2026_12_29_010100_retire_legacy_teachers.php';
 
     protected function setUp(): void
@@ -48,8 +50,10 @@ class TeacherIdentityConsolidationTest extends AcademicDatabaseTestCase
         foreach ($account as $column => $value) {
             $this->assertSame($value, $new[$column], 'Account column changed: '.$column);
         }
-        foreach (\Database\Support\TeacherIdentityConsolidation::PROFILE as $old => $column) {
-            $this->assertEquals($f['teacher'][$old], $new[$column], 'Profile column changed: '.$old);
+        $renames = ['id' => 'legacy_teacher_id', 'email' => 'profile_email', 'created_at' => 'teacher_created_at', 'updated_at' => 'teacher_updated_at'];
+        foreach ($f['teacher'] as $old => $value) {
+            $column = $old === 'user_id' ? 'id' : ($renames[$old] ?? $old);
+            $this->assertEquals($value, $new[$column], 'Profile column changed: '.$old);
         }
         $mapped = (array) DB::table('teacher_assignments')->find($f['id']);
         $this->assertSame(12, $mapped['teacher_user_id']);
@@ -65,6 +69,14 @@ class TeacherIdentityConsolidationTest extends AcademicDatabaseTestCase
         $this->assertFalse(Schema::hasTable('teachers'));
         $this->assertSame(12, DB::table('users')->where('legacy_teacher_id', 41)->value('id'));
         $this->assertSame($account['password'], DB::table('users')->where('id', 12)->value('password'));
+        $this->assertSame(1, User::whereHas('teacher')->count());
+        $profile = Teacher::findOrFail(12);
+        $this->assertSame('profile@example.test', $profile->email);
+        $this->assertSame('login@example.test', $profile->user->email);
+        $this->assertSame('2025-01-01 01:02:03.123456', $profile->created_at->format('Y-m-d H:i:s.u'));
+        $this->assertSame('2025-02-01 02:03:04.654321', $profile->updated_at->format('Y-m-d H:i:s.u'));
+        $this->assertArrayNotHasKey('password', $profile->toArray());
+        $this->assertArrayNotHasKey('dob', User::findOrFail(12)->toArray());
     }
 
     public function test_unlinked_source_stops_before_any_expansion(): void

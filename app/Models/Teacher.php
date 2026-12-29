@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -42,6 +43,16 @@ class Teacher extends Model
     public function getUserIdAttribute(): ?int
     {
         return $this->getKey();
+    }
+
+    public function getCreatedAtAttribute(): ?CarbonImmutable
+    {
+        return $this->getAttribute('teacher_created_at');
+    }
+
+    public function getUpdatedAtAttribute(): ?CarbonImmutable
+    {
+        return $this->getAttribute('teacher_updated_at');
     }
 
     public function getRouteKeyName(): string

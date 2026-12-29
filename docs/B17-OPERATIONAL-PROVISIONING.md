@@ -26,22 +26,67 @@ EXM000001 / First Terminal Examination / Draft; dates 2026-12-30. First class ha
 
 Agent error: first-class roster finalization was invoked before configuring all classes. The existing service locks the entire examination configuration on roster preparation/finalization. It correctly rejected subsequent class configuration. No unlock/delete/backward transition was attempted. The script now stages all class subject configuration before roster operations and explicitly stops on the current partial locked state. Recovery requires owner approval; simply rerunning cannot resolve it.
 
-### Narrow recovery proposal (approval required)
+### Exact recovery and scheduling contract — NOT approved for writes
 
-One local-only, explicitly confirmed Admin recovery for this Draft examination, under school/actor/student/session/exam/class locks and expected revision:
+Root cause: the original provisioning loop configured, prepared/finalized and symbolized one class before visiting the next. `ExaminationRoster::apply` sets the global configuration lock even on prepare, not only finalize. `ExaminationPolicy::configure` requires Draft with NULL configuration_locked_at; `ConfigureExamination::available` additionally rejects any confirmed roster or participant history anywhere in the examination. The rejection on Class 2 was therefore correct. The subsequent subject-staging fix did not solve scheduling order: `ExaminationScheduling::save` explicitly requires roster_confirmed_at. No existing approved API can add the missing locked configurations or save pre-finalization schedules.
 
-- Require no marks entries/submissions/results/publications anywhere in the examination.
-- Preserve examination identity/dates/BS year/grading and existing frozen participants, subjects, symbols and snapshots byte-for-byte.
-- Permit only missing compulsory theory configurations for the four unfinalized classes, using the existing offered subjects, approved grading and 100/35/1.00 configuration. No updates to existing configurations and no global unlock.
-- Reuse normal configuration validation through a dedicated narrowly authorized recovery service; ordinary configuration policies remain unchanged. No public bypass route or schema changes.
-- Add all 20 missing subjects and the recovery audit atomically, compare immutable snapshot digests before/after, increment normal revisions, and test refusal once marks/results exist, wrong classes, stale revisions, rollback and identical retries.
-- Then ordinary services prepare/finalize remaining rosters, allocate symbols and save conflict-free schedules. Existing first-class history stays intact.
+Read-only baseline verified during this review:
 
-This is a proposal, not implemented authority.
+| Record | Baseline |
+|---|---|
+| Examination | id 1, EXM000001, Draft, revision 20; 2026-12-30 |
+| Global configuration lock | 2026-12-28 19:02:25.639265 UTC; must remain unchanged |
+| BS year / lock | 2083 / 2026-12-28 19:02:25.858170 UTC; must remain unchanged |
+| Class 1 | exam_class id 1, offering 6; configuration/roster/source revisions 6/3/15 |
+| Class 1 roster confirmation | 2026-12-28 19:02:25.807743 UTC; must remain unchanged |
+| Classes 2–5 | exam_class ids 2–5, offering ids 7–10; each revision tuple 1/1/1, no confirmed roster, subjects or participants |
+| Preserved Class 1 history | 7 participants, 7 current allocated symbols, 35 applicability rows, 5 subjects and 5 schedules |
+
+#### Policy amendment A — preliminary scheduling
+
+Proposed ordinary sequence: (1) configure every examination class and subject; (2) prepare all rosters without finalizing, including explicit optional choices/zero confirmations where required; (3) save all preliminary Draft schedules; (4) finalize selected rosters under locked whole-examination readiness checks; (5) allocate symbols; (6) retain full Draft → Scheduled readiness. Preparation may still set the existing global configuration lock: by then all subject configuration is complete. No prerequisite requires saved schedules in order to save a schedule, and preliminary schedule saving no longer requires finalized applicability.
+
+- Before the first provisioning roster prepare/finalize, all intended class/subject scopes must be configured; no per-class configure/finalize interleaving. All schedules must exist before the first finalization for new examinations, once this amendment is approved and implemented. For EXM000001 the historical first finalization is immutable: all 25 schedules must exist before the first additional finalization.
+- Draft schedule writes use fresh R01–R12/O01–O07 eligible enrollment and applicability sets from prepared rosters, not missing participant_subjects as an empty set. Include compulsory subjects and only approved applicable optionals; missing/ambiguous eligibility or zero-choice evidence blocks the write. Admin inclusion cannot override eligibility. Excluded participants require existing recorded approval and are omitted from conflict sets.
+- Check intervals against other scheduled subjects sharing any eligible Included permanent student, across classes/examinations. Use frozen applicability for already-finalized rosters and fresh eligible applicability for prepared unfinalized rosters. Include those provisional scopes on both sides; do not check only the new schedule against finalized tables. Missing evidence in a relevant overlapping scope fails closed. No invented teacher-invigilation, room-capacity or duration policy.
+- End must follow start; both Kathmandu endpoints remain within examination dates. Existing schedule revision and expected examination revision are mandatory. Existing finalized-roster scheduling permissions remain subject to the current Draft/no-marks restrictions; recovery itself must not edit Class 1 schedules.
+- Finalization locks and revalidates the entire intended class/subject set, prepared enrollment references, choices, exclusions, all applicable schedule coverage and cross-examination conflicts. Reject before any participant snapshot/applicability/confirmation write if any mismatch or conflict exists. A multi-class finalization batch commits all selected classes together or none; existing finalized classes are checked read-only and never refreshed/re-frozen.
+- Draft → Scheduled retains the existing independent configuration/grading, finalized roster, current-symbol, schedule coverage/date/conflict checks. Preliminary validation is not a substitute for finalization or transition readiness.
+- No new schema is proposed: an exam_schedules row is preliminary while its parent class is unfinalized; current revisions identify it. No status flags, staging tables, default applicability, backfill or timestamp manipulation. Explicit approval of this service-policy change is required before implementation.
+
+#### Policy amendment B — one narrowly scoped recovery
+
+Approval would authorize only this local examination and these four unfinalized classes, not a general unlock facility:
+
+1. Require explicit Active Admin confirmation, mandatory reason, owner approval reference and request UUID; validate current auth_version and mandatory-password boundary. Require base examination revision 20 and the listed class revisions/frozen baseline, or stop for renewed review. Require Draft, same session/dates/type/grading/BS year and existing lock values. Deny production and all other examination/class identifiers.
+2. Under locks, require no marks_batches, marks_entries, marks_submissions, submitted_marks, result_runs, student_results, subject_results, publications, lookup keys or grants associated with this examination. Fail closed on any such downstream history, including a Pending batch. Require classes 2–5 still unfinalized and free of participant/symbol/applicability history; exact five approved compulsory source offerings per class, credit 1.00, current Active scope and approved grading version.
+3. Insert only the 20 missing exam_subjects in classes 2–5: theory 100.00/pass 35.00, no practical component, compulsory and credit 1.00, snapshots copied from existing approved offering/master data. No updates to any existing subject, class membership or parent identity. Reuse extracted normal subject validation and insertion logic through a separately authorized recovery entry point, not a Boolean skip-lock parameter supplied to ordinary configure calls.
+4. Prepare the four remaining rosters through normal R/O eligibility services without finalizing them; save 20 missing preliminary schedules only through amended scheduling validation, preserving all five Class 1 schedules. This phase must remain blocked until amendment A is approved. Existing Class 1 participants and choices are used only as frozen conflict evidence.
+5. Finalize all four remaining classes atomically through the amended ordinary finalization service, then allocate the 30 additional symbols through the existing allocator. Never reallocate, retire or reuse the seven valid Class 1 symbols. Target additions after complete normal continuation: 30 participants, 30 symbols, 150 applicability rows; totals 37/37/185. No actual addition has been authorized yet.
+
+Affected write tables: exam_subjects (20 inserts), exam_classes (normal revisions/confirmation on ids 2–5 only), examinations (monotonic revision only), audit_events; then exam_participants, participant_subjects, exam_schedules and participant_symbols/identifier_sequences through approved amended/ordinary services. No user/student/enrollment/teacher/grading-policy changes, new tables or schema amendment. Never clear/set configuration_locked_at, rewrite Class 1, unfinalize a roster, delete rows, change examination status backward or patch values directly in SQL.
+
+#### Preservation, transactions and durable retries
+
+Before each recovery/finalization phase, lock school singleton → actual Admin → affected students ascending → session → offerings/cohorts/subjects ascending → examination → all examination classes ascending → participants/choices/schedules and relevant conflicting scopes in the existing consistent order. All scheduling, enrollment, configuration and roster writers must share that root serialization protocol. Recheck expected revisions after waiting; do not trust an earlier repeatable-read snapshot.
+
+Capture canonical ordered row digests and ID sets for Class 1 exam_class, all 7 complete participant rows (including identity/enrollment/cohort snapshots), their 7 symbol/history rows, all 35 complete applicability rows and existing 5 subjects/schedules. Capture immutable parent fields separately from its permitted revision. Compare before commit; any difference aborts the phase. Preserve exact row IDs, values, timestamps, authorship, current-symbol flags and Class 1 revisions 6/3/15. Do not copy DOB/contact snapshots into recovery audit; record digests/counts/IDs only.
+
+Each phase uses one database transaction: all missing configuration plus its audit, all selected roster preparations plus audit, all preliminary schedules plus audit, then the four-class finalization plus audit. Revision increments follow existing per-addition semantics (each inserted subject adds one to its class configuration/source revisions and examination revision; each saved schedule adds one examination revision). No decreasing/resetting revisions. A failed phase rolls back every row, counter and audit in that phase; a previously committed valid phase remains resumable. Failure after commit never triggers deletion or unfinalization.
+
+Use permanent append-only audit receipts under school-singleton locking, with actual Admin actor, action exam.operational_recovery_applied (phase-qualified actions for later phases), Examination id 1, correlation/request UUID, canonical payload fingerprint, approval reference, reason, base/final revisions, created IDs and preservation digests. Check receipt after actor authorization but before stale base-revision rejection: identical actor/key/payload returns the committed outcome without new writes; conflicting payload returns 409. A new key after a completed phase cannot duplicate work: reject mismatched base/inventory and rely on existing scope UQs. Receipt, changes and ordinary per-record audits commit together. Test competing requests, lost-response retries and audit-failure rollback. No separate receipt table or permanent authorization bypass.
+
+#### Implementation/review status and required regression scenarios
+
+Only a provisioning-specific pause is implemented now, before examination creation/configuration/roster work. It does not change domain scheduling/roster requirements and introduces no circular saved-schedule/finalization rule. Duplicate per-class subject creation and post-finalization schedule creation have been removed from the orchestrator. The complete new scheduling/finalization sequence remains pending explicit contract approval.
+
+Executed regression coverage uses isolated MySQL, not development recovery writes: multi-class preparation cannot reach the first finalization; a partial locked examination with seven finalized participants, seven symbols and 35 applicability rows remains byte-for-byte unchanged when the pause is reached.
+
+Mandatory tests before enabling the amendments: all-class subject completion before prepare; pre-final schedule save with fresh applicable students; cross-class and cross-examination provisional conflicts; schedule/date/config revision mismatch; stale/ambiguous eligibility and optional evidence; atomic whole-batch finalization rejection; immutable already-finalized Class 1; unchanged Draft → Scheduled gates; exact-scope recovery, downstream-history denial, wrong actor/temporary credentials, two-connection concurrency, identical/conflicting retries, counter preservation and injected audit rollback. These amendment/recovery scenarios are requirements, not a claim that unapproved behavior has been implemented or tested.
 
 ## Continuation
 
-After approved recovery, rerun `php scripts/provision-operational.php --execute` to finish only preparation. All ordinary subject setup must precede any roster work. Academic/account reruns: `php scripts/provision-academic.php --execute` and `php scripts/provision-staff-accounts.php --execute` (do not reset existing accounts).
+Only after both contracts are explicitly approved, implemented and tested, rerun `php scripts/provision-operational.php --execute` to finish only preparation. All ordinary subject setup must precede any roster work. Academic/account reruns: `php scripts/provision-academic.php --execute` and `php scripts/provision-staff-accounts.php --execute` (do not reset existing accounts).
 
 Planned schedule: 2026-12-30, 09:00–12:45 Asia/Kathmandu, five consecutive 45-minute intervals. Earliest possible Marks Entry is **2026-12-30 12:45 Asia/Kathmandu**, conditional on all five class schedules/configurations/rosters/symbols being complete. It is not currently ready.
 
@@ -52,3 +97,5 @@ At readiness, Admin explicitly transitions Scheduled → In Progress → Marks E
 Local guards, dedicated lookup-key validation, PHP syntax/Pint/PowerShell parsing, live count/distribution/scope/account checks and replay checks. Academic/account reruns and the examination fail-closed gate left all record counts and audit count unchanged. Five encrypted credential records, no plaintext password property; valid stored hashes and nonexpired mandatory-change flags. `/login` and `/results` HTTP 200. No browser/full regression. No Excel/PDF generation success claimed while the examination is incomplete/unpublished. Admin/Teacher dashboards still use existing frontend fixtures; they must not be mistaken for verified database statistics.
 
 Automated command guard test: OperationalProvisioningGuardTest passed (12 assertions), including omitted --execute and testing-environment denial for all three mutation scripts. Verification command: `php scripts/verify-operational.php` (read-only); `--replay` explicitly repeats the proven idempotency checks.
+
+This review: OperationalPreparationGateTest and OperationalProvisioningGuardTest passed: 3 tests / 65 assertions. Development inspection was read-only; no recovery, scheduling amendment, schema or production writes were performed.

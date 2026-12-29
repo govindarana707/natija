@@ -4,11 +4,10 @@ namespace App\Services\Examinations;
 
 use App\Models\AuditEvent;
 use App\Models\Enrollment;
-use App\Models\EnrollmentSubjectChoice;
 use App\Models\ExamClass;
 use App\Models\ExamParticipant;
 use App\Models\ParticipantSubject;
-use App\Models\User;
+use App\Support\SectionLabel;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -35,7 +34,7 @@ class ExaminationRoster
             $query->lockForUpdate();
         }
         $all = $query->get();
-        $rows = $all->where('class_offering_id', $class->class_offering_id);
+        $rows = $all->where('class_id', $class->class_id);
         foreach ($rows as $entry) {
             $this->valid($all->where('student_id', $entry->student_id)->count() === 1, 'Ambiguous enrollment history at examination start.');
             if ($entry->status === 'Active') {
@@ -45,7 +44,7 @@ class ExaminationRoster
                 $proof = AuditEvent::where('entity_type', 'Enrollment')->where('entity_id', $entry->id)->whereIn('action', ['student.enrolled', 'student.enrollment_activated'])->where('after_data->status', 'Active')->where('occurred_at', '<=', CarbonImmutable::parse($date, 'Asia/Kathmandu')->endOfDay()->utc())->exists();
                 $this->valid($proof, 'Historical eligibility lacks verifiable prior activation.');
             }
-            $this->valid($entry->cohort()->where('class_offering_id', $class->class_offering_id)->exists(), 'Invalid historical cohort alignment.');
+            SectionLabel::forClass($class->schoolClass, $entry->section_label);
         }
 
         return $rows;
@@ -55,24 +54,8 @@ class ExaminationRoster
     {
         $subjects = $class->examSubjects()->orderBy('id')->get();
         $this->valid($subjects->isNotEmpty(), 'Configure examination subjects first.');
-        $at = CarbonImmutable::parse($class->examination->starts_on->toDateString(), 'Asia/Kathmandu')->utc();
-        $choices = EnrollmentSubjectChoice::where('enrollment_id', $entry->id)->where('selected_at', '<=', $at)
-            ->where(fn ($q) => $q->whereNull('ended_at')->orWhere('ended_at', '>', $at))->orderBy('id')->lockForUpdate()->get();
-        $this->valid($choices->groupBy('subject_offering_id')->every(fn ($rows) => $rows->count() === 1), 'Ambiguous optional choices.');
-        foreach ($choices as $choice) {
-            $configured = $subjects->firstWhere('subject_offering_id', $choice->subject_offering_id);
-            $this->valid($choice->class_offering_id === $entry->class_offering_id && $configured && $configured->requirement_kind === 'Optional' && User::whereKey($choice->selected_by)->where('role', 'Admin')->exists(), 'Unapproved or out-of-scope optional choice.');
-        }
-        if ($subjects->contains('requirement_kind', 'Optional') && $choices->isEmpty()) {
-            $this->valid($confirmingZero || ($participant && $participant->optional_zero_confirmed_by !== null && $participant->optional_zero_confirmed_at !== null), 'Explicit Admin zero optional-choice confirmation is required.');
-        }
-        $out = [];
-        foreach ($subjects as $subject) {
-            $choice = $choices->firstWhere('subject_offering_id', $subject->subject_offering_id);
-            if ($subject->requirement_kind === 'Compulsory' || $choice) {
-                $out[$subject->id] = $choice?->id;
-            }
-        }
+        $this->valid($subjects->every(fn ($subject) => $subject->requirement_kind === 'Compulsory'), 'Only compulsory subjects are supported.');
+        $out = $subjects->mapWithKeys(fn ($subject) => [$subject->id => null])->all();
 
         return $out;
     }
@@ -92,14 +75,14 @@ class ExaminationRoster
                     $existing = ExamParticipant::where('exam_id', $exam->id)->where('student_id', $entry->student_id)->lockForUpdate()->first();
                     $this->valid(! $existing || ($existing->exam_class_id === $class->id && $existing->enrollment_id === $entry->id), 'Existing participation cannot be retargeted after enrollment changes.');
                     if (! $existing) {
-                        ExamParticipant::forceCreate($this->snapshot($entry, $class) + ['exam_id' => $exam->id, 'exam_class_id' => $class->id, 'class_offering_id' => $class->class_offering_id, 'student_id' => $entry->student_id, 'enrollment_id' => $entry->id, 'cohort_id' => $entry->cohort_id, 'roster_status' => 'Included', 'reason' => $data['reason'], 'recorded_by' => $actor->id, 'roster_revision' => $class->roster_revision + 1]);
+                        ExamParticipant::forceCreate($this->snapshot($entry, $class) + ['exam_id' => $exam->id, 'exam_class_id' => $class->id, 'class_id' => $class->class_id, 'student_id' => $entry->student_id, 'enrollment_id' => $entry->id, 'section_label' => $entry->section_label, 'roster_status' => 'Included', 'reason' => $data['reason'], 'recorded_by' => $actor->id, 'roster_revision' => $class->roster_revision + 1]);
                     }
                 }
             } elseif ($data['action'] === 'confirm_zero') {
                 $participant = $participants->firstWhere('id', (int) $data['participant_id']);
                 abort_unless($participant && $participant->roster_status === 'Included', 404);
                 $entry = $rows->firstWhere('id', $participant->enrollment_id);
-                $this->valid($entry && $entry->student_id === $participant->student_id && $entry->cohort_id === $participant->cohort_id, 'Eligibility changed.');
+                $this->valid($entry && $entry->student_id === $participant->student_id && $entry->section_label === $participant->section_label, 'Eligibility changed.');
                 $this->valid($class->examSubjects()->where('requirement_kind', 'Optional')->exists(), 'No optional subjects configured.');
                 $applicable = $this->applicable($class, $entry, $participant, true);
                 $this->valid(count($applicable) === $class->examSubjects()->where('requirement_kind', 'Compulsory')->count(), 'Effective optional choices exist.');
@@ -116,12 +99,12 @@ class ExaminationRoster
                 app(ExaminationScheduling::class)->finalizationReady($class);
                 foreach ($participants as $participant) {
                     $entry = $rows->firstWhere('id', $participant->enrollment_id);
-                    $this->valid($entry && $entry->student_id === $participant->student_id && $entry->cohort_id === $participant->cohort_id, 'Historical roster scope mismatch.');
+                    $this->valid($entry && $entry->student_id === $participant->student_id && $entry->section_label === $participant->section_label, 'Historical roster scope mismatch.');
                     if ($participant->roster_status === 'Included') {
                         $applicable = $this->applicable($class, $entry, $participant);
                         $this->valid(! $participant->participantSubjects()->exists(), 'Unexpected pre-finalization applicability history.');
                         foreach ($applicable as $subject => $choice) {
-                            ParticipantSubject::forceCreate(['participant_id' => $participant->id, 'exam_class_id' => $class->id, 'class_offering_id' => $class->class_offering_id, 'cohort_id' => $participant->cohort_id, 'exam_subject_id' => $subject, 'choice_id' => $choice, 'is_applicable' => true]);
+                            ParticipantSubject::forceCreate(['participant_id' => $participant->id, 'exam_class_id' => $class->id, 'class_id' => $class->class_id, 'section_label' => $participant->section_label, 'exam_subject_id' => $subject, 'choice_id' => $choice, 'is_applicable' => true]);
                         }
                     }
                     $participant->forceFill($this->snapshot($entry, $class) + ['roster_revision' => $class->roster_revision + 1])->save();
@@ -141,6 +124,6 @@ class ExaminationRoster
     {
         $student = $entry->student;
 
-        return ['identity_snapshot' => ['student_code' => $student->student_code, 'full_name' => $student->full_name, 'dob' => $student->dob->toDateString(), 'class' => $class->classOffering->schoolClass->name, 'section' => $entry->cohort->section?->name, 'session' => $class->session->label], 'roll_snapshot' => $entry->rollAllocation?->roll_number];
+        return ['identity_snapshot' => ['student_code' => $student->student_code, 'full_name' => $student->full_name, 'dob' => $student->dob->toDateString(), 'class' => $class->schoolClass->name, 'section' => $entry->section_label, 'session' => $class->session->label], 'roll_snapshot' => $entry->rollAllocation?->roll_number];
     }
 }

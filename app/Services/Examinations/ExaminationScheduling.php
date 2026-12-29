@@ -41,7 +41,7 @@ class ExaminationScheduling
         $ids = [];
         foreach ($participants as $participant) {
             $entry = $entries->firstWhere('id', $participant->enrollment_id);
-            abort_unless($entry && $entry->student_id === $participant->student_id && $entry->cohort_id === $participant->cohort_id, 409, 'Prepared eligibility scope changed.');
+            abort_unless($entry && $entry->student_id === $participant->student_id && $entry->section_label === $participant->section_label, 409, 'Prepared eligibility scope changed.');
             if ($participant->roster_status === 'Included' && array_key_exists($subject->id, $roster->applicable($class, $entry, $participant))) {
                 $ids[] = $participant->student_id;
             }

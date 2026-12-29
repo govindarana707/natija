@@ -4,22 +4,22 @@ namespace App\Services\Marks;
 
 use App\Authorization\MarksAccess;
 use App\Models\AcademicSession;
-use App\Models\ClassOffering;
-use App\Models\Cohort;
 use App\Models\ExamClass;
 use App\Models\Examination;
 use App\Models\ExamSubject;
 use App\Models\MarksBatch;
 use App\Models\MarksEntry;
 use App\Models\ParticipantSubject;
+use App\Models\SchoolClass;
 use App\Models\SchoolProfile;
 use App\Models\Student;
-use App\Models\SubjectOffering;
+use App\Models\Subject;
 use App\Models\Teacher;
 use App\Models\TeacherAssignment;
 use App\Models\User;
 use App\Services\Examinations\ExaminationMutation;
 use App\Support\MarksDecimal;
+use App\Support\SectionLabel;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
@@ -37,33 +37,32 @@ class MarksEntryService
             }
             $hint = MarksAccess::subjects($actor)->whereKey($data['exam_subject_id'])->first();
             abort_unless($hint, 403);
-            $hintCohort = MarksAccess::cohorts($actor, $hint)->whereKey($data['cohort_id'])->first();
-            abort_unless($hintCohort, 403);
+            $sectionLabel = SectionLabel::normalize($data['section_label']);
+            abort_unless(MarksAccess::allowed($actor, $hint, $sectionLabel), 403);
             if ($actor->role === 'Teacher') {
                 Teacher::whereKey($actor->id)->lockForUpdate()->firstOrFail();
             }
-            Student::whereIn('id', DB::table('exam_participants')->where('exam_class_id', $hint->exam_class_id)->where('cohort_id', $hintCohort->id)->select('student_id'))->orderBy('id')->lockForUpdate()->get(['id']);
+            Student::whereIn('id', DB::table('exam_participants')->where('exam_class_id', $hint->exam_class_id)->where('section_label', $sectionLabel)->select('student_id'))->orderBy('id')->lockForUpdate()->get(['id']);
             $session = AcademicSession::whereKey($hint->examClass->session_id)->lockForUpdate()->firstOrFail();
-            ClassOffering::whereKey($hint->class_offering_id)->lockForUpdate()->firstOrFail();
-            $cohort = Cohort::whereKey($hintCohort->id)->where('class_offering_id', $hint->class_offering_id)->lockForUpdate()->firstOrFail();
-            SubjectOffering::whereKey($hint->subject_offering_id)->lockForUpdate()->firstOrFail();
+            SchoolClass::whereKey($hint->class_id)->lockForUpdate()->firstOrFail();
+            Subject::whereKey($hint->subject_id)->lockForUpdate()->firstOrFail();
             $assignment = null;
             if ($actor->role === 'Teacher') {
-                $assignment = TeacherAssignment::currentFor($actor)->where('class_offering_id', $hint->class_offering_id)->where('cohort_id', $cohort->id)->where('subject_offering_id', $hint->subject_offering_id)->lockForUpdate()->first();
+                $assignment = TeacherAssignment::currentFor($actor)->where('class_id', $hint->class_id)->where('section_label', $sectionLabel)->where('subject_id', $hint->subject_id)->lockForUpdate()->first();
                 abort_unless($assignment, 403);
             }
             $exam = Examination::whereKey($hint->examClass->exam_id)->lockForUpdate()->firstOrFail();
             $class = ExamClass::whereKey($hint->exam_class_id)->lockForUpdate()->firstOrFail();
             $subject = ExamSubject::whereKey($hint->id)->lockForUpdate()->firstOrFail();
-            Gate::forUser($actor)->authorize('enter', [MarksBatch::class, $subject, $cohort]);
-            abort_unless($exam->id === (int) $data['exam_id'] && $class->class_offering_id === (int) $data['class_offering_id'] && $class->session_id === $session->id && $cohort->class_offering_id === $subject->class_offering_id, 403);
+            Gate::forUser($actor)->authorize('enter', [MarksBatch::class, $subject, $sectionLabel]);
+            abort_unless($exam->id === (int) $data['exam_id'] && $class->class_id === (int) $data['class_id'] && $class->session_id === $session->id && $class->class_id === $subject->class_id, 403);
             abort_unless($exam->revision === (int) $data['expected_exam_revision'] && $class->configuration_revision === (int) $data['configuration_revision'] && $class->roster_revision === (int) $data['roster_revision'], 409, 'Examination configuration/roster changed. Refresh.');
             abort_unless($exam->status === 'Marks Entry' && $exam->configuration_locked_at !== null && $class->roster_confirmed_at !== null && in_array($session->status, ['Planned', 'Active'], true), 409, 'This examination is not open for ordinary marks entry.');
             abort_if($class->resultRuns()->lockForUpdate()->exists() || $class->publications()->lockForUpdate()->exists(), 409, 'Processed/published marks require deferred controlled revision services.');
             $config = MarksDecimal::configuration($subject);
-            $roster = ParticipantSubject::where('exam_subject_id', $subject->id)->where('cohort_id', $cohort->id)->where('is_applicable', true)->whereHas('participant', fn ($q) => $q->where('roster_status', 'Included'))->orderBy('id')->lockForUpdate()->get();
+            $roster = ParticipantSubject::where('exam_subject_id', $subject->id)->where('section_label', $sectionLabel)->where('is_applicable', true)->whereHas('participant', fn ($q) => $q->where('roster_status', 'Included'))->orderBy('id')->lockForUpdate()->get();
             $this->valid($roster->isNotEmpty(), 'No applicable students in this examination scope.');
-            $batch = MarksBatch::where('exam_subject_id', $subject->id)->where('cohort_id', $cohort->id)->lockForUpdate()->first();
+            $batch = MarksBatch::where('exam_subject_id', $subject->id)->where('section_label', $sectionLabel)->lockForUpdate()->first();
             abort_unless(($batch?->draft_revision ?? 0) === (int) $data['batch_revision'], 409, 'Draft changed. Refresh before retrying.');
             abort_unless($review ? $batch?->status === 'Submitted' : (! $batch || in_array($batch->status, ['Pending', 'Draft', 'Returned'], true)), 409, 'Submission is not eligible for this operation.');
             if ($batch?->current_submission_id) {
@@ -75,9 +74,9 @@ class MarksEntryService
             $entries = $batch ? $batch->entries()->orderBy('id')->lockForUpdate()->get()->keyBy('participant_subject_id') : collect();
 
             // Recheck the effective interval after any waits on the batch/entry locks.
-            Gate::forUser($actor)->authorize('enter', [MarksBatch::class, $subject, $cohort]);
+            Gate::forUser($actor)->authorize('enter', [MarksBatch::class, $subject, $sectionLabel]);
 
-            return $work($actor, $assignment, $exam, $class, $subject, $cohort, $config, $roster, $batch, $entries);
+            return $work($actor, $assignment, $exam, $class, $subject, $sectionLabel, $config, $roster, $batch, $entries);
         }, 3);
     }
 
@@ -104,7 +103,7 @@ class MarksEntryService
     public function save(int $actorId, int $version, array $data): void
     {
         $this->valid(count(array_unique(array_column($data['rows'], 'participant_subject_id'))) === count($data['rows']), 'Duplicate student marks rows are not allowed.');
-        $this->withScope($actorId, $version, $data, function ($actor, $assignment, $exam, $class, $subject, $cohort, $config, $roster, $batch, $entries) use ($data): void {
+        $this->withScope($actorId, $version, $data, function ($actor, $assignment, $exam, $class, $subject, $sectionLabel, $config, $roster, $batch, $entries) use ($data): void {
             $changes = [];
             foreach ($data['rows'] as $index => $row) {
                 $id = (int) $row['participant_subject_id'];
@@ -120,12 +119,12 @@ class MarksEntryService
             if (! $changes && (! $batch || $batch->status === 'Draft')) {
                 return;
             }
-            $batch ??= MarksBatch::forceCreate(['exam_subject_id' => $subject->id, 'exam_class_id' => $class->id, 'class_offering_id' => $class->class_offering_id, 'cohort_id' => $cohort->id, 'status' => 'Pending', 'draft_revision' => 1, 'last_submission_no' => 0]);
+            $batch ??= MarksBatch::forceCreate(['exam_subject_id' => $subject->id, 'exam_class_id' => $class->id, 'class_id' => $class->class_id, 'section_label' => $sectionLabel, 'status' => 'Pending', 'draft_revision' => 1, 'last_submission_no' => 0]);
             foreach ($changes as $id => [$entry,$values]) {
                 if ($entry) {
                     $entry->forceFill($values + ['last_modified_by' => $actor->id, 'revision' => $entry->revision + 1])->save();
                 } else {
-                    MarksEntry::forceCreate($values + ['batch_id' => $batch->id, 'participant_subject_id' => $id, 'exam_subject_id' => $subject->id, 'cohort_id' => $cohort->id, 'created_by' => $actor->id, 'created_assignment_id' => $assignment?->id, 'last_modified_by' => $actor->id, 'revision' => 1]);
+                    MarksEntry::forceCreate($values + ['batch_id' => $batch->id, 'participant_subject_id' => $id, 'exam_subject_id' => $subject->id, 'class_id' => $class->class_id, 'section_label' => $sectionLabel, 'created_by' => $actor->id, 'created_assignment_id' => $assignment?->id, 'last_modified_by' => $actor->id, 'revision' => 1]);
                 }
             }
             $batch->forceFill(['status' => 'Draft', 'draft_revision' => $batch->draft_revision + 1])->save();

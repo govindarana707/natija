@@ -27,12 +27,12 @@ class TeacherMarksSubmissionController extends Controller
     public function index(Request $request)
     {
         $this->guard();
-        $filters = $request->validate(['exam_id' => ['nullable', 'integer', 'min:1'], 'class_offering_id' => ['nullable', 'integer', 'min:1'], 'exam_subject_id' => ['nullable', 'integer', 'min:1'], 'status' => ['nullable', Rule::in(['Submitted', 'Verified', 'Returned'])], 'page' => ['sometimes', 'integer', 'min:1', 'max:1000000']]);
+        $filters = $request->validate(['exam_id' => ['nullable', 'integer', 'min:1'], 'class_id' => ['nullable', 'integer', 'min:1'], 'exam_subject_id' => ['nullable', 'integer', 'min:1'], 'status' => ['nullable', Rule::in(['Submitted', 'Verified', 'Returned'])], 'page' => ['sometimes', 'integer', 'min:1', 'max:1000000']]);
         $query = MarksAccess::batches($request->user())->whereHas('currentSubmission');
         if ($filters['exam_id'] ?? null) {
             $query->whereHas('examClass', fn ($q) => $q->where('exam_id', $filters['exam_id']));
         }
-        foreach (['class_offering_id', 'exam_subject_id'] as $key) {
+        foreach (['class_id', 'exam_subject_id'] as $key) {
             if ($filters[$key] ?? null) {
                 $query->where('marks_batches.'.$key, $filters[$key]);
             }
@@ -40,9 +40,9 @@ class TeacherMarksSubmissionController extends Controller
         if ($filters['status'] ?? null) {
             $query->whereHas('currentSubmission', fn ($q) => $q->where('status', $filters['status']));
         }
-        $batches = $query->with(['examClass.examination:id,name,code', 'classOffering.schoolClass:id,name', 'cohort.section:id,name', 'examSubject:id,code_snapshot,name_snapshot', 'currentSubmission' => fn ($q) => $q->select(['id', 'batch_id', 'status', 'submitted_at', 'submission_no', 'review_reason'])->withCount('marks')])->orderByDesc('marks_batches.id')->paginate(15)->appends($filters);
+        $batches = $query->with(['examClass.examination:id,name,code', 'schoolClass:id,session_id,name,section_mode,status', 'examSubject:id,code_snapshot,name_snapshot', 'currentSubmission' => fn ($q) => $q->select(['id', 'batch_id', 'status', 'submitted_at', 'submission_no', 'review_reason'])->withCount('marks')])->orderByDesc('marks_batches.id')->paginate(15)->appends($filters);
         abort_if($batches->currentPage() > $batches->lastPage(), 404);
-        $choices = MarksAccess::subjects($request->user())->with(['examClass.examination:id,name,code', 'examClass.classOffering.schoolClass:id,name'])->orderBy('id')->limit(500)->get();
+        $choices = MarksAccess::subjects($request->user())->with(['examClass.examination:id,name,code', 'examClass.schoolClass:id,name'])->orderBy('id')->limit(500)->get();
 
         return view('teacher.submitted-marks', compact('batches', 'filters', 'choices') + ['preview' => $this->preview()]);
     }

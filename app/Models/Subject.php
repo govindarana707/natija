@@ -22,8 +22,13 @@ class Subject extends Model
         ];
     }
 
-    public function subjectOfferings(): HasMany
+    public function teacherAssignments(): HasMany
     {
-        return $this->hasMany(SubjectOffering::class, 'subject_id');
+        return $this->hasMany(TeacherAssignment::class, 'subject_id');
+    }
+
+    public function examSubjects(): HasMany
+    {
+        return $this->hasMany(ExamSubject::class, 'subject_id');
     }
 }

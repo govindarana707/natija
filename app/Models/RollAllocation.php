@@ -17,18 +17,13 @@ class RollAllocation extends Model
     protected function casts(): array
     {
         return [
-            'cohort_id' => 'integer',
+            'section_label' => 'string',
             'student_id' => 'integer',
             'allocated_by' => 'integer',
             'allocated_at' => 'immutable_datetime',
             'created_at' => 'immutable_datetime',
             'updated_at' => 'immutable_datetime',
         ];
-    }
-
-    public function cohort(): BelongsTo
-    {
-        return $this->belongsTo(Cohort::class, 'cohort_id');
     }
 
     public function student(): BelongsTo

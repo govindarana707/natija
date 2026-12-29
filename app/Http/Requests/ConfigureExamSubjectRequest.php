@@ -16,7 +16,7 @@ class ConfigureExamSubjectRequest extends FormRequest
 
     public function rules(): array
     {
-        $rules = ['expected_revision' => ['required', 'integer', 'min:1'], 'subject_offering_id' => [$this->route('subject') ? 'prohibited' : 'required', 'integer', 'min:1'], 'subject_revision' => [$this->route('subject') ? 'required' : 'prohibited', 'integer', 'min:1'], 'mode' => ['required', Rule::in(['Theory', 'Practical', 'Both'])]];
+        $rules = ['credit_hours' => [$this->route('subject') ? 'prohibited' : 'required', 'numeric', 'gt:0', 'max:9999.99', 'regex:/^\d{1,4}(?:\.\d{1,2})?$/D'], 'expected_revision' => ['required', 'integer', 'min:1'], 'subject_id' => [$this->route('subject') ? 'prohibited' : 'required', 'integer', 'min:1'], 'subject_revision' => [$this->route('subject') ? 'required' : 'prohibited', 'integer', 'min:1'], 'mode' => ['required', Rule::in(['Theory', 'Practical', 'Both'])]];
         foreach (['theory' => 'Theory', 'practical' => 'Practical'] as $key => $mode) {
             $applies = in_array($this->input('mode'), [$mode, 'Both'], true);
             $rules[$key.'_max'] = [$applies ? 'required' : 'prohibited', 'nullable', 'regex:/^\d{1,6}(?:\.\d{1,2})?$/D', 'numeric', 'gt:0', 'max:999999.99'];

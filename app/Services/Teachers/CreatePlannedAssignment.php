@@ -4,13 +4,13 @@ namespace App\Services\Teachers;
 
 use App\Models\AcademicSession;
 use App\Models\AuditEvent;
-use App\Models\ClassOffering;
-use App\Models\Cohort;
+use App\Models\SchoolClass;
 use App\Models\SchoolProfile;
-use App\Models\SubjectOffering;
+use App\Models\Subject;
 use App\Models\Teacher;
 use App\Models\TeacherAssignment;
 use App\Models\User;
+use App\Support\SectionLabel;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -27,13 +27,13 @@ class CreatePlannedAssignment
             abort_unless($actor && $actor->auth_version === $version, 403);
             Gate::forUser($actor)->authorize('create', TeacherAssignment::class);
             $teacher = Teacher::whereKey($data['teacher_user_id'])->lockForUpdate()->firstOrFail();
-            $sessionId = ClassOffering::whereKey($data['class_offering_id'])->value('session_id');
+            $sessionId = SchoolClass::whereKey($data['class_id'])->value('session_id');
             $session = AcademicSession::whereKey($sessionId)->lockForUpdate()->firstOrFail();
-            $offering = ClassOffering::whereKey($data['class_offering_id'])->lockForUpdate()->firstOrFail();
-            $cohort = Cohort::whereKey($data['cohort_id'])->where('class_offering_id', $offering->id)->lockForUpdate()->firstOrFail();
-            $subject = SubjectOffering::whereKey($data['subject_offering_id'])->where('class_offering_id', $offering->id)->lockForUpdate()->firstOrFail();
+            $offering = SchoolClass::whereKey($data['class_id'])->lockForUpdate()->firstOrFail();
+            $sectionLabel = SectionLabel::forClass($offering, $data['section_label']);
+            $subject = Subject::whereKey($data['subject_id'])->lockForUpdate()->firstOrFail();
             if ($offering->session_id !== $session->id || ! in_array($session->status, ['Planned', 'Active'], true)
-                || $teacher->employment_status !== 'Active' || $offering->status !== 'Active' || $cohort->status !== 'Active' || ! $subject->is_active) {
+                || $teacher->employment_status !== 'Active' || $offering->status !== 'Active' || ! $subject->is_active) {
                 throw ValidationException::withMessages(['assignment' => 'Historical or inactive resources cannot receive new assignments.']);
             }
             $start = CarbonImmutable::createFromFormat('!Y-m-d\TH:i:s', $data['starts_at'], 'UTC');
@@ -46,7 +46,7 @@ class CreatePlannedAssignment
                 || ($end && $end->setTimezone('Asia/Kathmandu')->toDateString() > $session->ends_on->toDateString())) {
                 throw ValidationException::withMessages(['starts_at' => 'No backdating. The responsibility interval must be within session dates (Kathmandu).']);
             }
-            $overlap = TeacherAssignment::where('cohort_id', $cohort->id)->where('subject_offering_id', $subject->id)->where('status', '<>', 'Cancelled')
+            $overlap = TeacherAssignment::where('class_id', $offering->id)->where('section_label', $sectionLabel)->where('subject_id', $subject->id)->where('status', '<>', 'Cancelled')
                 ->where(fn ($q) => $q->whereNull('ends_at')->orWhere('ends_at', '>', $start));
             if ($end) {
                 $overlap->where('starts_at', '<', $end);
@@ -55,11 +55,11 @@ class CreatePlannedAssignment
                 throw ValidationException::withMessages(['assignment' => 'This teaching scope already has an overlapping responsibility interval.']);
             }
             $assignment = TeacherAssignment::forceCreate([
-                'teacher_user_id' => $teacher->id, 'class_offering_id' => $offering->id, 'cohort_id' => $cohort->id,
-                'subject_offering_id' => $subject->id, 'starts_at' => $start, 'ends_at' => $end,
+                'teacher_user_id' => $teacher->id, 'class_id' => $offering->id, 'section_label' => $sectionLabel,
+                'subject_id' => $subject->id, 'starts_at' => $start, 'ends_at' => $end,
                 'status' => 'Planned', 'reason' => $data['reason'], 'assigned_by' => $actor->id,
             ]);
-            AuditEvent::forceCreate(['actor_id' => $actor->id, 'actor_kind' => 'Staff', 'action' => 'teacher.assignment_planned', 'entity_type' => 'TeacherAssignment', 'entity_id' => $assignment->id, 'correlation_id' => (string) Str::uuid(), 'before_data' => null, 'after_data' => $assignment->only(['teacher_user_id', 'class_offering_id', 'cohort_id', 'subject_offering_id', 'starts_at', 'ends_at', 'status', 'reason']), 'occurred_at' => now()]);
+            AuditEvent::forceCreate(['actor_id' => $actor->id, 'actor_kind' => 'Staff', 'action' => 'teacher.assignment_planned', 'entity_type' => 'TeacherAssignment', 'entity_id' => $assignment->id, 'correlation_id' => (string) Str::uuid(), 'before_data' => null, 'after_data' => $assignment->only(['teacher_user_id', 'class_id', 'section_label', 'subject_id', 'starts_at', 'ends_at', 'status', 'reason']), 'occurred_at' => now()]);
 
             return $assignment;
         }, 3);

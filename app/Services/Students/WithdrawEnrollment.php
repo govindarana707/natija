@@ -4,9 +4,8 @@ namespace App\Services\Students;
 
 use App\Models\AcademicSession;
 use App\Models\AuditEvent;
-use App\Models\ClassOffering;
-use App\Models\Cohort;
 use App\Models\Enrollment;
+use App\Models\SchoolClass;
 use App\Models\SchoolProfile;
 use App\Models\Student;
 use App\Models\User;
@@ -27,8 +26,7 @@ class WithdrawEnrollment
             Student::whereKey($studentId)->lockForUpdate()->firstOrFail();
             $scope = Enrollment::whereKey($id)->where('student_id', $studentId)->firstOrFail();
             $session = AcademicSession::whereKey($scope->session_id)->lockForUpdate()->firstOrFail();
-            ClassOffering::whereKey($scope->class_offering_id)->lockForUpdate()->firstOrFail();
-            Cohort::whereKey($scope->cohort_id)->lockForUpdate()->firstOrFail();
+            SchoolClass::whereKey($scope->class_id)->lockForUpdate()->firstOrFail();
             $entry = Enrollment::whereKey($id)->lockForUpdate()->firstOrFail();
             Gate::forUser($actor)->authorize('withdraw', $entry);
             $today = now('Asia/Kathmandu')->format('Y-m-d');

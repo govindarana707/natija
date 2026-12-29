@@ -36,7 +36,7 @@ class User extends Authenticatable
     protected $hidden = [
         'password',
         'remember_token',
-        'legacy_teacher_id', 'teacher_code', 'full_name', 'gender', 'dob', 'phone', 'profile_email',
+        'teacher_code', 'full_name', 'gender', 'dob', 'phone', 'profile_email',
         'address', 'qualification', 'designation', 'joining_date', 'photo_path', 'employment_status',
         'teacher_created_at', 'teacher_updated_at',
     ];

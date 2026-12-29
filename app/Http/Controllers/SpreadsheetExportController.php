@@ -12,6 +12,7 @@ use App\Models\User;
 use App\Services\Examinations\ExaminationMutation;
 use App\Services\Spreadsheets\SafeWorkbook;
 use App\Services\Students\TeacherRoster;
+use App\Support\SectionLabel;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -24,10 +25,10 @@ class SpreadsheetExportController extends Controller
         abort_unless(app()->environment(['local', 'testing']), 404);
         $rules = ['page' => ['sometimes', 'integer', 'min:1', 'max:1000000']];
         $fields = match ($kind) {
-            'students' => $request->user()->role === 'Teacher' ? ['assignment_id'] : ['session_id', 'class_id', 'section_id'], 'marks' => ['exam_subject_id', 'cohort_id'], 'results','merit' => ['exam_class_id', 'run_id', 'cohort_id'],default => abort(404)
+            'students' => $request->user()->role === 'Teacher' ? ['assignment_id'] : ['session_id', 'class_id', 'section_label'], 'marks' => ['exam_subject_id', 'section_label'], 'results','merit' => ['exam_class_id', 'run_id', 'section_label'],default => abort(404)
         };
         foreach ($fields as $field) {
-            $rules[$field] = [in_array($field, ['assignment_id', 'exam_subject_id', 'exam_class_id']) ? 'required' : 'nullable', 'integer', 'min:1'];
+            $rules[$field] = $field === 'section_label' ? ['nullable', 'string', 'max:40'] : [in_array($field, ['assignment_id', 'exam_subject_id', 'exam_class_id']) ? 'required' : 'nullable', 'integer', 'min:1'];
         }
         if ($kind === 'students' && $request->user()->role === 'Admin') {
             $rules += ['search' => ['nullable', 'string', 'max:150'], 'status' => ['nullable', Rule::in(['Active', 'Archived'])]];
@@ -47,16 +48,16 @@ class SpreadsheetExportController extends Controller
                 } else {
                     Gate::forUser($actor)->authorize('read-academic-records', [Student::class]);
                     $q = AcademicRecordReads::query(Student::class, $actor)->when($data['status'] ?? null, fn ($q, $v) => $q->where('status', $v))->when($data['search'] ?? null, fn ($q, $v) => $q->where(fn ($q) => $q->where('student_code', 'like', '%'.addcslashes($v, '%_\\').'%')->orWhere('full_name', 'like', '%'.addcslashes($v, '%_\\').'%')));
-                    if (array_filter(array_intersect_key($data, array_flip(['session_id', 'class_id', 'section_id'])))) {
+                    if (array_filter(array_intersect_key($data, array_flip(['session_id', 'class_id', 'section_label'])))) {
                         $q->whereHas('enrollments', function ($q) use ($data) {
                             if ($data['session_id'] ?? null) {
                                 $q->where('session_id', $data['session_id']);
                             }
                             if ($data['class_id'] ?? null) {
-                                $q->whereHas('classOffering', fn ($o) => $o->where('class_id', $data['class_id']));
+                                $q->where('class_id', $data['class_id']);
                             }
-                            if ($data['section_id'] ?? null) {
-                                $q->whereHas('cohort', fn ($c) => $c->where('section_id', $data['section_id']));
+                            if ($data['section_label'] ?? null) {
+                                $q->where('section_label', $data['section_label']);
                             }
                         });
                     }
@@ -65,25 +66,25 @@ class SpreadsheetExportController extends Controller
                 }
             } elseif ($kind === 'marks') {
                 $subject = MarksAccess::subjects($actor)->whereKey($data['exam_subject_id'])->first();
-                abort_unless($subject && ($data['cohort_id'] ?? null), 403);
-                $cohort = MarksAccess::cohorts($actor, $subject)->whereKey($data['cohort_id'])->first();
-                abort_unless($cohort, 403);
-                Gate::forUser($actor)->authorize('enter', [MarksBatch::class, $subject, $cohort]);
-                $batch = MarksBatch::where('exam_subject_id', $subject->id)->where('cohort_id', $cohort->id)->first();
-                $query = MarksAccess::roster($actor, $subject, $cohort);
+                abort_unless($subject, 403);
+                $sectionLabel = SectionLabel::normalize($data['section_label'] ?? '');
+                abort_unless(MarksAccess::allowed($actor, $subject, $sectionLabel), 403);
+                Gate::forUser($actor)->authorize('enter', [MarksBatch::class, $subject, $sectionLabel]);
+                $batch = MarksBatch::where('exam_subject_id', $subject->id)->where('section_label', $sectionLabel)->first();
+                $query = MarksAccess::roster($actor, $subject, $sectionLabel);
                 if ($batch?->current_submission_id && in_array($batch->status, ['Submitted', 'Verified'], true)) {
                     $query->leftJoin('submitted_marks as sm', fn ($j) => $j->on('sm.participant_subject_id', '=', 'ps.id')->where('sm.submission_id', $batch->current_submission_id));
                     $query->addSelect(['sm.theory_mark', 'sm.practical_mark', 'sm.theory_absent', 'sm.practical_absent']);
                 }
                 $published = $subject->examClass->currentPublication;
                 if ($published) {
-                    $query = DB::table('subject_results as r')->join('student_results as sr', 'sr.id', '=', 'r.student_result_id')->join('participant_subjects as ps', 'ps.id', '=', 'r.participant_subject_id')->join('exam_participants as p', 'p.id', '=', 'ps.participant_id')->join('submitted_marks as sm', 'sm.id', '=', 'r.submitted_mark_id')->where('sr.result_run_id', $published->result_run_id)->where('ps.exam_subject_id', $subject->id)->where('ps.cohort_id', $cohort->id)->select(['sm.theory_mark', 'sm.practical_mark', 'sm.theory_absent', 'sm.practical_absent'])->selectRaw("JSON_UNQUOTE(JSON_EXTRACT(sr.identity_snapshot,'$.student_code')) AS student_code,JSON_UNQUOTE(JSON_EXTRACT(sr.identity_snapshot,'$.full_name')) AS full_name,JSON_UNQUOTE(JSON_EXTRACT(sr.identity_snapshot,'$.roll_number')) AS roll_snapshot");
+                    $query = DB::table('subject_results as r')->join('student_results as sr', 'sr.id', '=', 'r.student_result_id')->join('participant_subjects as ps', 'ps.id', '=', 'r.participant_subject_id')->join('exam_participants as p', 'p.id', '=', 'ps.participant_id')->join('submitted_marks as sm', 'sm.id', '=', 'r.submitted_mark_id')->where('sr.result_run_id', $published->result_run_id)->where('ps.exam_subject_id', $subject->id)->where('ps.section_label', $sectionLabel)->select(['sm.theory_mark', 'sm.practical_mark', 'sm.theory_absent', 'sm.practical_absent'])->selectRaw("JSON_UNQUOTE(JSON_EXTRACT(sr.identity_snapshot,'$.student_code')) AS student_code,JSON_UNQUOTE(JSON_EXTRACT(sr.identity_snapshot,'$.full_name')) AS full_name,JSON_UNQUOTE(JSON_EXTRACT(sr.identity_snapshot,'$.roll_number')) AS roll_snapshot");
                 }
                 $source = 'UNPUBLISHED '.($batch?->status ?? 'Pending').' / draft '.($batch?->draft_revision ?? 0).' / submission '.($batch?->current_submission_id ?? 'none');
                 if ($published) {
                     $source = 'PUBLISHED '.$published->id.' / run '.$published->result_run_id;
                 }
-                $source .= ' / '.$subject->examClass->examination->code.' / '.$subject->code_snapshot.' / cohort '.$cohort->id;
+                $source .= ' / '.$subject->examClass->examination->code.' / '.$subject->code_snapshot.' / cohort '.$sectionLabel;
                 $parts = array_values(array_filter(['theory', 'practical'], fn ($part) => $subject->{$part.'_max'} !== null));
                 $headers = ['Student ID', 'Name', 'Roll'];
                 foreach ($parts as $part) {
@@ -111,9 +112,9 @@ class SpreadsheetExportController extends Controller
                 $label = $publication?->result_run_id === $run->id ? 'PUBLISHED '.$publication->id : 'UNPUBLISHED';
                 $label .= ' / run '.$run->run_no.' / source '.$run->source_revision;
                 $query = $run->studentResults();
-                if ($data['cohort_id'] ?? null) {
-                    abort_unless($class->classOffering->cohorts()->whereKey($data['cohort_id'])->exists(), 404);
-                    $query->whereHas('participant', fn ($p) => $p->where('cohort_id', $data['cohort_id']));
+                if ($data['section_label'] ?? null) {
+                    abort_unless($class->participants()->where('section_label', $data['section_label'])->exists(), 404);
+                    $query->whereHas('participant', fn ($p) => $p->where('section_label', $data['section_label']));
                 }
                 if ($kind === 'merit') {
                     $query->where('result_status', 'Pass')->orderBy('comparability_signature')->orderBy('rank_number');

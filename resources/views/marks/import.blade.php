@@ -5,7 +5,7 @@
 @section('staff-header')<x-admin.header :school="$preview['school']" :year="$preview['year']" role="Teacher" :dashboard="route('teacher.dashboard')" />@endsection
 @endif
 @section('content')
-<div class="dashboard-heading"><div><h1 class="page-title">Marks Import Preview</h1><p class="page-subtitle">{{ $record->source_name }} / {{ $record->status }}</p></div><a class="btn btn-sm btn-outline-secondary" href="{{ route(auth()->user()->role==='Admin'?'admin.marks-entry':'teacher.marks-entry',array_intersect_key($record->metadata_snapshot['apply_scope'],array_flip(['exam_id','class_offering_id','cohort_id','exam_subject_id']))) }}">Back to Marks Entry</a></div>
+<div class="dashboard-heading"><div><h1 class="page-title">Marks Import Preview</h1><p class="page-subtitle">{{ $record->source_name }} / {{ $record->status }}</p></div><a class="btn btn-sm btn-outline-secondary" href="{{ route(auth()->user()->role==='Admin'?'admin.marks-entry':'teacher.marks-entry',array_intersect_key($record->metadata_snapshot['apply_scope'],array_flip(['exam_id','class_id','section_label','exam_subject_id']))) }}">Back to Marks Entry</a></div>
 @if(session('importSaved'))<p role="status">{{ session('importSaved') }}</p>@endif
 @if($errors->any())<p class="alert alert-danger">{{ $errors->first() }}</p>@endif
 <x-admin.panel title="Validation" heading-id="import-validation"><p class="small">{{ $record->row_count }} supplied rows / {{ $record->outcome['missing_rows']??0 }} missing roster rows. Missing rows and blank cells preserve existing marks. Apply revalidates permissions, locks and revisions.</p>

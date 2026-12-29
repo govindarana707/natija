@@ -2,7 +2,7 @@
 @section('title','Examination Roster')
 @section('preview-note','Official examination roster / Finalized history is immutable through ordinary operations.')
 @section('content')
-<div class="dashboard-heading"><div><h1 class="page-title">{{ $exam->name }}</h1><p class="page-subtitle">{{ $class->classOffering->schoolClass->name }} / Reference date: {{ $exam->starts_on->format('Y-m-d') }} (Kathmandu)</p></div><a class="btn btn-sm btn-outline-secondary" href="{{ route('admin.examinations.show',$exam) }}">Examination</a></div>
+<div class="dashboard-heading"><div><h1 class="page-title">{{ $exam->name }}</h1><p class="page-subtitle">{{ $class->schoolClass->name }} / Reference date: {{ $exam->starts_on->format('Y-m-d') }} (Kathmandu)</p></div><a class="btn btn-sm btn-outline-secondary" href="{{ route('admin.examinations.show',$exam) }}">Examination</a></div>
 @if(session('workflowSaved'))<p role="status">{{ session('workflowSaved') }}</p>@endif
 @if($errors->any())<div class="alert alert-danger" role="alert">{{ $errors->first() }}</div>@endif
 @if(!$class->roster_confirmed_at && $exam->status==='Draft')

@@ -13,7 +13,7 @@ class MarksSubmissionService
     public function submit(int $actorId, int $version, array $data): void
     {
         $this->entries->valid(in_array($data['confirmed'] ?? null, [true, 1, '1', 'yes', 'on', 'true'], true), 'Explicit submission confirmation is required.');
-        $this->entries->withScope($actorId, $version, $data, function ($actor, $assignment, $exam, $class, $subject, $cohort, $config, $roster, $batch, $entries): void {
+        $this->entries->withScope($actorId, $version, $data, function ($actor, $assignment, $exam, $class, $subject, $sectionLabel, $config, $roster, $batch, $entries): void {
             abort_unless($batch && $batch->status === 'Draft', 409, 'Save a draft before explicit submission.');
             $this->entries->valid($entries->count() === $roster->count(), 'Every applicable student needs a complete saved entry before submission.');
             $snapshots = [];

@@ -7,6 +7,7 @@ use App\Models\SchoolProfile;
 use App\Models\User;
 use App\Services\Examinations\ExaminationMutation;
 use App\Services\Spreadsheets\MarksWorkbook;
+use App\Support\SectionLabel;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -22,9 +23,11 @@ class MarksWorkbookController extends Controller
     {
         $this->guard();
         $rules = [];
-        foreach (['exam_id', 'class_offering_id', 'exam_subject_id', 'cohort_id', 'expected_exam_revision', 'configuration_revision', 'roster_revision'] as $key) {
+        foreach (['exam_id', 'class_id', 'exam_subject_id', 'expected_exam_revision', 'configuration_revision', 'roster_revision'] as $key) {
             $rules[$key] = ['required', 'integer', 'min:1'];
         }
+        $request->merge(['section_label' => SectionLabel::normalize($request->input('section_label'))]);
+        $rules['section_label'] = ['present', 'string', 'max:40'];
         $rules['batch_revision'] = ['required', 'integer', 'min:0'];
         if ($upload) {
             $rules += ['file' => ['required', 'file', 'max:4883'], 'request_key' => ['required', 'uuid']];
@@ -59,8 +62,8 @@ class MarksWorkbookController extends Controller
         $existing = MarksImport::where('requested_by', $request->user()->id)->where('request_key', strtolower($data['request_key']))->first();
         if ($existing) {
             $this->authorized($request, $existing->id);
-            foreach (['exam_id', 'class_offering_id', 'cohort_id', 'exam_subject_id'] as $key) {
-                abort_unless((int) $data[$key] === (int) $existing->metadata_snapshot['apply_scope'][$key], 409);
+            foreach (['exam_id', 'class_id', 'section_label', 'exam_subject_id'] as $key) {
+                abort_unless($key === 'section_label' ? (string) $data[$key] === (string) $existing->metadata_snapshot['apply_scope'][$key] : (int) $data[$key] === (int) $existing->metadata_snapshot['apply_scope'][$key], 409);
             }
             abort_unless(hash_equals($existing->file_checksum, hash_file('sha256', $request->file('file')->getRealPath(), true)), 409);
 

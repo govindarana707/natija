@@ -21,7 +21,7 @@ class MarksWorkbook
 {
     public function __construct(private SafeWorkbook $xlsx, private MarksEntryService $marks) {}
 
-    private function context($exam, $class, $subject, $cohort, $config, $roster, $batch, $entries): array
+    private function context($exam, $class, $subject, $sectionLabel, $config, $roster, $batch, $entries): array
     {
         $roster->load(['participant:id,student_id,identity_snapshot', 'participant.student:id,identity_revision']);
         abort_if($roster->count() > 1000, 422, 'Split this scope before exporting a 1000-row import template.');
@@ -30,7 +30,7 @@ class MarksWorkbook
             $p = $ps->participant;
             $students[$p->identity_snapshot['student_code']] = ['id' => $ps->id, 'name' => $p->identity_snapshot['full_name'], 'identity_revision' => $p->student->identity_revision, 'entry_revision' => $entries->get($ps->id)?->revision ?? 0];
         }
-        $scope = ['exam_id' => $exam->id, 'class_offering_id' => $class->class_offering_id, 'exam_subject_id' => $subject->id, 'cohort_id' => $cohort->id, 'expected_exam_revision' => $exam->revision, 'configuration_revision' => $class->configuration_revision, 'roster_revision' => $class->roster_revision, 'batch_revision' => $batch?->draft_revision ?? 0];
+        $scope = ['exam_id' => $exam->id, 'class_id' => $class->class_id, 'exam_subject_id' => $subject->id, 'section_label' => $sectionLabel, 'expected_exam_revision' => $exam->revision, 'configuration_revision' => $class->configuration_revision, 'roster_revision' => $class->roster_revision, 'batch_revision' => $batch?->draft_revision ?? 0];
         $headers = ['Student ID', 'Student Name'];
         foreach (['theory' => 'Theory', 'practical' => 'Practical'] as $component => $name) {
             if ($config[$component]['max'] !== null) {
@@ -44,7 +44,7 @@ class MarksWorkbook
 
     public function template(int $actorId, int $version, array $scope): string
     {
-        $context = $this->marks->withScope($actorId, $version, $scope, fn ($actor, $assignment, $exam, $class, $subject, $cohort, $config, $roster, $batch, $entries) => $this->context($exam, $class, $subject, $cohort, $config, $roster, $batch, $entries));
+        $context = $this->marks->withScope($actorId, $version, $scope, fn ($actor, $assignment, $exam, $class, $subject, $sectionLabel, $config, $roster, $batch, $entries) => $this->context($exam, $class, $subject, $sectionLabel, $config, $roster, $batch, $entries));
         $book = new Spreadsheet;
         $sheet = $book->getActiveSheet()->setTitle('Marks');
         foreach ($context['headers'] as $c => $header) {
@@ -180,14 +180,14 @@ class MarksWorkbook
         }
         $path = null;
         try {
-            return $this->marks->withScope($actorId, $version, $scope, function ($actor, $assignment, $exam, $class, $subject, $cohort, $config, $roster, $batch, $entries) use ($scope, $file, $key, $checksum, $parsed, $failure, &$path) {
+            return $this->marks->withScope($actorId, $version, $scope, function ($actor, $assignment, $exam, $class, $subject, $sectionLabel, $config, $roster, $batch, $entries) use ($scope, $file, $key, $checksum, $parsed, $failure, &$path) {
                 $existing = MarksImport::where('requested_by', $actor->id)->where('request_key', $key)->lockForUpdate()->first();
                 if ($existing) {
                     abort_unless($existing->batch_id === $batch?->id && hash_equals($existing->file_checksum, $checksum), 409, 'Import request key was already used.');
 
                     return $existing;
                 }
-                $context = $this->context($exam, $class, $subject, $cohort, $config, $roster, $batch, $entries);
+                $context = $this->context($exam, $class, $subject, $sectionLabel, $config, $roster, $batch, $entries);
                 $outcome = ['errors' => [['row' => 0, 'message' => $failure ?? 'Stale or mismatched template metadata.']], 'missing_rows' => $roster->count()];
                 if ($parsed && ExactArithmetic::canonical($parsed['metadata']) === ExactArithmetic::canonical($context['metadata'])) {
                     try {
@@ -196,7 +196,7 @@ class MarksWorkbook
                         $outcome['errors'] = [['row' => 0, 'message' => collect($e->errors())->flatten()->first()]];
                     }
                 }
-                $batch ??= MarksBatch::forceCreate(['exam_subject_id' => $subject->id, 'exam_class_id' => $class->id, 'class_offering_id' => $class->class_offering_id, 'cohort_id' => $cohort->id, 'status' => 'Pending', 'draft_revision' => 1, 'last_submission_no' => 0]);
+                $batch ??= MarksBatch::forceCreate(['exam_subject_id' => $subject->id, 'exam_class_id' => $class->id, 'class_id' => $class->class_id, 'section_label' => $sectionLabel, 'status' => 'Pending', 'draft_revision' => 1, 'last_submission_no' => 0]);
                 $applyScope = $scope;
                 $applyScope['batch_revision'] = $batch->draft_revision;
                 if (! $outcome['errors']) {
@@ -221,10 +221,10 @@ class MarksWorkbook
         abort_unless($import->status === 'Validated' && $import->delete_after > now(), 409, 'Import is not available for apply.');
         $parsed = $prepared ?? $this->prepare($import);
         $scope = $import->metadata_snapshot['apply_scope'];
-        $this->marks->withScope($actorId, $version, $scope, function ($actor, $assignment, $exam, $class, $subject, $cohort, $config, $roster, $batch, $entries) use ($import, $scope, $parsed): void {
+        $this->marks->withScope($actorId, $version, $scope, function ($actor, $assignment, $exam, $class, $subject, $sectionLabel, $config, $roster, $batch, $entries) use ($import, $scope, $parsed): void {
             $locked = MarksImport::whereKey($import->id)->lockForUpdate()->firstOrFail();
             abort_unless($locked->status === 'Validated' && $locked->delete_after > now() && $locked->batch_id === $batch->id, 409);
-            $context = $this->context($exam, $class, $subject, $cohort, $config, $roster, $batch, $entries);
+            $context = $this->context($exam, $class, $subject, $sectionLabel, $config, $roster, $batch, $entries);
             $expected = $context['metadata'];
             $expected['scope']['batch_revision'] = $import->metadata_snapshot['template']['scope']['batch_revision'];
             abort_unless(ExactArithmetic::canonical($expected) === ExactArithmetic::canonical($import->metadata_snapshot['template']) && ExactArithmetic::canonical($parsed['metadata']) === ExactArithmetic::canonical($expected), 409, 'Stale template, roster, identity or draft.');

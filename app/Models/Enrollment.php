@@ -12,15 +12,15 @@ class Enrollment extends Model
 
     protected $dateFormat = 'Y-m-d H:i:s.u';
 
-    protected $fillable = ['student_id', 'session_id', 'class_offering_id', 'cohort_id', 'previous_enrollment_id', 'change_kind', 'starts_on', 'change_reason'];
+    protected $fillable = ['student_id', 'session_id', 'class_id', 'section_label', 'previous_enrollment_id', 'change_kind', 'starts_on', 'change_reason'];
 
     protected function casts(): array
     {
         return [
             'student_id' => 'integer',
             'session_id' => 'integer',
-            'class_offering_id' => 'integer',
-            'cohort_id' => 'integer',
+            'class_id' => 'integer',
+            'section_label' => 'string',
             'roll_allocation_id' => 'integer',
             'previous_enrollment_id' => 'integer',
             'active_student_id' => 'integer',
@@ -44,14 +44,9 @@ class Enrollment extends Model
         return $this->belongsTo(AcademicSession::class, 'session_id');
     }
 
-    public function classOffering(): BelongsTo
+    public function schoolClass(): BelongsTo
     {
-        return $this->belongsTo(ClassOffering::class, 'class_offering_id');
-    }
-
-    public function cohort(): BelongsTo
-    {
-        return $this->belongsTo(Cohort::class, 'cohort_id');
+        return $this->belongsTo(SchoolClass::class, 'class_id');
     }
 
     public function rollAllocation(): BelongsTo

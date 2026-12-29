@@ -8,11 +8,9 @@ use App\Http\Requests\RegisterStudentRequest;
 use App\Http\Requests\StudentEnrollmentRequest;
 use App\Http\Requests\WithdrawEnrollmentRequest;
 use App\Models\AcademicSession;
-use App\Models\Cohort;
 use App\Models\Enrollment;
 use App\Models\SchoolClass;
 use App\Models\SchoolProfile;
-use App\Models\Section;
 use App\Models\Student;
 use App\Services\Students\CorrectStudent;
 use App\Services\Students\EnrollStudent;
@@ -79,7 +77,7 @@ class StudentController extends Controller
         abort_unless(app()->environment(['local', 'testing']), 404);
         Gate::authorize('access-admin-portal');
         Gate::authorize('read-academic-records', [Student::class]);
-        $filters = $request->validate(['search' => ['nullable', 'string', 'max:150'], 'status' => ['nullable', Rule::in(['Active', 'Archived'])], 'session_id' => ['nullable', 'integer', 'min:1', 'exists:academic_sessions,id'], 'class_id' => ['nullable', 'integer', 'min:1', 'exists:classes,id'], 'section_id' => ['nullable', 'integer', 'min:1', 'exists:sections,id'], 'page' => ['sometimes', 'integer', 'min:1', 'max:1000000'], 'history_page' => ['sometimes', 'integer', 'min:1', 'max:1000000']]);
+        $filters = $request->validate(['search' => ['nullable', 'string', 'max:150'], 'status' => ['nullable', Rule::in(['Active', 'Archived'])], 'session_id' => ['nullable', 'integer', 'min:1', 'exists:academic_sessions,id'], 'class_id' => ['nullable', 'integer', 'min:1', 'exists:classes,id'], 'section_label' => ['nullable', 'string', 'max:40'], 'page' => ['sometimes', 'integer', 'min:1', 'max:1000000'], 'history_page' => ['sometimes', 'integer', 'min:1', 'max:1000000']]);
         $q = AcademicRecordReads::query(Student::class, $request->user());
         $total = (clone $q)->count();
         if ($filters['search'] ?? null) {
@@ -88,27 +86,27 @@ class StudentController extends Controller
         if ($filters['status'] ?? null) {
             $q->where('status', $filters['status']);
         }
-        if (($filters['session_id'] ?? null) || ($filters['class_id'] ?? null) || ($filters['section_id'] ?? null)) {
+        if (($filters['session_id'] ?? null) || ($filters['class_id'] ?? null) || ($filters['section_label'] ?? null)) {
             $q->whereHas('enrollments', function ($q) use ($filters) {
                 if ($filters['session_id'] ?? null) {
                     $q->where('session_id', $filters['session_id']);
                 }
                 if ($filters['class_id'] ?? null) {
-                    $q->whereHas('classOffering', fn ($q) => $q->where('class_id', $filters['class_id']));
+                    $q->whereHas('schoolClass', fn ($q) => $q->where('class_id', $filters['class_id']));
                 }
-                if ($filters['section_id'] ?? null) {
-                    $q->whereHas('cohort', fn ($q) => $q->where('section_id', $filters['section_id']));
+                if ($filters['section_label'] ?? null) {
+                    $q->where('section_label', $filters['section_label']);
                 }
             });
         }
         $students = $q->orderBy('full_name')->orderBy('id')->paginate(15)->appends($filters);
         abort_if($students->currentPage() > $students->lastPage(), 404);
         $detail = $student ? AcademicRecordReads::query(Student::class, $request->user())->findOrFail($student) : null;
-        $history = $detail ? AcademicRecordReads::query(Enrollment::class, $request->user())->where('student_id', $detail->id)->with(['session:id,label', 'classOffering:id,class_id', 'classOffering.schoolClass:id,name', 'cohort:id,section_id', 'cohort.section:id,name', 'rollAllocation:id,roll_number'])->orderByDesc('starts_on')->orderByDesc('id')->paginate(15, ['*'], 'history_page')->appends($filters) : null;
+        $history = $detail ? AcademicRecordReads::query(Enrollment::class, $request->user())->where('student_id', $detail->id)->with(['session:id,label', 'schoolClass:id,class_id', 'schoolClass:id,session_id,name,section_mode,status', 'rollAllocation:id,roll_number'])->orderByDesc('starts_on')->orderByDesc('id')->paginate(15, ['*'], 'history_page')->appends($filters) : null;
         if ($history) {
             abort_if($history->currentPage() > $history->lastPage(), 404);
         }
 
-        return view('admin.students', ['enrollmentScopes' => $detail ? AcademicRecordReads::query(Cohort::class, $request->user())->where('status', 'Active')->with(['section:id,name', 'classOffering:id,session_id,class_id', 'classOffering.session:id,label', 'classOffering.schoolClass:id,name'])->orderByDesc('id')->limit(100)->get() : collect(), 'students' => $students, 'detail' => $detail, 'history' => $history, 'total' => $total, 'filters' => $filters, 'options' => ['session_id' => AcademicRecordReads::query(AcademicSession::class, $request->user())->orderByDesc('id')->limit(100)->get(), 'class_id' => AcademicRecordReads::query(SchoolClass::class, $request->user())->orderBy('display_order')->orderBy('id')->limit(100)->get(), 'section_id' => AcademicRecordReads::query(Section::class, $request->user())->orderBy('name')->orderBy('id')->limit(100)->get()], 'preview' => ['school' => SchoolProfile::find(1)?->name ?? 'NATIJA', 'year' => AcademicSession::where('status', 'Active')->value('label') ?? 'Not set']]);
+        return view('admin.students', ['enrollmentScopes' => $detail ? AcademicRecordReads::query(SchoolClass::class, $request->user())->where('status', 'Active')->with('session:id,label')->orderByDesc('session_id')->orderBy('display_order')->limit(100)->get() : collect(), 'students' => $students, 'detail' => $detail, 'history' => $history, 'total' => $total, 'filters' => $filters, 'options' => ['session_id' => AcademicRecordReads::query(AcademicSession::class, $request->user())->orderByDesc('id')->limit(100)->get(), 'class_id' => AcademicRecordReads::query(SchoolClass::class, $request->user())->orderBy('display_order')->orderBy('id')->limit(100)->get(), 'section_label' => collect()], 'preview' => ['school' => SchoolProfile::find(1)?->name ?? 'NATIJA', 'year' => AcademicSession::where('status', 'Active')->value('label') ?? 'Not set']]);
     }
 }

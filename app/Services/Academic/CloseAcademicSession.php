@@ -21,10 +21,7 @@ class CloseAcademicSession
             Gate::forUser($actor)->authorize('close', $session);
             abort_unless($session->getRawOriginal('updated_at') === $data['expected_updated_at'] && now('Asia/Kathmandu')->toDateString() > $session->ends_on->toDateString(), 409, 'Session changed or academic period has not ended.');
             abort_if($session->enrollments()->whereIn('status', ['Pending', 'Active'])->exists(), 409, 'Resolve every Pending/Active enrollment explicitly before closure.');
-            $offerings = $session->classOfferings()->orderBy('id')->lockForUpdate()->get();
-            foreach ($offerings as $offering) {
-                $offering->cohorts()->orderBy('id')->lockForUpdate()->get();
-            }
+            $offerings = $session->classes()->orderBy('id')->lockForUpdate()->get();
             $exams = $session->examinations()->orderBy('id')->lockForUpdate()->get();
             foreach ($exams as $exam) {
                 abort_unless(in_array($exam->status, ['Completed', 'Archived'], true), 409, 'Every examination must be resolved.');

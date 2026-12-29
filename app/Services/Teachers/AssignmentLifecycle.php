@@ -4,13 +4,13 @@ namespace App\Services\Teachers;
 
 use App\Models\AcademicSession;
 use App\Models\AuditEvent;
-use App\Models\ClassOffering;
-use App\Models\Cohort;
+use App\Models\SchoolClass;
 use App\Models\SchoolProfile;
-use App\Models\SubjectOffering;
+use App\Models\Subject;
 use App\Models\Teacher;
 use App\Models\TeacherAssignment;
 use App\Models\User;
+use App\Support\SectionLabel;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
@@ -29,19 +29,19 @@ class AssignmentLifecycle
             $teachers = Teacher::whereIn('id', [$hint->teacher_user_id, $data['replacement_teacher_user_id'] ?? $hint->teacher_user_id])->orderBy('id')->lockForUpdate()->get()->keyBy('id');
             $teacher = $teachers->get($hint->teacher_user_id);
             abort_unless($teacher, 409);
-            $session = AcademicSession::whereKey(ClassOffering::whereKey($hint->class_offering_id)->value('session_id'))->lockForUpdate()->firstOrFail();
-            $offering = ClassOffering::whereKey($hint->class_offering_id)->lockForUpdate()->firstOrFail();
-            $cohort = Cohort::whereKey($hint->cohort_id)->where('class_offering_id', $offering->id)->lockForUpdate()->firstOrFail();
-            $subject = SubjectOffering::whereKey($hint->subject_offering_id)->where('class_offering_id', $offering->id)->lockForUpdate()->firstOrFail();
+            $session = AcademicSession::whereKey(SchoolClass::whereKey($hint->class_id)->value('session_id'))->lockForUpdate()->firstOrFail();
+            $offering = SchoolClass::whereKey($hint->class_id)->lockForUpdate()->firstOrFail();
+            $sectionLabel = SectionLabel::forClass($offering, $hint->section_label);
+            $subject = Subject::whereKey($hint->subject_id)->lockForUpdate()->firstOrFail();
             $row = TeacherAssignment::whereKey($id)->lockForUpdate()->firstOrFail();
-            abort_unless($row->only(['teacher_user_id', 'class_offering_id', 'cohort_id', 'subject_offering_id']) === $hint->only(['teacher_user_id', 'class_offering_id', 'cohort_id', 'subject_offering_id']), 409);
+            abort_unless($row->only(['teacher_user_id', 'class_id', 'section_label', 'subject_id']) === $hint->only(['teacher_user_id', 'class_id', 'section_label', 'subject_id']), 409);
             abort_unless($row->updated_at->format('Y-m-d H:i:s.u') === $data['expected_updated_at'], 409, 'Assignment changed. Refresh before retrying.');
             if (in_array($data['action'], ['end', 'reassign'], true)) {
-                app(AssignmentMarksReadiness::class)->check($row->class_offering_id, $row->cohort_id, $row->subject_offering_id, $data['action'] === 'end');
+                app(AssignmentMarksReadiness::class)->check($row->class_id, $row->section_label, $row->subject_id, $data['action'] === 'end');
                 $handoff = now('UTC')->toImmutable();
                 $today = $handoff->setTimezone('Asia/Kathmandu')->toDateString();
                 abort_unless($row->status === 'Active' && $row->starts_at < $handoff && ($row->ends_at === null || $row->ends_at > $handoff), 409, 'Assignment is not currently effective.');
-                if ($session->status !== 'Active' || $today < $session->starts_on->toDateString() || $today > $session->ends_on->toDateString() || $offering->status !== 'Active' || $cohort->status !== 'Active' || ! $subject->is_active) {
+                if ($session->status !== 'Active' || $today < $session->starts_on->toDateString() || $today > $session->ends_on->toDateString() || $offering->status !== 'Active' || ! $subject->is_active) {
                     throw ValidationException::withMessages(['assignment' => 'Active academic scope and current session dates are required.']);
                 }
                 $replacement = null;
@@ -51,7 +51,7 @@ class AssignmentLifecycle
                     if (! $next || $next->id === $teacher->id || $next->employment_status !== 'Active') {
                         throw ValidationException::withMessages(['replacement_teacher_user_id' => 'Select a different Active replacement teacher.']);
                     }
-                    $overlap = TeacherAssignment::where('cohort_id', $row->cohort_id)->where('subject_offering_id', $row->subject_offering_id)->whereKeyNot($row->id)->where('status', '<>', 'Cancelled')->where(fn ($q) => $q->whereNull('ends_at')->orWhere('ends_at', '>', $handoff));
+                    $overlap = TeacherAssignment::where('class_id', $row->class_id)->where('section_label', $row->section_label)->where('subject_id', $row->subject_id)->whereKeyNot($row->id)->where('status', '<>', 'Cancelled')->where(fn ($q) => $q->whereNull('ends_at')->orWhere('ends_at', '>', $handoff));
                     if ($row->ends_at) {
                         $overlap->where('starts_at', '<', $row->ends_at);
                     }
@@ -59,7 +59,7 @@ class AssignmentLifecycle
                         throw ValidationException::withMessages(['assignment' => 'Another responsibility overlaps the handoff interval.']);
                     }
                     $replacement = new TeacherAssignment;
-                    $replacement->forceFill($row->only(['class_offering_id', 'cohort_id', 'subject_offering_id', 'ends_at']) + ['teacher_user_id' => $next->id, 'starts_at' => $handoff, 'status' => 'Active', 'reason' => $data['reason'], 'assigned_by' => $actor->id]);
+                    $replacement->forceFill($row->only(['class_id', 'section_label', 'subject_id', 'ends_at']) + ['teacher_user_id' => $next->id, 'starts_at' => $handoff, 'status' => 'Active', 'reason' => $data['reason'], 'assigned_by' => $actor->id]);
                 }
                 $row->forceFill(['status' => 'Ended', 'ends_at' => $handoff])->save();
                 $replacement?->save();
@@ -71,14 +71,14 @@ class AssignmentLifecycle
             if ($data['action'] === 'activate') {
                 $today = now('Asia/Kathmandu')->toDateString();
                 $valid = $session->status === 'Active' && $today >= $session->starts_on->toDateString() && $today <= $session->ends_on->toDateString()
-                    && $teacher->employment_status === 'Active' && $offering->status === 'Active' && $cohort->status === 'Active' && $subject->is_active
+                    && $teacher->employment_status === 'Active' && $offering->status === 'Active' && $subject->is_active
                     && $row->starts_at <= now('UTC') && ($row->ends_at === null || $row->ends_at > now('UTC'))
                     && $row->starts_at->setTimezone('Asia/Kathmandu')->toDateString() >= $session->starts_on->toDateString()
                     && ($row->ends_at === null || $row->ends_at->setTimezone('Asia/Kathmandu')->toDateString() <= $session->ends_on->toDateString());
                 if (! $valid) {
                     throw ValidationException::withMessages(['assignment' => 'Activation requires current Active resources and an effective interval within the Active session.']);
                 }
-                $overlap = TeacherAssignment::where('cohort_id', $row->cohort_id)->where('subject_offering_id', $row->subject_offering_id)->whereKeyNot($row->id)->where('status', '<>', 'Cancelled')
+                $overlap = TeacherAssignment::where('class_id', $row->class_id)->where('section_label', $row->section_label)->where('subject_id', $row->subject_id)->whereKeyNot($row->id)->where('status', '<>', 'Cancelled')
                     ->where(fn ($q) => $q->whereNull('ends_at')->orWhere('ends_at', '>', $row->starts_at));
                 if ($row->ends_at) {
                     $overlap->where('starts_at', '<', $row->ends_at);

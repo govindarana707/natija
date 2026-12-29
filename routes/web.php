@@ -49,12 +49,10 @@ Route::get('/admin/academic-sessions', [AcademicSessionController::class, 'index
     ->middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':Admin'])->name('admin.academic-sessions');
 
 Route::middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':Admin'])->group(function () {
-    Route::post('/admin/class-offerings', [AcademicStructureController::class, 'placement'])->name('admin.offerings.store');
-    Route::post('/admin/class-offerings/{offering}/cohorts', [AcademicStructureController::class, 'placement'])->whereNumber('offering')->name('admin.cohorts.store');
     Route::get('/admin/classes', [AcademicStructureController::class, 'index'])->name('admin.classes');
-    Route::post('/admin/academic-masters/{kind}', [AcademicStructureController::class, 'save'])->whereIn('kind', ['class', 'section', 'subject'])->name('admin.masters.store');
-    Route::get('/admin/academic-masters/{kind}/{master}/edit', [AcademicStructureController::class, 'edit'])->whereIn('kind', ['class', 'section'])->whereNumber('master')->name('admin.masters.edit');
-    Route::patch('/admin/academic-masters/{kind}/{master}', [AcademicStructureController::class, 'save'])->whereIn('kind', ['class', 'section', 'subject'])->whereNumber('master')->name('admin.masters.update');
+    Route::post('/admin/academic-masters/{kind}', [AcademicStructureController::class, 'save'])->whereIn('kind', ['class', 'subject'])->name('admin.masters.store');
+    Route::get('/admin/academic-masters/{kind}/{master}/edit', [AcademicStructureController::class, 'edit'])->whereIn('kind', ['class'])->whereNumber('master')->name('admin.masters.edit');
+    Route::patch('/admin/academic-masters/{kind}/{master}', [AcademicStructureController::class, 'save'])->whereIn('kind', ['class', 'subject'])->whereNumber('master')->name('admin.masters.update');
 });
 
 Route::get('/teacher/academic-scope', [AcademicStructureController::class, 'teacherScope'])
@@ -67,7 +65,7 @@ Route::get('/admin/students', [StudentController::class, 'index'])->middleware([
 Route::get('/admin/students/{student}', [StudentController::class, 'index'])->middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':Admin'])->whereNumber('student')->name('admin.students.show');
 
 Route::get('/admin/teachers', [TeacherController::class, 'index'])->middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':Admin'])->name('admin.teachers');
-Route::get('/admin/teachers/{teacher}', [TeacherController::class, 'index'])->where('teacher', '(?:TCH[0-9]{4}|[0-9]+)')->middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':Admin'])->name('admin.teachers.show');
+Route::get('/admin/teachers/{teacher}', [TeacherController::class, 'index'])->where('teacher', 'TCH[0-9]{4}')->middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':Admin'])->name('admin.teachers.show');
 
 Route::get('/admin/teacher-assignments/create', [TeacherAssignmentController::class, 'create'])->middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':Admin'])->name('admin.assignments.create');
 Route::post('/admin/teacher-assignments', [TeacherAssignmentController::class, 'store'])->middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':Admin'])->name('admin.assignments.store');
@@ -140,7 +138,6 @@ Route::middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':A
     Route::post('/staff/accounts/{user}/status', [StaffAccountController::class, 'status'])->whereNumber('user')->name('staff.accounts.status');
 });
 
-Route::post('/admin/subject-offerings', [SubjectController::class, 'storeOffering'])->middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':Admin'])->name('admin.subject-offerings.store');
 
 Route::get('/admin/students/create', [StudentController::class, 'create'])->middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':Admin'])->name('admin.students.create');
 Route::post('/admin/students', [StudentController::class, 'store'])->middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':Admin'])->name('admin.students.store');

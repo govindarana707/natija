@@ -27,12 +27,12 @@ class TeacherRosterController extends Controller
         $query = $service->assignments($request->user());
         $options = (clone $query)->orderBy('teacher_assignments.id')->limit(100)->get();
         if ($filters['session_id'] ?? null) {
-            $query->whereHas('classOffering', fn ($q) => $q->where('session_id', $filters['session_id']));
+            $query->whereHas('schoolClass', fn ($q) => $q->where('session_id', $filters['session_id']));
         }
         if ($filters['class_id'] ?? null) {
-            $query->whereHas('classOffering', fn ($q) => $q->where('class_id', $filters['class_id']));
+            $query->where('teacher_assignments.class_id', $filters['class_id']);
         }
-        $assignments = $query->orderBy('teacher_assignments.class_offering_id')->orderBy('teacher_assignments.cohort_id')->orderBy('teacher_assignments.subject_offering_id')->orderBy('teacher_assignments.id')->paginate(15)->appends($filters);
+        $assignments = $query->orderBy('teacher_assignments.class_id')->orderBy('teacher_assignments.section_label')->orderBy('teacher_assignments.subject_id')->orderBy('teacher_assignments.id')->paginate(15)->appends($filters);
         abort_if($assignments->currentPage() > $assignments->lastPage(), 404);
 
         return view('teacher.classes', compact('assignments', 'options', 'filters', 'preview'));

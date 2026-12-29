@@ -12,14 +12,14 @@ class ExamClass extends Model
 
     protected $dateFormat = 'Y-m-d H:i:s.u';
 
-    protected $fillable = ['exam_id', 'session_id', 'class_offering_id', 'grading_policy_id'];
+    protected $fillable = ['exam_id', 'session_id', 'class_id', 'grading_policy_id'];
 
     protected function casts(): array
     {
         return [
             'exam_id' => 'integer',
             'session_id' => 'integer',
-            'class_offering_id' => 'integer',
+            'class_id' => 'integer',
             'grading_policy_id' => 'integer',
             'configuration_revision' => 'integer',
             'roster_revision' => 'integer',
@@ -44,9 +44,9 @@ class ExamClass extends Model
         return $this->belongsTo(AcademicSession::class, 'session_id');
     }
 
-    public function classOffering(): BelongsTo
+    public function schoolClass(): BelongsTo
     {
-        return $this->belongsTo(ClassOffering::class, 'class_offering_id');
+        return $this->belongsTo(SchoolClass::class, 'class_id');
     }
 
     public function gradingPolicy(): BelongsTo

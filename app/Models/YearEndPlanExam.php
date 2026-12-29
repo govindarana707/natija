@@ -17,7 +17,7 @@ class YearEndPlanExam extends Model
 
     protected function casts(): array
     {
-        return ['year_end_plan_id' => 'integer', 'class_offering_id' => 'integer', 'exam_class_id' => 'integer', 'is_final' => 'boolean'];
+        return ['year_end_plan_id' => 'integer', 'class_id' => 'integer', 'exam_class_id' => 'integer', 'is_final' => 'boolean'];
     }
 
     public function plan(): BelongsTo

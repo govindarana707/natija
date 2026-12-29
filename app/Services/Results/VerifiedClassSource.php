@@ -26,19 +26,19 @@ class VerifiedClassSource
     {
         ExactArithmetic::available();
         $this->valid($class->roster_confirmed_at !== null && $class->examination->configuration_locked_at !== null, 'Roster and examination configuration must be locked.');
-        $class->load(['gradingPolicy.bands', 'classOffering.schoolClass', 'session']);
+        $class->load(['gradingPolicy.bands', 'schoolClass', 'session']);
         $policy = $class->gradingPolicy;
         $this->valid(app(ProvisionInitialGradingPolicy::class)->validInitial($policy), 'Supported approved grading policy/bands required.');
         $policyData = $policy->only(['id', 'name', 'version', 'rounding_mode', 'display_places', 'policy_contract']);
         $policyData['bands'] = $policy->bands->sortBy('lower_percent')->values()->map(fn ($b) => $b->only(['id', 'lower_percent', 'upper_percent', 'upper_inclusive', 'grade_code', 'grade_point', 'is_ng']))->all();
-        $subjects = $class->examSubjects()->with('subjectOffering:id,subject_id')->orderBy('id')->lockForUpdate()->get()->keyBy('id');
+        $subjects = $class->examSubjects()->with('subject:id,code,name,is_active')->orderBy('id')->lockForUpdate()->get()->keyBy('id');
         $this->valid($subjects->isNotEmpty(), 'Missing subject configuration.');
         $configs = [];
         $subjectMeta = [];
         foreach ($subjects as $subject) {
             $configs[$subject->id] = MarksDecimal::configuration($subject);
             $this->valid(MarksDecimal::cents($subject->credit_hours) > 0, 'Positive subject credit required.');
-            $subjectMeta[] = $subject->only(['id', 'subject_offering_id', 'code_snapshot', 'name_snapshot', 'requirement_kind', 'credit_hours', 'theory_max', 'theory_pass', 'practical_max', 'practical_pass', 'revision']);
+            $subjectMeta[] = $subject->only(['id', 'subject_id', 'code_snapshot', 'name_snapshot', 'requirement_kind', 'credit_hours', 'theory_max', 'theory_pass', 'practical_max', 'practical_pass', 'revision']);
         }
         $all = $class->participants()->with(['currentSymbol', 'student:id,identity_revision'])->orderBy('student_id')->orderBy('id')->lockForUpdate()->get();
         $participants = $all->where('roster_status', 'Included')->keyBy('id');
@@ -60,23 +60,23 @@ class VerifiedClassSource
             $students[$participant->id] = ['participant' => $participant, 'subjects' => []];
             foreach ($mine as $ps) {
                 $subject = $subjects->get($ps->exam_subject_id);
-                $this->valid($subject !== null && $ps->cohort_id === $participant->cohort_id && $ps->class_offering_id === $class->class_offering_id, 'Out-of-scope participant applicability.');
+                $this->valid($subject !== null && $ps->section_label === $participant->section_label && $ps->class_id === $class->class_id, 'Out-of-scope participant applicability.');
                 if ($subject->requirement_kind === 'Optional') {
                     $choice = $choices->get($ps->choice_id);
-                    $this->valid($choice !== null && $choice->enrollment_id === $participant->enrollment_id && $choice->class_offering_id === $class->class_offering_id && $choice->subject_offering_id === $subject->subject_offering_id, 'Optional choice evidence is out of scope.');
+                    $this->valid($choice !== null && $choice->enrollment_id === $participant->enrollment_id && $choice->class_id === $class->class_id && $choice->subject_id === $subject->subject_id, 'Optional choice evidence is out of scope.');
                 } else {
                     $this->valid($ps->choice_id === null, 'Unexpected optional choice on compulsory subject.');
                 }
-                $required[$subject->id.':'.$ps->cohort_id][] = $ps->id;
+                $required[$subject->id.':'.$ps->section_label][] = $ps->id;
             }
-            $participantMeta[] = ['id' => $participant->id, 'student_id' => $participant->student_id, 'identity_revision' => $participant->student->identity_revision, 'enrollment_id' => $participant->enrollment_id, 'cohort_id' => $participant->cohort_id, 'roster_revision' => $participant->roster_revision, 'identity' => $participant->identity_snapshot, 'roll' => $participant->roll_snapshot, 'symbol_id' => $participant->currentSymbol->id, 'symbol' => $participant->currentSymbol->symbol];
+            $participantMeta[] = ['id' => $participant->id, 'student_id' => $participant->student_id, 'identity_revision' => $participant->student->identity_revision, 'enrollment_id' => $participant->enrollment_id, 'section_label' => $participant->section_label, 'roster_revision' => $participant->roster_revision, 'identity' => $participant->identity_snapshot, 'roll' => $participant->roll_snapshot, 'symbol_id' => $participant->currentSymbol->id, 'symbol' => $participant->currentSymbol->symbol];
         }
         $batches = MarksBatch::where('exam_class_id', $class->id)->orderBy('id')->lockForUpdate()->get();
         $batches->load(['entries' => fn ($q) => $q->orderBy('id')->lockForUpdate(), 'currentSubmission' => fn ($q) => $q->lockForUpdate()->with(['marks' => fn ($m) => $m->orderBy('id')->lockForUpdate()])]);
         $covered = [];
         $sourceMeta = [];
         foreach ($batches as $batch) {
-            $key = $batch->exam_subject_id.':'.$batch->cohort_id;
+            $key = $batch->exam_subject_id.':'.$batch->section_label;
             if (! isset($required[$key])) {
                 $this->valid($batch->entries->isEmpty() && $batch->current_submission_id === null, 'Out-of-scope marks batch contains data.');
 
@@ -84,7 +84,7 @@ class VerifiedClassSource
             }
             $header = $batch->currentSubmission;
             $this->valid($batch->status === 'Verified' && $header !== null && $header->status === 'Verified' && $header->reviewed_by !== null && $header->reviewed_at !== null && trim($header->review_reason ?? '') !== '', 'Every required batch needs its current explicitly Verified submission.');
-            $this->valid($batch->class_offering_id === $class->class_offering_id && $header->draft_revision === $batch->draft_revision && $header->submission_no === $batch->last_submission_no, 'Submission revisions or scope are stale.');
+            $this->valid($batch->class_id === $class->class_id && $header->draft_revision === $batch->draft_revision && $header->submission_no === $batch->last_submission_no, 'Submission revisions or scope are stale.');
             $expected = $required[$key];
             sort($expected, SORT_NUMERIC);
             $actual = $header->marks->pluck('participant_subject_id')->sort()->values()->all();
@@ -105,7 +105,7 @@ class VerifiedClassSource
                 $this->valid(! isset($covered[$ps->id]), 'Duplicate verified subject coverage.');
                 $covered[$ps->id] = true;
                 $configuration = $subject->only(['code_snapshot', 'name_snapshot', 'requirement_kind', 'credit_hours', 'theory_max', 'theory_pass', 'practical_max', 'practical_pass']);
-                $students[$ps->participant_id]['subjects'][$ps->id] = ['subject_id' => $subject->subjectOffering->subject_id, 'exam_subject_id' => $subject->id, 'participant_subject_id' => $ps->id, 'submitted_mark_id' => $mark->id, 'configuration' => $configuration, 'marks' => $values];
+                $students[$ps->participant_id]['subjects'][$ps->id] = ['subject_id' => $subject->subject_id, 'exam_subject_id' => $subject->id, 'participant_subject_id' => $ps->id, 'submitted_mark_id' => $mark->id, 'configuration' => $configuration, 'marks' => $values];
                 $valuesMeta[] = ['id' => $mark->id, 'participant_subject_id' => $ps->id, 'entry_id' => $entry->id, 'entry_revision' => $entry->revision, 'author_id' => $mark->author_id, 'last_editor_id' => $mark->last_editor_id, 'values' => $values];
             }
             $sourceMeta[] = ['batch_id' => $batch->id, 'draft_revision' => $batch->draft_revision, 'submission_id' => $header->id, 'submission_no' => $header->submission_no, 'reviewed_by' => $header->reviewed_by, 'reviewed_at' => $header->reviewed_at->format('Y-m-d H:i:s.u'), 'review_reason' => $header->review_reason, 'marks' => $valuesMeta];

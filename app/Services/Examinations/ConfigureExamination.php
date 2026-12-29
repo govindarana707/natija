@@ -4,13 +4,13 @@ namespace App\Services\Examinations;
 
 use App\Models\AcademicSession;
 use App\Models\AuditEvent;
-use App\Models\ClassOffering;
 use App\Models\ExamClass;
 use App\Models\Examination;
 use App\Models\ExamSubject;
 use App\Models\GradingPolicy;
+use App\Models\SchoolClass;
 use App\Models\SchoolProfile;
-use App\Models\SubjectOffering;
+use App\Models\Subject;
 use App\Models\User;
 use App\Support\MarksDecimal;
 use Illuminate\Database\QueryException;
@@ -70,26 +70,26 @@ class ConfigureExamination
     public function addClass(int $actorId, int $version, int $examId, array $data): void
     {
         $this->change($actorId, $version, $examId, $data, function ($exam, $actor) use ($data) {
-            $offering = ClassOffering::find($data['class_offering_id']);
-            $this->valid($offering && $offering->session_id === $exam->session_id && $offering->status === 'Active' && $offering->schoolClass()->where('is_active', true)->exists(), 'class_offering_id', 'Select an active class in this examination session.');
+            $offering = SchoolClass::find($data['class_id']);
+            $this->valid($offering && $offering->session_id === $exam->session_id && $offering->status === 'Active', 'class_id', 'Select an active class in this examination session.');
             $policy = GradingPolicy::whereKey($data['grading_policy_id'])->lockForUpdate()->first();
             $this->valid($policy && $policy->status === 'Active' && $policy->approved_by !== null && $policy->approved_at !== null, 'grading_policy_id', 'Select an approved Active grading policy.');
-            $class = ExamClass::forceCreate(['exam_id' => $exam->id, 'session_id' => $exam->session_id, 'class_offering_id' => $offering->id, 'grading_policy_id' => $policy->id]);
-            $this->audit($actor, 'exam.class_added', 'ExamClass', $class->id, null, $class->only(['exam_id', 'class_offering_id', 'grading_policy_id']));
-        }, ['class_offering_id' => $data['class_offering_id']]);
+            $class = ExamClass::forceCreate(['exam_id' => $exam->id, 'session_id' => $exam->session_id, 'class_id' => $offering->id, 'grading_policy_id' => $policy->id]);
+            $this->audit($actor, 'exam.class_added', 'ExamClass', $class->id, null, $class->only(['exam_id', 'class_id', 'grading_policy_id']));
+        }, ['class_id' => $data['class_id']]);
     }
 
     // Pure shared validation; this method never writes or authorizes a mutation.
-    public function newSubjectAttributes(ExamClass $class, SubjectOffering $source, array $data): array
+    public function newSubjectAttributes(ExamClass $class, Subject $source, array $data): array
     {
-        $this->valid($source->class_offering_id === $class->class_offering_id && $source->is_active && $source->subject->is_active, 'subject_offering_id', 'Use an active subject in the exact class offering.');
+        $this->valid($source->is_active, 'subject_id', 'Use an active subject in the exact class offering.');
         $values = [];
         foreach (['theory' => 'Theory', 'practical' => 'Practical'] as $key => $mode) {
             $applies = in_array($data['mode'], [$mode, 'Both'], true);
             $values[$key.'_max'] = $applies ? $data[$key.'_max'] : null;
             $values[$key.'_pass'] = $applies ? $data[$key.'_pass'] : null;
         }
-        $fields = $values + ['exam_class_id' => $class->id, 'class_offering_id' => $class->class_offering_id, 'subject_offering_id' => $source->id, 'code_snapshot' => $source->subject->code, 'name_snapshot' => $source->subject->name, 'requirement_kind' => $source->requirement_kind, 'credit_hours' => $source->credit_hours, 'revision' => 1];
+        $fields = $values + ['exam_class_id' => $class->id, 'class_id' => $class->class_id, 'subject_id' => $source->id, 'code_snapshot' => $source->code, 'name_snapshot' => $source->name, 'requirement_kind' => 'Compulsory', 'credit_hours' => $data['credit_hours'], 'revision' => 1];
         MarksDecimal::configuration((new ExamSubject)->forceFill($fields));
 
         return $fields;
@@ -99,16 +99,16 @@ class ConfigureExamination
     {
         $this->change($actorId, $version, $examId, $data, function ($exam, $actor) use ($classId, $subjectId, $data) {
             $class = ExamClass::where('exam_id', $exam->id)->whereKey($classId)->lockForUpdate()->firstOrFail();
-            $offering = $class->classOffering;
+            $offering = $class->schoolClass;
             $this->valid($offering->status === 'Active', 'configuration', 'Class offering must remain Active.');
             $subject = $subjectId ? ExamSubject::where('exam_class_id', $class->id)->whereKey($subjectId)->lockForUpdate()->firstOrFail() : new ExamSubject;
             if ($subjectId) {
                 abort_unless($subject->revision === (int) $data['subject_revision'], 409, 'Subject configuration changed; refresh.');
             }
-            $source = SubjectOffering::where('class_offering_id', $class->class_offering_id)->whereKey($subjectId ? $subject->subject_offering_id : $data['subject_offering_id'])->first();
-            $this->valid($source && $source->is_active, 'subject_offering_id', 'Select an active subject offered in this class.');
-            $master = $source->subject;
-            $this->valid($master && $master->is_active, 'subject_offering_id', 'The subject master is inactive.');
+            $source = Subject::whereKey($subjectId ? $subject->subject_id : $data['subject_id'])->first();
+            $this->valid($source && $source->is_active, 'subject_id', 'Select an active subject offered in this class.');
+            $master = $source;
+            $this->valid($master && $master->is_active, 'subject_id', 'The subject master is inactive.');
             $before = $subjectId ? $subject->only(['theory_max', 'theory_pass', 'practical_max', 'practical_pass', 'revision']) : null;
             $values = [];
             foreach (['theory' => 'Theory', 'practical' => 'Practical'] as $key => $mode) {
@@ -125,8 +125,8 @@ class ConfigureExamination
             $class->configuration_revision++;
             $class->source_revision++;
             $class->save();
-            $this->audit($actor, $subjectId ? 'exam.subject_updated' : 'exam.subject_added', 'ExamSubject', $subject->id, $before, $subject->only(['exam_class_id', 'subject_offering_id', 'theory_max', 'theory_pass', 'practical_max', 'practical_pass', 'revision']));
-        }, ['exam_class_id' => $classId, 'exam_subject_id' => $subjectId, 'subject_offering_id' => $data['subject_offering_id'] ?? null]);
+            $this->audit($actor, $subjectId ? 'exam.subject_updated' : 'exam.subject_added', 'ExamSubject', $subject->id, $before, $subject->only(['exam_class_id', 'subject_id', 'theory_max', 'theory_pass', 'practical_max', 'practical_pass', 'revision']));
+        }, ['exam_class_id' => $classId, 'exam_subject_id' => $subjectId, 'subject_id' => $data['subject_id'] ?? null]);
     }
 
     private function change(int $actorId, int $version, int $examId, array $data, callable $operation, array $scope): void
@@ -144,28 +144,28 @@ class ConfigureExamination
                 // Pre-read IDs only plan locks; callback revalidates the locked parent/child scope.
                 if (isset($scope['exam_class_id'])) {
                     $plannedClass = ExamClass::where('exam_id', $examId)->whereKey($scope['exam_class_id'])->firstOrFail();
-                    $offeringId = $plannedClass->class_offering_id;
-                    $sourceId = $scope['exam_subject_id'] ? ExamSubject::where('exam_class_id', $plannedClass->id)->whereKey($scope['exam_subject_id'])->firstOrFail()->subject_offering_id : $scope['subject_offering_id'];
+                    $offeringId = $plannedClass->class_id;
+                    $sourceId = $scope['exam_subject_id'] ? ExamSubject::where('exam_class_id', $plannedClass->id)->whereKey($scope['exam_subject_id'])->firstOrFail()->subject_id : $scope['subject_id'];
                 } else {
-                    $offeringId = $scope['class_offering_id'];
+                    $offeringId = $scope['class_id'];
                     $sourceId = null;
                 }
-                $lockedOffering = ClassOffering::whereKey($offeringId)->lockForUpdate()->first();
+                $lockedOffering = SchoolClass::whereKey($offeringId)->lockForUpdate()->first();
                 if ($sourceId) {
-                    SubjectOffering::whereKey($sourceId)->lockForUpdate()->first();
+                    Subject::whereKey($sourceId)->lockForUpdate()->first();
                 }
-                if (isset($scope['class_offering_id'])) {
+                if (isset($scope['class_id'])) {
                     GradingPolicy::whereKey($data['grading_policy_id'])->lockForUpdate()->first();
                 }
                 $exam = Examination::whereKey($examId)->lockForUpdate()->firstOrFail();
                 abort_unless($exam->session_id === $session->id, 409, 'Examination scope changed; retry.');
-                $lockedClasses = $exam->examClasses()->orderBy('id')->lockForUpdate()->get(['id', 'class_offering_id']);
+                $lockedClasses = $exam->examClasses()->orderBy('id')->lockForUpdate()->get(['id', 'class_id']);
                 if (isset($plannedClass)) {
                     $lockedClass = $lockedClasses->firstWhere('id', $plannedClass->id);
-                    abort_unless($lockedClass && $lockedClass->class_offering_id === $lockedOffering?->id, 409, 'Class scope changed; retry.');
+                    abort_unless($lockedClass && $lockedClass->class_id === $lockedOffering?->id, 409, 'Class scope changed; retry.');
                     if ($scope['exam_subject_id']) {
                         $lockedSubject = ExamSubject::where('exam_class_id', $lockedClass->id)->whereKey($scope['exam_subject_id'])->lockForUpdate()->firstOrFail();
-                        abort_unless($lockedSubject->subject_offering_id === (int) $sourceId, 409, 'Subject scope changed; retry.');
+                        abort_unless($lockedSubject->subject_id === (int) $sourceId, 409, 'Subject scope changed; retry.');
                     }
                 }
                 Gate::forUser($actor)->authorize('configure', $exam);

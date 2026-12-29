@@ -4,12 +4,10 @@ namespace App\Services\Examinations;
 
 use App\Models\AcademicSession;
 use App\Models\AuditEvent;
-use App\Models\ClassOffering;
-use App\Models\Cohort;
 use App\Models\Examination;
+use App\Models\SchoolClass;
 use App\Models\SchoolProfile;
 use App\Models\Student;
-use App\Models\SubjectOffering;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -28,9 +26,7 @@ class ExaminationMutation
             Student::whereIn('id', DB::table('enrollments')->where('session_id', $hint->session_id)->select('student_id'))->orderBy('id')->lockForUpdate()->get(['id']);
             $session = AcademicSession::whereKey($hint->session_id)->lockForUpdate()->firstOrFail();
             abort_unless(in_array($session->status, $allowHistoricalSession ? ['Planned', 'Active', 'Completed', 'Archived'] : ['Planned', 'Active'], true), 409, 'Historical sessions are read-only.');
-            $offerings = ClassOffering::where('session_id', $session->id)->orderBy('id')->lockForUpdate()->get(['id']);
-            Cohort::whereIn('class_offering_id', $offerings->pluck('id'))->orderBy('id')->lockForUpdate()->get(['id']);
-            SubjectOffering::whereIn('class_offering_id', $offerings->pluck('id'))->orderBy('id')->lockForUpdate()->get(['id']);
+            $offerings = SchoolClass::where('session_id', $session->id)->orderBy('id')->lockForUpdate()->get(['id']);
             $exam = Examination::whereKey($examId)->lockForUpdate()->firstOrFail();
             abort_unless($exam->session_id === $session->id && ($revision === null || $exam->revision === $revision), 409, 'Examination changed. Refresh before retrying.');
             if ($operation($exam, $actor) !== false) {

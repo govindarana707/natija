@@ -21,7 +21,7 @@ class Teacher extends Model
 
     protected $fillable = ['full_name', 'gender', 'dob', 'phone', 'email', 'address', 'qualification', 'designation', 'joining_date', 'photo_path'];
 
-    protected $hidden = ['password', 'remember_token', 'username', 'name', 'profile_email', 'auth_version', 'temporary_password_expires_at', 'role', 'status', 'must_change_password', 'email_verified_at', 'password_changed_at', 'disabled_at', 'legacy_teacher_id', 'teacher_created_at', 'teacher_updated_at'];
+    protected $hidden = ['password', 'remember_token', 'username', 'name', 'profile_email', 'auth_version', 'temporary_password_expires_at', 'role', 'status', 'must_change_password', 'email_verified_at', 'password_changed_at', 'disabled_at', 'teacher_created_at', 'teacher_updated_at'];
 
     protected $appends = ['email'];
 
@@ -38,11 +38,6 @@ class Teacher extends Model
     public function setEmailAttribute(?string $value): void
     {
         $this->attributes['profile_email'] = $value;
-    }
-
-    public function getUserIdAttribute(): ?int
-    {
-        return $this->getKey();
     }
 
     public function getCreatedAtAttribute(): ?CarbonImmutable

@@ -6,8 +6,6 @@ use App\Authorization\AcademicRecordReads;
 use App\Authorization\StaffPermissions;
 use App\Http\Requests\StaffLoginRequest;
 use App\Models\AcademicSession;
-use App\Models\ClassOffering;
-use App\Models\Cohort;
 use App\Models\Enrollment;
 use App\Models\ExamClass;
 use App\Models\Examination;
@@ -16,10 +14,8 @@ use App\Models\ExamType;
 use App\Models\MarksBatch;
 use App\Models\ResultRun;
 use App\Models\SchoolClass;
-use App\Models\Section;
 use App\Models\Student;
 use App\Models\Subject;
-use App\Models\SubjectOffering;
 use App\Models\Teacher;
 use App\Models\TeacherAssignment;
 use App\Models\User;
@@ -73,7 +69,7 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(Student::class, StudentPolicy::class);
         Gate::policy(Teacher::class, TeacherPolicy::class);
         Gate::policy(AcademicSession::class, AcademicSessionPolicy::class);
-        foreach ([SchoolClass::class, Section::class, Subject::class, SubjectOffering::class, ClassOffering::class, Cohort::class] as $resource) {
+        foreach ([SchoolClass::class, Subject::class] as $resource) {
             Gate::policy($resource, AcademicStructurePolicy::class);
         }
         Gate::define('read-academic-records', fn (User $actor, mixed $resource = null, mixed $scope = null): bool => AcademicRecordReads::canRead($actor, $resource, $scope));

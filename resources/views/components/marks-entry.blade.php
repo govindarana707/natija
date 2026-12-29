@@ -7,12 +7,12 @@ $teacher = $teacher ?? false;
 @if($errors->any())<div class="alert alert-danger" role="alert"><ul class="mb-0">@foreach($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul></div>@endif
 <form class="compact-filters dashboard-panel" method="GET" action="{{ route($teacher?'teacher.marks-entry':'admin.marks-entry') }}">
 <div class="filter-search"><label class="form-label" for="marks-exam">Examination</label><select id="marks-exam" name="exam_id" class="form-select form-select-sm"><option value="">Select examination</option>@foreach($examOptions as $option)<option value="{{ $option->id }}" @selected(($filters['exam_id']??'')==$option->id)>{{ $option->code }} / {{ $option->name }}</option>@endforeach</select></div>
-<div class="filter-status"><label class="form-label" for="marks-class">Class</label><select id="marks-class" name="class_offering_id" class="form-select form-select-sm"><option value="">Select class</option>@foreach($offeringOptions as $option)<option value="{{ $option->id }}" @selected(($filters['class_offering_id']??'')==$option->id)>{{ $option->session->label }} / {{ $option->schoolClass->name }}</option>@endforeach</select></div>
-<div class="filter-status"><label class="form-label" for="marks-section">Section</label><select id="marks-section" name="cohort_id" class="form-select form-select-sm"><option value="">Select cohort</option>@foreach($cohortOptions as $option)<option value="{{ $option->id }}" @selected(($filters['cohort_id']??'')==$option->id)>{{ $option->section?->name??'Sectionless' }}</option>@endforeach</select></div>
+<div class="filter-status"><label class="form-label" for="marks-class">Class</label><select id="marks-class" name="class_id" class="form-select form-select-sm"><option value="">Select class</option>@foreach($offeringOptions as $option)<option value="{{ $option->id }}" @selected(($filters['class_id']??'')==$option->id)>{{ $option->session->label }} / {{ $option->name }}</option>@endforeach</select></div>
+<div class="filter-status"><label class="form-label" for="marks-section">Section</label><select id="marks-section" name="section_label" class="form-select form-select-sm"><option value="">Select section</option>@foreach($sectionOptions as $label)<option value="{{ $label }}" @selected(($filters['section_label']??'')===$label)>{{ $label?:'Sectionless' }}</option>@endforeach</select></div>
 <div class="filter-search"><label class="form-label" for="marks-subject">Subject</label><select id="marks-subject" name="exam_subject_id" class="form-select form-select-sm"><option value="">Select subject</option>@foreach($subjectOptions as $option)<option value="{{ $option->id }}" @selected(($filters['exam_subject_id']??'')==$option->id)>{{ $option->examClass->examination->code }} / {{ $option->code_snapshot }} / {{ $option->name_snapshot }}</option>@endforeach</select></div>
 <button class="btn btn-sm btn-primary">Load Scope</button><a class="btn btn-sm btn-outline-secondary" href="{{ route($teacher?'teacher.marks-entry':'admin.marks-entry') }}">Reset</a></form>
 @if($scope)
-<p class="small text-secondary mt-2">{{ $subject->name_snapshot }} / {{ $cohort->section?->name??'Sectionless' }} / {{ $batch?->status??'Pending' }}. Blank means missing; numeric zero is a mark; absence is explicit. N/A components are not applicable.</p>
+<p class="small text-secondary mt-2">{{ $subject->name_snapshot }} / {{ $sectionLabel?:'Sectionless' }} / {{ $batch?->status??'Pending' }}. Blank means missing; numeric zero is a mark; absence is explicit. N/A components are not applicable.</p>
 @if(!$editable)<p class="small" role="status">Read-only: examination readiness, submission locks or historical protections prevent ordinary editing.</p>@endif
 <x-admin.panel title="Student marks" heading-id="marks-heading"><x-slot:count>{{ $complete }} / {{ $total }} complete</x-slot:count>
 <form method="POST" action="{{ route($teacher?'teacher.marks-entry.save':'admin.marks-entry.save') }}" data-live-marks-form>@csrf<input type="hidden" name="action" value="save">@foreach($scope as $key=>$value)<input type="hidden" name="{{ $key }}" value="{{ $value }}">@endforeach
@@ -21,7 +21,7 @@ $teacher = $teacher ?? false;
 @php
 $oldRow = collect(is_array(old('rows'))?old('rows'):[])->first(fn($r)=>is_array($r)&&($r['participant_subject_id']??null)==$row->participant_subject_id);
 @endphp
-<tr><td>{{ $row->student_code }}<input type="hidden" name="rows[{{ $index }}][participant_subject_id]" value="{{ $row->participant_subject_id }}"><input type="hidden" name="rows[{{ $index }}][expected_revision]" value="{{ $row->entry_revision??0 }}"></td><td>{{ $row->full_name }}</td><td>{{ $row->roll_snapshot??'Not allocated' }}</td><td>{{ $cohort->section?->name??'Sectionless' }}</td>
+<tr><td>{{ $row->student_code }}<input type="hidden" name="rows[{{ $index }}][participant_subject_id]" value="{{ $row->participant_subject_id }}"><input type="hidden" name="rows[{{ $index }}][expected_revision]" value="{{ $row->entry_revision??0 }}"></td><td>{{ $row->full_name }}</td><td>{{ $row->roll_snapshot??'Not allocated' }}</td><td>{{ $sectionLabel?:'Sectionless' }}</td>
 @foreach(['theory'=>'Theory','practical'=>'Practical'] as $part=>$label)
 @php
     $field=$part.'_mark';$flag=$part.'_absent';
@@ -36,7 +36,7 @@ $oldRow = collect(is_array(old('rows'))?old('rows'):[])->first(fn($r)=>is_array(
 @if($editable && $total>0)<div class="dashboard-actions mt-3"><button class="btn btn-primary" type="submit">Save Draft</button></div>@endif
 </form>
 <progress class="mt-2" max="{{ max(1,$total) }}" value="{{ $complete }}" aria-label="Completed marks rows"></progress><p class="small text-secondary">{{ $complete }} / {{ $total }} rows complete. Only applicable components count; completeness does not imply a passing result. XLSX previews apply only to editable drafts.</p>
-<p class="small"><a href="{{ route($teacher?'teacher.exports':'admin.exports',['kind'=>'marks','exam_subject_id'=>$subject->id,'cohort_id'=>$cohort->id]) }}">Export Marks (XLSX)</a></p>
+<p class="small"><a href="{{ route($teacher?'teacher.exports':'admin.exports',['kind'=>'marks','exam_subject_id'=>$subject->id,'section_label'=>$sectionLabel]) }}">Export Marks (XLSX)</a></p>
 @include('components.marks-xlsx')
 @include('components.marks-submission')
 @include('components.marks-review')

@@ -55,13 +55,12 @@ class TeacherController extends Controller
         }
         $teachers = $query->orderBy('full_name')->orderBy('id')->paginate(15)->appends($filters);
         abort_if($teachers->currentPage() > $teachers->lastPage(), 404);
-        // Existing numeric bookmarks resolve only in the legacy profile namespace.
-        $detail = $teacher ? AcademicRecordReads::query(Teacher::class, $request->user())->where(ctype_digit($teacher) ? 'legacy_teacher_id' : 'teacher_code', $teacher)->firstOrFail() : null;
+        $detail = $teacher ? AcademicRecordReads::query(Teacher::class, $request->user())->where('teacher_code', $teacher)->firstOrFail() : null;
         $account = null;
         $assignments = null;
         if ($detail) {
             Gate::authorize('viewAssignments', $detail);
-            $assignments = $detail->teacherAssignments()->select(['id', 'class_offering_id', 'cohort_id', 'subject_offering_id', 'status', 'starts_at', 'ends_at'])->with(['classOffering:id,session_id,class_id', 'classOffering.session:id,label', 'classOffering.schoolClass:id,name', 'cohort:id,section_id', 'cohort.section:id,name', 'subjectOffering:id,subject_id', 'subjectOffering.subject:id,code,name'])->orderByDesc('starts_at')->orderByDesc('id')->paginate(15, ['*'], 'assignments_page')->appends($filters);
+            $assignments = $detail->teacherAssignments()->select(['id', 'class_id', 'section_label', 'subject_id', 'status', 'starts_at', 'ends_at'])->with(['schoolClass:id,session_id,name,section_mode,status', 'schoolClass.session:id,label', 'schoolClass:id,session_id,name,section_mode,status', 'subject:id,code,name,is_active', 'subject:id,code,name'])->orderByDesc('starts_at')->orderByDesc('id')->paginate(15, ['*'], 'assignments_page')->appends($filters);
             abort_if($assignments->currentPage() > $assignments->lastPage(), 404);
             if (Gate::allows('viewAny', User::class)) {
                 $account = User::whereKey($detail->id)->select(['role', 'status'])->first()?->only(['role', 'status']);

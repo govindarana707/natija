@@ -20,7 +20,7 @@ class MarksEntry extends Model
             'batch_id' => 'integer',
             'participant_subject_id' => 'integer',
             'exam_subject_id' => 'integer',
-            'cohort_id' => 'integer',
+            'section_label' => 'string',
             'created_by' => 'integer',
             'created_assignment_id' => 'integer',
             'last_modified_by' => 'integer',
@@ -47,11 +47,6 @@ class MarksEntry extends Model
     public function examSubject(): BelongsTo
     {
         return $this->belongsTo(ExamSubject::class, 'exam_subject_id');
-    }
-
-    public function cohort(): BelongsTo
-    {
-        return $this->belongsTo(Cohort::class, 'cohort_id');
     }
 
     public function createdBy(): BelongsTo

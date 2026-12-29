@@ -18,7 +18,7 @@ class YearEndPlan extends Model
 
     protected function casts(): array
     {
-        return ['class_offering_id' => 'integer', 'approved_by' => 'integer', 'approved_at' => 'immutable_datetime', 'created_at' => 'immutable_datetime'];
+        return ['class_id' => 'integer', 'approved_by' => 'integer', 'approved_at' => 'immutable_datetime', 'created_at' => 'immutable_datetime'];
     }
 
     public function exams(): HasMany
@@ -26,9 +26,9 @@ class YearEndPlan extends Model
         return $this->hasMany(YearEndPlanExam::class);
     }
 
-    public function classOffering(): BelongsTo
+    public function schoolClass(): BelongsTo
     {
-        return $this->belongsTo(ClassOffering::class);
+        return $this->belongsTo(SchoolClass::class, 'class_id');
     }
 
     public function approver(): BelongsTo

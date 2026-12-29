@@ -15,13 +15,13 @@ class ConfigureExamClassRequest extends FormRequest
 
     public function rules(): array
     {
-        return ['expected_revision' => ['required', 'integer', 'min:1'], 'class_offering_id' => ['required', 'integer', 'min:1'], 'grading_policy_id' => ['required', 'integer', 'min:1']];
+        return ['expected_revision' => ['required', 'integer', 'min:1'], 'class_id' => ['required', 'integer', 'min:1'], 'grading_policy_id' => ['required', 'integer', 'min:1']];
     }
 
     public function withValidator(Validator $validator): void
     {
         $validator->after(function ($v) {
-            if (array_diff(array_keys($this->all()), ['_token', 'expected_revision', 'class_offering_id', 'grading_policy_id'])) {
+            if (array_diff(array_keys($this->all()), ['_token', 'expected_revision', 'class_id', 'grading_policy_id'])) {
                 $v->errors()->add('configuration', 'Unsupported class configuration fields.');
             }
         });

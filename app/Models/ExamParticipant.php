@@ -17,9 +17,9 @@ class ExamParticipant extends Model
     {
         return [
             'exam_class_id' => 'integer',
-            'class_offering_id' => 'integer',
+            'class_id' => 'integer',
             'enrollment_id' => 'integer',
-            'cohort_id' => 'integer',
+            'section_label' => 'string',
             'roster_revision' => 'integer',
             'recorded_by' => 'integer',
             'optional_zero_confirmed_by' => 'integer',
@@ -42,19 +42,14 @@ class ExamParticipant extends Model
         return $this->belongsTo(ExamClass::class, 'exam_class_id');
     }
 
-    public function classOffering(): BelongsTo
+    public function schoolClass(): BelongsTo
     {
-        return $this->belongsTo(ClassOffering::class, 'class_offering_id');
+        return $this->belongsTo(SchoolClass::class, 'class_id');
     }
 
     public function enrollment(): BelongsTo
     {
         return $this->belongsTo(Enrollment::class, 'enrollment_id');
-    }
-
-    public function cohort(): BelongsTo
-    {
-        return $this->belongsTo(Cohort::class, 'cohort_id');
     }
 
     public function recordedBy(): BelongsTo

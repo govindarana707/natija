@@ -19,8 +19,8 @@ class MarksBatch extends Model
         return [
             'exam_subject_id' => 'integer',
             'exam_class_id' => 'integer',
-            'class_offering_id' => 'integer',
-            'cohort_id' => 'integer',
+            'class_id' => 'integer',
+            'section_label' => 'string',
             'draft_revision' => 'integer',
             'last_submission_no' => 'integer',
             'current_submission_id' => 'integer',
@@ -39,14 +39,9 @@ class MarksBatch extends Model
         return $this->belongsTo(ExamClass::class, 'exam_class_id');
     }
 
-    public function classOffering(): BelongsTo
+    public function schoolClass(): BelongsTo
     {
-        return $this->belongsTo(ClassOffering::class, 'class_offering_id');
-    }
-
-    public function cohort(): BelongsTo
-    {
-        return $this->belongsTo(Cohort::class, 'cohort_id');
+        return $this->belongsTo(SchoolClass::class, 'class_id');
     }
 
     public function entries(): HasMany

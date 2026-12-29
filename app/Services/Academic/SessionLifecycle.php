@@ -22,7 +22,7 @@ class SessionLifecycle
                 Gate::forUser($actor)->authorize($operation, $session);
                 $before = $this->snapshot($session);
                 if ($operation === 'update') {
-                    if ($session->classOfferings()->exists() || $session->examinations()->exists()) {
+                    if ($session->classes()->exists() || $session->examinations()->exists()) {
                         throw ValidationException::withMessages(['label' => 'Referenced sessions cannot be edited through ordinary operations.'])->errorBag('sessionCreation');
                     }
                     SessionWriteGuard::dates($data, $session->id);

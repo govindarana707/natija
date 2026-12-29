@@ -66,11 +66,12 @@ SQL,
 CREATE TABLE `classes` (
   `id` bigint unsigned NOT NULL AUTO_INCREMENT,
   `session_id` bigint unsigned NOT NULL,
-  `name` varchar(80) NOT NULL,
-  `name_normalized` varchar(80) COLLATE utf8mb4_bin NOT NULL,
+  `name` varchar(60) NOT NULL,
+  `name_normalized` varchar(60) COLLATE utf8mb4_bin NOT NULL,
   `display_order` smallint unsigned NOT NULL DEFAULT 0,
   `section_mode` varchar(12) NOT NULL DEFAULT 'Sectionless',
   `status` varchar(12) NOT NULL DEFAULT 'Active',
+  `revision` bigint unsigned NOT NULL DEFAULT 1,
   `is_final_class` tinyint unsigned NOT NULL DEFAULT 0,
   `progression_exam_class_id` bigint unsigned DEFAULT NULL,
   `created_at` datetime(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
@@ -81,6 +82,7 @@ CREATE TABLE `classes` (
   CONSTRAINT `ck_classes_mode` CHECK (`section_mode` IN ('Sectioned','Sectionless')),
   CONSTRAINT `ck_classes_status` CHECK (`status` IN ('Active','Closed')),
   CONSTRAINT `ck_classes_final` CHECK (`is_final_class` IN (0,1)),
+  CONSTRAINT `ck_classes_revision` CHECK (`revision`>=1),
   CONSTRAINT `ck_classes_name` CHECK (CHAR_LENGTH(TRIM(`name`))>0 AND CHAR_LENGTH(TRIM(`name_normalized`))>0)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci
 SQL,
@@ -1298,21 +1300,13 @@ CREATE TRIGGER trg_zero_subjects_delete AFTER DELETE ON exam_subjects FOR EACH R
 SQL,
         <<<'SQL'
 CREATE TRIGGER trg_examinations_identity BEFORE UPDATE ON examinations FOR EACH ROW BEGIN
-
                 IF NOT (NEW.id <=> OLD.id) OR NOT (NEW.code <=> OLD.code) THEN
-
                     SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Examination identity is immutable';
-
                 END IF;
-
                 IF OLD.symbol_year_locked_at IS NOT NULL AND
-
                     (NOT (NEW.symbol_year_locked_at <=> OLD.symbol_year_locked_at) OR NEW.symbol_bs_year <> OLD.symbol_bs_year) THEN
-
                     SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Examination symbol year lock is permanent';
-
                 END IF;
-
             END
 SQL,
         <<<'SQL'
@@ -1324,147 +1318,85 @@ CREATE TRIGGER trg_zero_reference AFTER UPDATE ON examinations FOR EACH ROW BEGI
 SQL,
         <<<'SQL'
 CREATE TRIGGER trg_grading_bands_insert BEFORE INSERT ON grading_bands FOR EACH ROW BEGIN
-
                 IF EXISTS (SELECT 1 FROM exam_classes WHERE grading_policy_id=NEW.grading_policy_id) THEN
-
                     SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Referenced grading bands are immutable';
-
                 END IF;
-
             END
 SQL,
         <<<'SQL'
 CREATE TRIGGER trg_grading_bands_update BEFORE UPDATE ON grading_bands FOR EACH ROW BEGIN
-
                 IF EXISTS (SELECT 1 FROM exam_classes WHERE grading_policy_id IN (OLD.grading_policy_id,NEW.grading_policy_id)) THEN
-
                     SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Referenced grading bands are immutable';
-
                 END IF;
-
             END
 SQL,
         <<<'SQL'
 CREATE TRIGGER trg_grading_bands_delete BEFORE DELETE ON grading_bands FOR EACH ROW BEGIN
-
                 IF EXISTS (SELECT 1 FROM exam_classes WHERE grading_policy_id=OLD.grading_policy_id) THEN
-
                     SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Referenced grading bands are immutable';
-
                 END IF;
-
             END
 SQL,
         <<<'SQL'
 CREATE TRIGGER trg_grading_policies_referenced BEFORE UPDATE ON grading_policies FOR EACH ROW BEGIN
-
                 IF EXISTS (SELECT 1 FROM exam_classes WHERE grading_policy_id=OLD.id) AND
-
                     (NOT (NEW.id <=> OLD.id) OR NOT (CAST(NEW.name AS BINARY) <=> CAST(OLD.name AS BINARY)) OR NEW.version <> OLD.version
-
                     OR NOT (NEW.policy_contract <=> OLD.policy_contract) OR NOT (CAST(NEW.rounding_mode AS BINARY) <=> CAST(OLD.rounding_mode AS BINARY))
-
                     OR NEW.display_places <> OLD.display_places OR NOT (NEW.approved_by <=> OLD.approved_by)
-
                     OR NOT (NEW.approved_at <=> OLD.approved_at)) THEN
-
                     SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Referenced grading policy content is immutable';
-
                 END IF;
-
             END
 SQL,
         <<<'SQL'
 CREATE TRIGGER trg_marks_entries_authorship BEFORE UPDATE ON marks_entries FOR EACH ROW BEGIN
-
                 IF NEW.class_id<>OLD.class_id OR NEW.id <> OLD.id OR NEW.batch_id <> OLD.batch_id OR NEW.participant_subject_id <> OLD.participant_subject_id
-
                     OR NEW.exam_subject_id <> OLD.exam_subject_id OR NEW.section_label <> OLD.section_label
-
                     OR NEW.created_by <> OLD.created_by OR NOT (NEW.created_assignment_id <=> OLD.created_assignment_id)
-
                     OR NEW.created_at <> OLD.created_at THEN
-
                     SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Marks entry identity and original authorship are immutable';
-
                 END IF;
-
             END
 SQL,
         <<<'SQL'
 CREATE TRIGGER trg_marks_imports_history BEFORE UPDATE ON marks_imports FOR EACH ROW BEGIN
-
                 IF NEW.id<>OLD.id OR NEW.batch_id<>OLD.batch_id OR NEW.requested_by<>OLD.requested_by
-
                     OR NOT (NEW.request_key <=> OLD.request_key) OR NOT (CAST(NEW.template_version AS BINARY) <=> CAST(OLD.template_version AS BINARY))
-
                     OR NEW.expected_draft_revision<>OLD.expected_draft_revision OR NEW.expected_configuration_revision<>OLD.expected_configuration_revision
-
                     OR NEW.expected_roster_revision<>OLD.expected_roster_revision OR NOT (NEW.metadata_snapshot <=> OLD.metadata_snapshot)
-
                     OR NOT (CAST(NEW.source_name AS BINARY) <=> CAST(OLD.source_name AS BINARY)) OR NOT (NEW.file_checksum <=> OLD.file_checksum)
-
                     OR NEW.size_bytes<>OLD.size_bytes OR NEW.created_at<>OLD.created_at THEN
-
                     SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Import source identity and revision metadata are immutable';
-
                 END IF;
-
                 IF OLD.status IN ('Cancelled','Applied') AND NOT (CAST(NEW.status AS BINARY) <=> CAST(OLD.status AS BINARY)) THEN
-
                     SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Cancelled and Applied imports are terminal';
-
                 END IF;
-
                 IF NEW.status='Cancelled' AND OLD.status NOT IN ('Uploaded','Validated','Cancelled') THEN
-
                     SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Only unapplied Uploaded or Validated imports may be cancelled';
-
                 END IF;
-
                 IF OLD.status='Cancelled' AND (NOT (NEW.cancelled_by <=> OLD.cancelled_by) OR NOT (NEW.cancelled_at <=> OLD.cancelled_at)
-
                     OR NOT (CAST(NEW.cancel_reason AS BINARY) <=> CAST(OLD.cancel_reason AS BINARY))) THEN
-
                     SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Import cancellation history is immutable';
-
                 END IF;
-
                 IF OLD.applied_at IS NOT NULL AND NOT (NEW.applied_at <=> OLD.applied_at) THEN
-
                     SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Import application history is immutable';
-
                 END IF;
-
             END
 SQL,
         <<<'SQL'
 CREATE TRIGGER trg_marks_submissions_history BEFORE UPDATE ON marks_submissions FOR EACH ROW BEGIN
-
                 IF NEW.id <> OLD.id OR NEW.batch_id <> OLD.batch_id OR NEW.submission_no <> OLD.submission_no
-
                     OR NEW.draft_revision <> OLD.draft_revision OR NEW.submitted_by <> OLD.submitted_by
-
                     OR NEW.submitted_at <> OLD.submitted_at OR NEW.created_at <> OLD.created_at THEN
-
                     SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Submission identity and source revision are immutable';
-
                 END IF;
-
                 IF NOT (CAST(NEW.status AS BINARY) <=> CAST(OLD.status AS BINARY))
-
                     OR NOT (NEW.reviewed_by <=> OLD.reviewed_by) OR NOT (NEW.reviewed_at <=> OLD.reviewed_at)
-
                     OR NOT (CAST(NEW.review_reason AS BINARY) <=> CAST(OLD.review_reason AS BINARY)) THEN
-
                     IF NOT (OLD.status='Submitted' AND NEW.status IN ('Returned','Verified')) THEN
-
                         SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Submission review may transition only once';
-
                     END IF;
-
                 END IF;
-
             END
 SQL,
         <<<'SQL'
@@ -1472,29 +1404,17 @@ CREATE TRIGGER trg_marks_submissions_no_delete BEFORE DELETE ON marks_submission
 SQL,
         <<<'SQL'
 CREATE TRIGGER trg_participant_symbols_history BEFORE UPDATE ON participant_symbols FOR EACH ROW BEGIN
-
                 IF NOT (NEW.id <=> OLD.id) OR NEW.participant_id <> OLD.participant_id OR NOT (NEW.symbol <=> OLD.symbol)
-
                     OR NOT (CAST(NEW.allocation_mode AS BINARY) <=> CAST(OLD.allocation_mode AS BINARY)) OR NOT (NEW.allocation_bs_year <=> OLD.allocation_bs_year)
-
                     OR NEW.allocated_by <> OLD.allocated_by OR NEW.allocated_at <> OLD.allocated_at THEN
-
                     SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Symbol identity and allocation are immutable';
-
                 END IF;
-
                 IF OLD.is_current=0 AND (NEW.is_current<>0 OR NOT (CAST(NEW.correction_reason AS BINARY) <=> CAST(OLD.correction_reason AS BINARY))) THEN
-
                     SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Retired symbol history cannot change or reactivate';
-
                 END IF;
-
                 IF OLD.is_current=1 AND NEW.is_current=0 AND (NEW.correction_reason IS NULL OR CHAR_LENGTH(TRIM(NEW.correction_reason))=0) THEN
-
                     SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Symbol retirement requires a correction reason';
-
                 END IF;
-
             END
 SQL,
         <<<'SQL'
@@ -1502,23 +1422,14 @@ CREATE TRIGGER trg_participant_symbols_no_delete BEFORE DELETE ON participant_sy
 SQL,
         <<<'SQL'
 CREATE TRIGGER trg_publications_reference BEFORE INSERT ON publications FOR EACH ROW BEGIN
-
                 IF NOT EXISTS (SELECT 1 FROM result_runs WHERE id=NEW.result_run_id AND status='Complete'
-
                     AND verified_by IS NOT NULL AND verified_at IS NOT NULL AND verified_source_revision IS NOT NULL AND rank_ready=1) THEN
-
                     SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Publication requires stored Complete verified rank-ready run flags';
-
                 END IF;
-
                 IF NEW.supersedes_publication_id IS NOT NULL AND NOT EXISTS
-
                     (SELECT 1 FROM publications WHERE id=NEW.supersedes_publication_id) THEN
-
                     SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Superseded publication must already exist';
-
                 END IF;
-
             END
 SQL,
         <<<'SQL'
@@ -1529,67 +1440,39 @@ CREATE TRIGGER trg_publications_no_delete BEFORE DELETE ON publications FOR EACH
 SQL,
         <<<'SQL'
 CREATE TRIGGER trg_result_runs_history BEFORE UPDATE ON result_runs FOR EACH ROW BEGIN
-
                 IF NEW.id <> OLD.id OR NEW.exam_class_id <> OLD.exam_class_id OR NEW.run_no <> OLD.run_no
-
                     OR NEW.source_revision <> OLD.source_revision OR NEW.configuration_revision <> OLD.configuration_revision
-
                     OR NEW.roster_revision <> OLD.roster_revision OR NEW.grading_policy_id <> OLD.grading_policy_id
-
                     OR NOT (CAST(NEW.calculation_version AS BINARY) <=> CAST(OLD.calculation_version AS BINARY))
-
                     OR NOT (NEW.request_key <=> OLD.request_key) THEN
-
                     SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Result run revision identity is immutable';
-
                 END IF;
-
                 IF OLD.status='Complete' AND (NOT (CAST(NEW.status AS BINARY) <=> CAST(OLD.status AS BINARY))
-
                     OR NOT (NEW.school_snapshot <=> OLD.school_snapshot) OR NOT (NEW.policy_snapshot <=> OLD.policy_snapshot)
-
                     OR NOT (NEW.input_manifest <=> OLD.input_manifest) OR NEW.processed_by <> OLD.processed_by
-
                     OR NOT (NEW.processed_at <=> OLD.processed_at) OR NEW.rank_ready <> OLD.rank_ready
-
                     OR NOT (CAST(NEW.failure_code AS BINARY) <=> CAST(OLD.failure_code AS BINARY)) OR NEW.created_at <> OLD.created_at) THEN
-
                     SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Complete result run content is immutable';
-
                 END IF;
-
                 IF OLD.verified_at IS NOT NULL AND (NOT (NEW.verified_by <=> OLD.verified_by)
-
                     OR NOT (NEW.verified_at <=> OLD.verified_at) OR NOT (NEW.verified_source_revision <=> OLD.verified_source_revision)) THEN
-
                     SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Result verification can only be recorded once';
-
                 END IF;
-
             END
 SQL,
         <<<'SQL'
 CREATE TRIGGER trg_result_runs_no_delete BEFORE DELETE ON result_runs FOR EACH ROW BEGIN
-
                 IF OLD.status='Complete' OR OLD.verified_at IS NOT NULL THEN
-
                     SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Sealed result runs cannot be deleted';
-
                 END IF;
-
             END
 SQL,
         <<<'SQL'
 CREATE TRIGGER trg_roll_allocations_identity BEFORE UPDATE ON roll_allocations FOR EACH ROW BEGIN
-
                 IF NEW.class_id<>OLD.class_id OR NOT (NEW.id <=> OLD.id) OR NOT (NEW.section_label <=> OLD.section_label)
-
                     OR NOT (NEW.student_id <=> OLD.student_id) OR NOT (NEW.roll_number <=> OLD.roll_number) THEN
-
                     SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Roll reservation identity is immutable';
-
                 END IF;
-
             END
 SQL,
         <<<'SQL'
@@ -1597,68 +1480,44 @@ CREATE TRIGGER trg_roll_allocations_no_delete BEFORE DELETE ON roll_allocations 
 SQL,
         <<<'SQL'
 CREATE TRIGGER trg_student_results_insert BEFORE INSERT ON student_results FOR EACH ROW BEGIN
-
                 IF EXISTS (SELECT 1 FROM result_runs WHERE id=NEW.result_run_id AND status<>'Running') THEN
-
                     SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Student results require an unsealed Running run';
-
                 END IF;
-
             END
 SQL,
         <<<'SQL'
 CREATE TRIGGER trg_student_results_update BEFORE UPDATE ON student_results FOR EACH ROW BEGIN
-
                 IF EXISTS (SELECT 1 FROM result_runs WHERE id IN (OLD.result_run_id,NEW.result_run_id) AND status<>'Running') THEN
-
                     SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Student result revision is sealed';
-
                 END IF;
-
             END
 SQL,
         <<<'SQL'
 CREATE TRIGGER trg_student_results_delete BEFORE DELETE ON student_results FOR EACH ROW BEGIN
-
                 IF EXISTS (SELECT 1 FROM result_runs WHERE id=OLD.result_run_id AND status='Complete') THEN
-
                     SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Student result revision is sealed';
-
                 END IF;
-
             END
 SQL,
         <<<'SQL'
 CREATE TRIGGER trg_subject_results_insert BEFORE INSERT ON subject_results FOR EACH ROW BEGIN
-
                 IF EXISTS (SELECT 1 FROM student_results s JOIN result_runs r ON r.id=s.result_run_id WHERE s.id=NEW.student_result_id AND r.status<>'Running') THEN
-
                     SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Subject results require an unsealed Running run';
-
                 END IF;
-
             END
 SQL,
         <<<'SQL'
 CREATE TRIGGER trg_subject_results_update BEFORE UPDATE ON subject_results FOR EACH ROW BEGIN
-
                 IF EXISTS (SELECT 1 FROM student_results s JOIN result_runs r ON r.id=s.result_run_id WHERE s.id IN (OLD.student_result_id,NEW.student_result_id) AND r.status<>'Running') THEN
-
                     SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Subject result revision is sealed';
-
                 END IF;
-
             END
 SQL,
         <<<'SQL'
 CREATE TRIGGER trg_subject_results_delete BEFORE DELETE ON subject_results FOR EACH ROW BEGIN
-
                 IF EXISTS (SELECT 1 FROM student_results s JOIN result_runs r ON r.id=s.result_run_id WHERE s.id=OLD.student_result_id AND r.status='Complete') THEN
-
                     SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Subject result revision is sealed';
-
                 END IF;
-
             END
 SQL,
         <<<'SQL'
@@ -1698,6 +1557,9 @@ CREATE TRIGGER trg_classes_identity BEFORE UPDATE ON classes FOR EACH ROW BEGIN 
 SQL,
         <<<'SQL'
 CREATE TRIGGER trg_optional_choices_disabled BEFORE INSERT ON enrollment_subject_choices FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Only compulsory subjects are supported'
+SQL,
+        <<<'SQL'
+CREATE TRIGGER trg_classes_revision BEFORE UPDATE ON classes FOR EACH ROW BEGIN IF (NOT(NEW.session_id<=>OLD.session_id) OR NOT(NEW.name<=>OLD.name) OR NOT(NEW.name_normalized<=>OLD.name_normalized) OR NOT(NEW.display_order<=>OLD.display_order) OR NOT(NEW.section_mode<=>OLD.section_mode) OR NOT(NEW.status<=>OLD.status) OR NOT(NEW.is_final_class<=>OLD.is_final_class) OR NOT(NEW.progression_exam_class_id<=>OLD.progression_exam_class_id)) THEN IF NEW.revision<>OLD.revision+1 THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Class revision increment required'; END IF; ELSEIF NEW.revision<>OLD.revision THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Unchanged class revision'; END IF; END
 SQL,
     ],
 ];

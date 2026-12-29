@@ -18,8 +18,8 @@ class EnrollmentSubjectChoice extends Model
     {
         return [
             'enrollment_id' => 'integer',
-            'class_offering_id' => 'integer',
-            'subject_offering_id' => 'integer',
+            'class_id' => 'integer',
+            'subject_id' => 'integer',
             'active_guard' => 'integer',
             'selected_by' => 'integer',
             'selected_at' => 'immutable_datetime',
@@ -34,14 +34,14 @@ class EnrollmentSubjectChoice extends Model
         return $this->belongsTo(Enrollment::class, 'enrollment_id');
     }
 
-    public function classOffering(): BelongsTo
+    public function schoolClass(): BelongsTo
     {
-        return $this->belongsTo(ClassOffering::class, 'class_offering_id');
+        return $this->belongsTo(SchoolClass::class, 'class_id');
     }
 
-    public function subjectOffering(): BelongsTo
+    public function subject(): BelongsTo
     {
-        return $this->belongsTo(SubjectOffering::class, 'subject_offering_id');
+        return $this->belongsTo(Subject::class, 'subject_id');
     }
 
     public function selectedBy(): BelongsTo

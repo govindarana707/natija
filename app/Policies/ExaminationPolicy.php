@@ -21,7 +21,7 @@ class ExaminationPolicy
 
     public function viewAssigned(User $actor, ExamSubject $subject): bool
     {
-        return TeacherAssignment::currentFor($actor)->where('class_offering_id', $subject->class_offering_id)->where('subject_offering_id', $subject->subject_offering_id)->exists();
+        return TeacherAssignment::currentFor($actor)->where('class_id', $subject->class_id)->where('subject_id', $subject->subject_id)->exists();
     }
 
     public function viewAny(User $actor): bool

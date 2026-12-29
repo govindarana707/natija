@@ -15,16 +15,15 @@ use App\Services\Examinations\ConfigureExamination;
 use App\Services\Examinations\CreateExamination;
 use App\Services\Examinations\ExaminationLifecycle;
 use App\Services\Examinations\ExaminationRoster;
-use App\Services\Examinations\ExaminationScheduling;
 use App\Services\Examinations\ExaminationSymbols;
 use App\Services\Examinations\ExamTypes;
+use App\Services\Examinations\OperationalPreparationGate;
 use App\Services\Examinations\ProvisionInitialGradingPolicy;
 use App\Services\Results\LookupIndex;
 use App\Services\Students\EnrollStudent;
 use App\Services\Students\RegisterStudent;
 use App\Services\Teachers\AssignmentLifecycle;
 use App\Services\Teachers\CreatePlannedAssignment;
-use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
@@ -111,6 +110,8 @@ try {
         }
     }
     $exam = Examination::where('session_id', $session->id)->where('name_normalized', 'first terminal examination')->first();
+    // No circular domain precondition: pause this orchestrator until the scheduling contract is approved.
+    app(OperationalPreparationGate::class)->check($exam);
     if (! $exam) {
         $type = ExamType::where('name_normalized', 'terminal')->first() ?? app(ExamTypes::class)->save($a, $v, null, ['name' => 'Terminal']);
         $policy = app(ProvisionInitialGradingPolicy::class)->provision($a, $v, 'Owner-approved fictional examination');
@@ -135,12 +136,7 @@ try {
         if (! in_array($c->class_offering_id, $offerings, true)) {
             throw new RuntimeException('Unexpected examination class');
         }if (! $c->roster_confirmed_at) {
-            foreach ($teachers as $code => $slug) {
-                $so = $c->classOffering->subjectOfferings()->whereHas('subject', fn ($q) => $q->where('code', $code))->sole();
-                if (! $c->examSubjects()->where('subject_offering_id', $so->id)->exists()) {
-                    app(ConfigureExamination::class)->subject($a, $v, $exam->id, $c->id, null, ['expected_revision' => $exam->fresh()->revision, 'subject_offering_id' => $so->id, 'mode' => 'Theory', 'theory_max' => '100.00', 'theory_pass' => '35.00']);
-                }
-            }foreach (['prepare', 'finalize'] as $action) {
+            foreach (['prepare', 'finalize'] as $action) {
                 $c->refresh();
                 app(ExaminationRoster::class)->apply($a, $v, $exam->id, $c->id, ['action' => $action, 'expected_revision' => $exam->fresh()->revision, 'roster_revision' => $c->roster_revision, 'reason' => 'Explicit owner-approved fictional roster', 'confirmed' => 1]);
             }
@@ -150,8 +146,7 @@ try {
             }
         }foreach ($c->examSubjects()->orderBy('id')->get() as $i => $s) {
             if (! $s->schedule) {
-                $start = CarbonImmutable::parse($exam->starts_on->toDateString().' 09:00:00', 'Asia/Kathmandu')->addMinutes(45 * $i);
-                app(ExaminationScheduling::class)->save($a, $v, $exam->id, $c->id, ['expected_revision' => $exam->fresh()->revision, 'schedule_revision' => 0, 'exam_subject_id' => $s->id, 'starts_at' => $start->format('Y-m-d\TH:i:s'), 'ends_at' => $start->addMinutes(45)->format('Y-m-d\TH:i:s'), 'reason' => 'Owner-approved conflict-free examination schedule', 'location' => $c->classOffering->schoolClass->name]);
+                throw new RuntimeException('Missing schedule: approved pre-finalization scheduling amendment is not implemented.');
             }
         }
     }

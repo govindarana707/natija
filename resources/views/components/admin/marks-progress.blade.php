@@ -1,5 +1,5 @@
-@props(['completed', 'total', 'percentage', 'examination'])
+@props(['completed', 'total', 'percentage', 'examination', 'unit' => 'subjects entered'])
 <div class="marks-progress">
     <span>{{ $completed }}/{{ $total }} ({{ $percentage }}%)</span>
-    <progress max="100" value="{{ $percentage }}" aria-label="{{ $examination }}: {{ $completed }} of {{ $total }} subjects entered">{{ $percentage }}%</progress>
+    <progress max="100" value="{{ $percentage }}" aria-label="{{ $examination }}: {{ $completed }} of {{ $total }} {{ $unit }}">{{ $percentage }}%</progress>
 </div>

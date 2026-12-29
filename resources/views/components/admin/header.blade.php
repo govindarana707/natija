@@ -1,4 +1,4 @@
-@props(['school', 'year', 'role' => 'Administrator', 'dashboard' => null])
+@props(['school', 'year', 'role' => 'Administrator', 'dashboard' => null, 'identity' => null])
 <header class="admin-header">
     <button class="header-icon-button" type="button" data-sidebar-toggle aria-label="Toggle navigation" aria-controls="admin-sidebar" aria-expanded="true"><x-icon name="menu" /></button>
     <a href="{{ ($dashboard ?? route('admin.dashboard')) }}" class="brand-link mobile-brand"><x-branding.logo /></a>
@@ -10,7 +10,7 @@
         </div>
         <div class="dropdown">
             <button class="account-button" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="{{ $role }} account">
-                <span class="account-label">{{ $role }}</span><x-icon name="chevron" />
+                <span class="account-label">{{ $identity ?? $role }}</span><x-icon name="chevron" />
             </button>
             <div class="dropdown-menu dropdown-menu-end">
                 <span class="dropdown-header">{{ $role }} · Staff account</span>

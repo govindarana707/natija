@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\AcademicSessionController;
 use App\Http\Controllers\AcademicStructureController;
+use App\Http\Controllers\AdminDashboardController;
 use App\Http\Controllers\EnrollmentLifecycleController;
 use App\Http\Controllers\ExaminationConfigurationController;
 use App\Http\Controllers\ExaminationController;
@@ -32,12 +33,8 @@ use Illuminate\Support\Facades\Route;
 
 Route::get('/', [PublicResultController::class, 'index'])->name('preview.home');
 
-// Authenticated synthetic staff previews remain restricted to local/testing.
-Route::get('/admin/dashboard', function () {
-    abort_unless(app()->environment(['local', 'testing']), 404);
-
-    return view('admin.dashboard', ['preview' => require resource_path('data/admin-preview.php')]);
-})->middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':Admin'])->name('admin.dashboard');
+// The Admin Dashboard uses authorized database reads in every environment.
+Route::get('/admin/dashboard', AdminDashboardController::class)->middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':Admin'])->name('admin.dashboard');
 
 Route::middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':Admin'])->group(function () {
     Route::get('/admin/academic-sessions/{session}/edit', [AcademicSessionController::class, 'edit'])->name('admin.academic-sessions.edit');

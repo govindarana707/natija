@@ -17,6 +17,7 @@
         <main id="main-content" class="admin-content" tabindex="-1">@yield('content')</main>
         <footer class="preview-footer">@yield('preview-note', 'Frontend preview · Sample data')</footer>
     </div>
+    @unless($hidePreviewNotice ?? false)
     <div class="modal fade" id="preview-notice" tabindex="-1" aria-labelledby="preview-notice-title" aria-describedby="preview-notice-description" aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered"><div class="modal-content">
             <div class="modal-header"><h2 class="modal-title fs-5" id="preview-notice-title">Frontend preview</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
@@ -24,5 +25,6 @@
             <div class="modal-footer"><button type="button" class="btn btn-primary" data-bs-dismiss="modal">Understood</button></div>
         </div></div>
     </div>
+    @endunless
 </body>
 </html>

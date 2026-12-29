@@ -23,7 +23,7 @@ class StaffRouteBoundaryTest extends TestCase
                 $count++;
             }
         }
-        $this->assertSame(75, $count);
+        $this->assertSame(83, $count);
         $this->get('/staff/marks-imports/1')->assertRedirect(route('preview.login'));
         $this->post('/staff/marks-imports/1/apply', ['confirmed' => 1])->assertRedirect(route('preview.login'));
         $this->post('/staff/marks-imports/1/cancel', ['confirmed' => 1])->assertRedirect(route('preview.login'));

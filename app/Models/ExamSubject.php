@@ -16,6 +16,7 @@ class ExamSubject extends Model
     protected function casts(): array
     {
         return [
+            'starts_at' => 'immutable_datetime', 'ends_at' => 'immutable_datetime', 'schedule_revision' => 'integer',
             'exam_class_id' => 'integer', 'class_id' => 'integer', 'subject_id' => 'integer', 'revision' => 'integer',
             'credit_hours' => 'decimal:2', 'theory_max' => 'decimal:2', 'theory_pass' => 'decimal:2', 'practical_max' => 'decimal:2', 'practical_pass' => 'decimal:2', 'full_marks' => 'decimal:2',
             'created_at' => 'immutable_datetime', 'updated_at' => 'immutable_datetime',
@@ -37,10 +38,6 @@ class ExamSubject extends Model
         return $this->belongsTo(Subject::class);
     }
 
-    public function schedule(): HasOne
-    {
-        return $this->hasOne(ExamSchedule::class);
-    }
 
     public function participantSubjects(): HasMany
     {

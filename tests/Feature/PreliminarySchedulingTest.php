@@ -44,11 +44,11 @@ class PreliminarySchedulingTest extends ExaminationWorkflowTestCase
         DB::table('enrollments')->where('id', $this->f['enrollment'])->update(['starts_on' => '2026-07-16']);
         $this->post($this->workflowUrl(), $this->rosterPayload('finalize'))->assertSessionHasErrors('roster');
         DB::table('enrollments')->where('id', $this->f['enrollment'])->update(['starts_on' => '2026-04-15']);
-        DB::table('exam_schedules')->where('exam_subject_id', $second)->update(['starts_at' => '2026-07-15 03:45:00']);
+        DB::table('exam_subjects')->where('id', $second)->update(['starts_at' => '2026-07-15 03:45:00']);
         $this->post($this->workflowUrl(), $this->rosterPayload('finalize'))->assertConflict();
         $this->assertDatabaseCount('participant_subjects', 0);
         $this->assertDatabaseHas('exam_classes', ['id' => $this->f['class'], 'roster_confirmed_at' => null]);
-        DB::table('exam_schedules')->where('exam_subject_id', $second)->update(['starts_at' => '2026-07-15 04:15:00']);
+        DB::table('exam_subjects')->where('id', $second)->update(['starts_at' => '2026-07-15 04:15:00']);
         $this->post($this->workflowUrl(), $this->rosterPayload('finalize'))->assertRedirect();
         $this->assertDatabaseCount('participant_subjects', 2);
         $this->post($this->workflowUrl('schedule'), array_replace($this->slot($second, '10:00:00', '11:00:00', 1), ['expected_revision' => 1]))->assertConflict();
@@ -70,7 +70,7 @@ class PreliminarySchedulingTest extends ExaminationWorkflowTestCase
         } catch (ValidationException $e) {
             $this->assertArrayHasKey('schedule', $e->errors());
         }
-        $this->assertDatabaseCount('exam_schedules', 1);
+        $this->assertSame(1, DB::table('exam_subjects')->whereNotNull('starts_at')->count());
         $this->assertDatabaseCount('participant_subjects', 0);
     }
 }

@@ -4,7 +4,6 @@ namespace App\Services\Examinations;
 
 use App\Models\ExamClass;
 use App\Models\Examination;
-use App\Models\ExamSchedule;
 use App\Models\ExamSubject;
 use App\Support\MarksDecimal;
 use Carbon\CarbonImmutable;
@@ -59,9 +58,9 @@ class ExaminationScheduling
     public function conflicts(ExamSubject $subject, CarbonImmutable $start, CarbonImmutable $end): bool
     {
         $students = $this->eligible($subject);
-        $others = ExamSchedule::where('exam_subject_id', '<>', $subject->id)->where('starts_at', '<', $end->utc())->where('ends_at', '>', $start->utc())->with('examSubject.examClass.examination')->orderBy('id')->lockForUpdate()->get();
+        $others = ExamSubject::where('id', '<>', $subject->id)->where('starts_at', '<', $end->utc())->where('ends_at', '>', $start->utc())->with('examClass.examination')->orderBy('id')->lockForUpdate()->get();
         foreach ($others as $slot) {
-            if (array_intersect($students, $this->eligible($slot->examSubject))) {
+            if (array_intersect($students, $this->eligible($slot))) {
                 return true;
             }
         }
@@ -77,7 +76,7 @@ class ExaminationScheduling
                 if ($this->eligible($subject) === []) {
                     continue;
                 }
-                $slot = $subject->schedule()->lockForUpdate()->first();
+                $slot = $subject->starts_at ? $subject : null;
                 abort_unless($slot, 409, 'Schedule every applicable subject before finalization.');
                 $this->interval($subject, $slot->starts_at, $slot->ends_at);
                 abort_if($this->conflicts($subject, $slot->starts_at, $slot->ends_at), 409, 'Eligible student schedule conflict blocks finalization.');
@@ -101,14 +100,16 @@ class ExaminationScheduling
             if ($this->conflicts($subject, $start, $end)) {
                 throw ValidationException::withMessages(['schedule' => 'An applicable student already has an overlapping examination interval.']);
             }
-            $schedule = ExamSchedule::where('exam_subject_id', $subject->id)->lockForUpdate()->first();
-            abort_unless(($schedule?->revision ?? 0) === (int) $data['schedule_revision'], 409, 'Schedule changed. Refresh before retrying.');
-            $before = $schedule?->only(['starts_at', 'ends_at', 'location', 'revision']);
-            $schedule ??= new ExamSchedule(['exam_subject_id' => $subject->id]);
-            $schedule->fill(['starts_at' => $start->utc(), 'ends_at' => $end->utc(), 'location' => $data['location'] ?? null]);
-            $schedule->revision = ($schedule->exists ? $schedule->revision : 0) + 1;
-            $schedule->save();
-            $this->mutation->audit($actor, 'exam.schedule_saved', 'ExamSchedule', $schedule->id, ['reason' => $data['reason'], 'before' => $before, 'after' => $schedule->only(['starts_at', 'ends_at', 'location', 'revision'])]);
+            abort_unless(($subject->schedule_revision ?? 0) === (int) $data['schedule_revision'], 409, 'Schedule changed. Refresh before retrying.');
+            $fields = ['starts_at', 'ends_at', 'location', 'schedule_revision'];
+            $before = $subject->only($fields);
+            $subject->forceFill([
+                'starts_at' => $start->utc(),
+                'ends_at' => $end->utc(),
+                'location' => $data['location'] ?? null,
+                'schedule_revision' => ($subject->schedule_revision ?? 0) + 1,
+            ])->save();
+            $this->mutation->audit($actor, 'exam.schedule_saved', 'ExamSubject', $subject->id, ['reason' => $data['reason'], 'before' => $before, 'after' => $subject->only($fields)]);
         });
     }
 }

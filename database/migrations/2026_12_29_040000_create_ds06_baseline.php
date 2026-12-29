@@ -9,9 +9,9 @@ return new class extends Migration
     {
         $db = DB::connection($this->getConnection());
         if ($db->getDriverName() !== 'mysql' || array_diff($db->getSchemaBuilder()->getTableListing($db->getDatabaseName(), false), ['migrations'])) {
-            throw new RuntimeException('DS05 is a clean development baseline. Verify an isolated schema, then explicitly reset the authorized local database.');
+            throw new RuntimeException('DS06 is a clean development baseline. Verify an isolated schema, then explicitly reset the authorized local database.');
         }
-        $schema = require __DIR__.'/../schema/ds05.php';
+        $schema = require __DIR__.'/../schema/ds06.php';
         foreach ($schema as $statements) {
             foreach ($statements as $sql) {
                 $db->unprepared($sql);
@@ -22,7 +22,7 @@ return new class extends Migration
     public function down(): void
     {
         $db = DB::connection($this->getConnection());
-        $schema = require __DIR__.'/../schema/ds05.php';
+        $schema = require __DIR__.'/../schema/ds06.php';
         foreach (array_keys($schema['tables']) as $table) {
             if ($db->table($table)->exists()) {
                 throw new RuntimeException('Populated academic schema cannot be rolled back. Use the explicitly approved development reset procedure.');

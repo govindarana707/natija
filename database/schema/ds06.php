@@ -1,6 +1,6 @@
 <?php
 
-// DS05 clean development baseline: schema only; no operational records or credentials.
+// DS06 clean development baseline: schema only; no operational records or credentials.
 return [
     'tables' => [
         'academic_sessions' => <<<'SQL'
@@ -177,6 +177,19 @@ CREATE TABLE `exam_participants` (
   `student_id` bigint unsigned NOT NULL,
   `created_at` datetime(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
   `updated_at` datetime(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+  symbol varchar(30) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL,
+  allocation_mode varchar(10) COLLATE utf8mb4_0900_bin NULL,
+  allocation_bs_year smallint unsigned NULL,
+  allocated_by bigint unsigned NULL,
+  allocated_at datetime(6) NULL,
+  UNIQUE KEY uq_participant_symbol (symbol),
+  CONSTRAINT ck_participant_symbol CHECK (
+    (symbol IS NULL AND allocation_mode IS NULL AND allocation_bs_year IS NULL AND allocated_by IS NULL AND allocated_at IS NULL)
+    OR (symbol IS NOT NULL AND REGEXP_LIKE(symbol,'^[A-Z0-9-]{1,30}$','c')
+      AND allocated_by IS NOT NULL AND allocated_at IS NOT NULL AND allocation_mode IS NOT NULL
+      AND ((allocation_mode='Manual' AND allocation_bs_year IS NULL)
+        OR (allocation_mode='Automatic' AND allocation_bs_year IS NOT NULL AND allocation_bs_year BETWEEN 1000 AND 9999
+          AND REGEXP_LIKE(symbol,'^[0-9]{10}$','c') AND LEFT(symbol,4)=CAST(allocation_bs_year AS CHAR) AND RIGHT(symbol,6)<>'000000')))),
   PRIMARY KEY (`id`),
   UNIQUE KEY `uq_exam_participants_1` (`exam_id`,`student_id`),
   UNIQUE KEY `uq_exam_participants_2` (`id`,`exam_class_id`,`class_id`,`section_label`),
@@ -186,22 +199,6 @@ CREATE TABLE `exam_participants` (
   CONSTRAINT `ck_exam_participants_roll_snapshot` CHECK (((`roll_snapshot` is null) or regexp_like(`roll_snapshot`,_utf8mb4'^[1-9][0-9]{0,3}$',_utf8mb4'c'))),
   CONSTRAINT `ck_exam_participants_roster_status` CHECK ((`roster_status` in (_utf8mb4'Included',_utf8mb4'Excluded'))),
   CONSTRAINT `ck_exam_participants_section` CHECK (BINARY section_label=BINARY UPPER(TRIM(section_label)) AND NOT REGEXP_LIKE(section_label,'[[:cntrl:]]|  '))
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci
-SQL,
-        'exam_schedules' => <<<'SQL'
-CREATE TABLE `exam_schedules` (
-  `id` bigint unsigned NOT NULL AUTO_INCREMENT,
-  `exam_subject_id` bigint unsigned NOT NULL,
-  `starts_at` datetime(6) NOT NULL,
-  `ends_at` datetime(6) NOT NULL,
-  `revision` bigint unsigned NOT NULL DEFAULT '1',
-  `location` varchar(150) DEFAULT NULL,
-  `created_at` datetime(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
-  `updated_at` datetime(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `uq_exam_schedules_1` (`exam_subject_id`),
-  KEY `exam_schedules_starts_at_ends_at_index` (`starts_at`,`ends_at`),
-  CONSTRAINT `ck_exam_schedules_dates` CHECK (((`ends_at` > `starts_at`) and (`revision` >= 1)))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci
 SQL,
         'exam_subjects' => <<<'SQL'
@@ -222,6 +219,14 @@ CREATE TABLE `exam_subjects` (
   `revision` bigint unsigned NOT NULL DEFAULT '1',
   `created_at` datetime(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
   `updated_at` datetime(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+  starts_at datetime(6) NULL,
+  ends_at datetime(6) NULL,
+  location varchar(150) NULL,
+  schedule_revision bigint unsigned NULL,
+  KEY ix_subject_interval (starts_at,ends_at),
+  CONSTRAINT ck_subject_schedule CHECK (
+    (starts_at IS NULL AND ends_at IS NULL AND location IS NULL AND schedule_revision IS NULL)
+    OR (starts_at IS NOT NULL AND ends_at IS NOT NULL AND ends_at>starts_at AND schedule_revision IS NOT NULL AND schedule_revision>=1)),
   PRIMARY KEY (`id`),
   UNIQUE KEY `uq_exam_subjects_1` (`exam_class_id`,`subject_id`),
   UNIQUE KEY `uq_exam_subjects_2` (`id`,`exam_class_id`,`class_id`),
@@ -232,24 +237,11 @@ CREATE TABLE `exam_subjects` (
   CONSTRAINT `ck_exam_subjects_theory` CHECK ((((`theory_max` is null) and (`theory_pass` is null)) or ((`theory_max` is not null) and (`theory_pass` is not null) and (`theory_max` > 0) and (`theory_pass` between 0 and `theory_max`))))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci
 SQL,
-        'exam_types' => <<<'SQL'
-CREATE TABLE `exam_types` (
-  `id` bigint unsigned NOT NULL AUTO_INCREMENT,
-  `name` varchar(60) NOT NULL,
-  `name_normalized` varchar(60) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
-  `is_active` tinyint(1) NOT NULL DEFAULT '1',
-  `created_at` datetime(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
-  `updated_at` datetime(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `uq_exam_types_1` (`name_normalized`),
-  CONSTRAINT `ck_exam_types_is_active` CHECK ((`is_active` in (0,1)))
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci
-SQL,
         'examinations' => <<<'SQL'
 CREATE TABLE `examinations` (
   `id` bigint unsigned NOT NULL AUTO_INCREMENT,
   `session_id` bigint unsigned NOT NULL,
-  `exam_type_id` bigint unsigned NOT NULL,
+  type_code varchar(60) COLLATE utf8mb4_0900_bin NOT NULL,
   `code` char(9) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
   `name` varchar(150) NOT NULL,
   `name_normalized` varchar(150) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
@@ -263,10 +255,11 @@ CREATE TABLE `examinations` (
   `created_at` datetime(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
   `updated_at` datetime(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
   PRIMARY KEY (`id`),
-  UNIQUE KEY `uq_examinations_2` (`session_id`,`name_normalized`),
+  UNIQUE KEY `uq_examinations_2` (`session_id`,type_code,`name_normalized`),
   UNIQUE KEY `uq_examinations_3` (`id`,`session_id`),
   UNIQUE KEY `uq_examinations_1` (`code`),
   KEY `examinations_session_id_status_index` (`session_id`,`status`),
+  CONSTRAINT ck_examinations_type CHECK (type_code IN ('Terminal','Unit Test','Final')),
   CONSTRAINT `ck_examinations_code` CHECK ((regexp_like(`code`,_utf8mb4'^EXM[0-9]{6}$',_utf8mb4'c') and (substr(`code`,4) <> _utf8mb4'000000'))),
   CONSTRAINT `ck_examinations_dates` CHECK ((`ends_on` >= `starts_on`)),
   CONSTRAINT `ck_examinations_revision` CHECK ((`revision` >= 1)),
@@ -340,7 +333,7 @@ CREATE TABLE `identifier_sequences` (
   `updated_at` datetime(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
   PRIMARY KEY (`id`),
   UNIQUE KEY `uq_identifier_sequences_1` (`kind`,`scope_key`),
-  CONSTRAINT `ck_identifier_sequences_kind` CHECK ((`kind` in (_utf8mb4'Student',_utf8mb4'Teacher',_utf8mb4'Examination',_utf8mb4'Symbol'))),
+  CONSTRAINT `ck_identifier_sequences_kind` CHECK ((`kind` in (_utf8mb4'Student',_utf8mb4'Teacher',_utf8mb4'Examination'))),
   CONSTRAINT `ck_identifier_sequences_positive` CHECK ((`next_number` >= 1))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci
 SQL,
@@ -515,30 +508,6 @@ CREATE TABLE `participant_subjects` (
   CONSTRAINT `ck_participant_subjects_section` CHECK (BINARY section_label=BINARY UPPER(TRIM(section_label)) AND NOT REGEXP_LIKE(section_label,'[[:cntrl:]]|  '))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci
 SQL,
-        'participant_symbols' => <<<'SQL'
-CREATE TABLE `participant_symbols` (
-  `id` bigint unsigned NOT NULL AUTO_INCREMENT,
-  `participant_id` bigint unsigned NOT NULL,
-  `symbol` varchar(30) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
-  `allocation_mode` varchar(10) NOT NULL,
-  `allocation_bs_year` smallint unsigned DEFAULT NULL,
-  `is_current` tinyint(1) NOT NULL DEFAULT '1',
-  `current_guard` tinyint unsigned GENERATED ALWAYS AS (if((`is_current` = 1),1,NULL)) STORED,
-  `allocated_by` bigint unsigned NOT NULL,
-  `allocated_at` datetime(6) NOT NULL,
-  `correction_reason` varchar(500) DEFAULT NULL,
-  `created_at` datetime(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
-  `updated_at` datetime(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `uq_participant_symbols_1` (`symbol`),
-  UNIQUE KEY `uq_participant_symbols_2` (`participant_id`,`current_guard`),
-  KEY `participant_symbols_participant_id_index` (`participant_id`),
-  CONSTRAINT `ck_participant_symbols_allocation_mode` CHECK ((`allocation_mode` in (_utf8mb4'Manual',_utf8mb4'Automatic'))),
-  CONSTRAINT `ck_participant_symbols_automatic` CHECK (((`allocation_mode` <> _utf8mb4'Automatic') or ((`allocation_bs_year` is not null) and (`allocation_bs_year` between 1000 and 9999) and regexp_like(`symbol`,_utf8mb4'^[0-9]{10}$',_utf8mb4'c') and (left(`symbol`,4) = cast(`allocation_bs_year` as char charset utf8mb4)) and (right(`symbol`,6) <> _utf8mb4'000000')))),
-  CONSTRAINT `ck_participant_symbols_is_current` CHECK ((`is_current` in (0,1))),
-  CONSTRAINT `ck_participant_symbols_symbol_format` CHECK (regexp_like(`symbol`,_utf8mb4'^[A-Z0-9-]{1,30}$',_utf8mb4'c'))
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci
-SQL,
         'password_reset_tokens' => <<<'SQL'
 CREATE TABLE `password_reset_tokens` (
   `email` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,
@@ -659,6 +628,8 @@ CREATE TABLE `school_profile` (
   `profile_revision` bigint unsigned NOT NULL DEFAULT '1',
   `created_at` datetime(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
   `updated_at` datetime(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+  next_symbol bigint unsigned NOT NULL DEFAULT 1,
+  CONSTRAINT ck_school_symbol CHECK (next_symbol BETWEEN 1 AND 1000000),
   PRIMARY KEY (`id`),
   CONSTRAINT `ck_school_profile_revision` CHECK ((`profile_revision` >= 1)),
   CONSTRAINT `ck_school_profile_singleton` CHECK ((`id` = 1))
@@ -920,6 +891,9 @@ SQL,
     ],
     'foreign_keys' => [
         <<<'SQL'
+ALTER TABLE exam_participants ADD CONSTRAINT fk_participant_allocator FOREIGN KEY (allocated_by) REFERENCES users(id) ON DELETE RESTRICT ON UPDATE RESTRICT
+SQL,
+        <<<'SQL'
 ALTER TABLE enrollments ADD CONSTRAINT fk_enrollments_allocator FOREIGN KEY (allocated_by) REFERENCES users(id) ON DELETE RESTRICT ON UPDATE RESTRICT
 SQL,
         <<<'SQL'
@@ -971,9 +945,6 @@ SQL,
 ALTER TABLE `exam_participants` ADD CONSTRAINT `fk_exam_participants_3` FOREIGN KEY (`enrollment_id`,`student_id`,`class_id`,`section_label`) REFERENCES `enrollments` (`id`,`student_id`,`class_id`,`section_label`) ON DELETE RESTRICT ON UPDATE RESTRICT
 SQL,
         <<<'SQL'
-ALTER TABLE `exam_schedules` ADD CONSTRAINT `fk_exam_schedules_1` FOREIGN KEY (`exam_subject_id`) REFERENCES `exam_subjects` (`id`) ON DELETE RESTRICT ON UPDATE RESTRICT
-SQL,
-        <<<'SQL'
 ALTER TABLE `exam_subjects` ADD CONSTRAINT `fk_exam_subjects_1` FOREIGN KEY (`exam_class_id`,`class_id`) REFERENCES `exam_classes` (`id`,`class_id`) ON DELETE RESTRICT ON UPDATE RESTRICT
 SQL,
         <<<'SQL'
@@ -981,9 +952,6 @@ ALTER TABLE `exam_subjects` ADD CONSTRAINT `fk_exam_subjects_2` FOREIGN KEY (`su
 SQL,
         <<<'SQL'
 ALTER TABLE `examinations` ADD CONSTRAINT `fk_examinations_1` FOREIGN KEY (`session_id`) REFERENCES `academic_sessions` (`id`) ON DELETE RESTRICT ON UPDATE RESTRICT
-SQL,
-        <<<'SQL'
-ALTER TABLE `examinations` ADD CONSTRAINT `fk_examinations_2` FOREIGN KEY (`exam_type_id`) REFERENCES `exam_types` (`id`) ON DELETE RESTRICT ON UPDATE RESTRICT
 SQL,
         <<<'SQL'
 ALTER TABLE `grading_bands` ADD CONSTRAINT `fk_grading_bands_1` FOREIGN KEY (`grading_policy_id`) REFERENCES `grading_policies` (`id`) ON DELETE RESTRICT ON UPDATE RESTRICT
@@ -1041,12 +1009,6 @@ ALTER TABLE `participant_subjects` ADD CONSTRAINT `fk_participant_subjects_1` FO
 SQL,
         <<<'SQL'
 ALTER TABLE `participant_subjects` ADD CONSTRAINT `fk_participant_subjects_2` FOREIGN KEY (`exam_subject_id`,`exam_class_id`,`class_id`) REFERENCES `exam_subjects` (`id`,`exam_class_id`,`class_id`) ON DELETE RESTRICT ON UPDATE RESTRICT
-SQL,
-        <<<'SQL'
-ALTER TABLE `participant_symbols` ADD CONSTRAINT `fk_participant_symbols_1` FOREIGN KEY (`participant_id`) REFERENCES `exam_participants` (`id`) ON DELETE RESTRICT ON UPDATE RESTRICT
-SQL,
-        <<<'SQL'
-ALTER TABLE `participant_symbols` ADD CONSTRAINT `fk_participant_symbols_2` FOREIGN KEY (`allocated_by`) REFERENCES `users` (`id`) ON DELETE RESTRICT ON UPDATE RESTRICT
 SQL,
         <<<'SQL'
 ALTER TABLE `publications` ADD CONSTRAINT `fk_publications_1` FOREIGN KEY (`result_run_id`,`exam_class_id`) REFERENCES `result_runs` (`id`,`exam_class_id`) ON DELETE RESTRICT ON UPDATE RESTRICT
@@ -1146,6 +1108,25 @@ ALTER TABLE `year_end_plans` ADD CONSTRAINT `fk_year_end_plans_offering` FOREIGN
 SQL,
     ],
     'triggers' => [
+        <<<'SQL'
+CREATE TRIGGER trg_symbol_counter BEFORE UPDATE ON school_profile FOR EACH ROW BEGIN
+ IF NEW.next_symbol<OLD.next_symbol THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Symbol counter cannot decrease'; END IF;
+END
+SQL,
+        <<<'SQL'
+CREATE TRIGGER trg_participant_symbol BEFORE UPDATE ON exam_participants FOR EACH ROW BEGIN
+ IF OLD.symbol IS NOT NULL AND (NEW.id<>OLD.id OR NEW.exam_id<>OLD.exam_id OR NEW.exam_class_id<>OLD.exam_class_id
+ OR NEW.student_id<>OLD.student_id OR NEW.enrollment_id<>OLD.enrollment_id OR NEW.class_id<>OLD.class_id
+ OR BINARY NEW.section_label<>BINARY OLD.section_label OR NOT (BINARY NEW.symbol <=> BINARY OLD.symbol)
+ OR NOT (NEW.allocation_mode <=> OLD.allocation_mode) OR NOT (NEW.allocation_bs_year <=> OLD.allocation_bs_year)
+ OR NOT (NEW.allocated_by <=> OLD.allocated_by) OR NOT (NEW.allocated_at <=> OLD.allocated_at)) THEN
+ SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Allocated symbol and ownership are immutable'; END IF;
+END
+SQL,
+        <<<'SQL'
+CREATE TRIGGER trg_participant_retention BEFORE DELETE ON exam_participants FOR EACH ROW
+ SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Participants are permanent'
+SQL,
         <<<'SQL'
 CREATE TRIGGER trg_enrollments_identity BEFORE UPDATE ON enrollments FOR EACH ROW BEGIN
  IF NOT (NEW.id <=> OLD.id) OR NEW.student_id<>OLD.student_id OR NEW.session_id<>OLD.session_id OR NEW.class_id<>OLD.class_id OR BINARY NEW.section_label<>BINARY OLD.section_label OR NEW.roll_number<>OLD.roll_number OR NEW.allocation_mode<>OLD.allocation_mode OR NEW.allocated_by<>OLD.allocated_by OR NEW.allocated_at<>OLD.allocated_at OR NOT (NEW.previous_enrollment_id <=> OLD.previous_enrollment_id) OR NEW.change_kind<>OLD.change_kind THEN
@@ -1296,24 +1277,6 @@ CREATE TRIGGER trg_marks_submissions_history BEFORE UPDATE ON marks_submissions 
 SQL,
         <<<'SQL'
 CREATE TRIGGER trg_marks_submissions_no_delete BEFORE DELETE ON marks_submissions FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Submission history cannot be deleted'
-SQL,
-        <<<'SQL'
-CREATE TRIGGER trg_participant_symbols_history BEFORE UPDATE ON participant_symbols FOR EACH ROW BEGIN
-                IF NOT (NEW.id <=> OLD.id) OR NEW.participant_id <> OLD.participant_id OR NOT (NEW.symbol <=> OLD.symbol)
-                    OR NOT (CAST(NEW.allocation_mode AS BINARY) <=> CAST(OLD.allocation_mode AS BINARY)) OR NOT (NEW.allocation_bs_year <=> OLD.allocation_bs_year)
-                    OR NEW.allocated_by <> OLD.allocated_by OR NEW.allocated_at <> OLD.allocated_at THEN
-                    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Symbol identity and allocation are immutable';
-                END IF;
-                IF OLD.is_current=0 AND (NEW.is_current<>0 OR NOT (CAST(NEW.correction_reason AS BINARY) <=> CAST(OLD.correction_reason AS BINARY))) THEN
-                    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Retired symbol history cannot change or reactivate';
-                END IF;
-                IF OLD.is_current=1 AND NEW.is_current=0 AND (NEW.correction_reason IS NULL OR CHAR_LENGTH(TRIM(NEW.correction_reason))=0) THEN
-                    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Symbol retirement requires a correction reason';
-                END IF;
-            END
-SQL,
-        <<<'SQL'
-CREATE TRIGGER trg_participant_symbols_no_delete BEFORE DELETE ON participant_symbols FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Symbol reservations cannot be deleted'
 SQL,
         <<<'SQL'
 CREATE TRIGGER trg_publications_reference BEFORE INSERT ON publications FOR EACH ROW BEGIN

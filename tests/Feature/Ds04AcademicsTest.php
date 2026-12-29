@@ -82,7 +82,7 @@ class Ds04AcademicsTest extends Ds04DatabaseTestCase
     {
         $c = $this->context();
         $schema = DB::getSchemaBuilder();
-        $this->assertCount(41, $schema->getTableListing(DB::connection()->getDatabaseName()));
+        $this->assertCount(38, $schema->getTableListing(DB::connection()->getDatabaseName()));
         foreach (['sections', 'class_offerings', 'cohorts', 'subject_offerings', 'progression_policies', 'class_progression_rules', 'teachers'] as $table) {
             $this->assertFalse($schema->hasTable($table));
         }

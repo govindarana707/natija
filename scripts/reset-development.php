@@ -7,7 +7,7 @@ use Illuminate\Support\Str;
 
 // Explicitly destructive development reset; never an application endpoint or production migration.
 if (! in_array('--execute', $argv, true)) {
-    echo "DS05 development reset requires --execute and --verified-schema=natija_ds05_<timestamp>. No changes made.\n";
+    echo "DS06 development reset requires --execute and --verified-schema=natija_ds06_<timestamp>. No changes made.\n";
     exit(0);
 }
 
@@ -27,21 +27,21 @@ try {
             $verified = substr($argument, 18);
         }
     }
-    if (! is_string($verified) || ! preg_match('/\Anatija_ds05_[0-9]{8}_[0-9]{6}\z/D', $verified)) {
-        throw new RuntimeException('A named isolated DS05 schema is required.');
+    if (! is_string($verified) || ! preg_match('/\Anatija_ds06_[0-9]{8}_[0-9]{6}\z/D', $verified)) {
+        throw new RuntimeException('A named isolated DS06 schema is required.');
     }
-    $reportPath = getenv('LOCALAPPDATA').'/NATIJA/DS05/isolated-schema.json';
+    $reportPath = getenv('LOCALAPPDATA').'/NATIJA/DS06/isolated-schema.json';
     $report = is_file($reportPath) ? json_decode(file_get_contents($reportPath), true, 512, JSON_THROW_ON_ERROR) : [];
-    if (($report['database'] ?? null) !== $verified || ($report['schema_sha256'] ?? null) !== hash_file('sha256', dirname(__DIR__).'/database/schema/ds05.php') || empty($report['fk_checks'])) {
+    if (($report['database'] ?? null) !== $verified || ($report['schema_sha256'] ?? null) !== hash_file('sha256', dirname(__DIR__).'/database/schema/ds06.php') || empty($report['fk_checks'])) {
         throw new RuntimeException('Current schema code must match the accepted isolated verification report.');
     }
-    $definition = require dirname(__DIR__).'/database/schema/ds05.php';
+    $definition = require dirname(__DIR__).'/database/schema/ds06.php';
     $expected = [...array_keys($definition['tables']), 'migrations'];
     $actual = array_map(fn ($row) => $row->TABLE_NAME, $db->select('SELECT TABLE_NAME FROM information_schema.tables WHERE TABLE_SCHEMA=? AND TABLE_TYPE=?', [$verified, 'BASE TABLE']));
     sort($expected);
     sort($actual);
-    if ($actual !== $expected || count($actual) !== 41) {
-        throw new RuntimeException('Isolated DS05 inventory has not been verified.');
+    if ($actual !== $expected || count($actual) !== 38) {
+        throw new RuntimeException('Isolated DS06 inventory has not been verified.');
     }
     // Compare the real column/constraint/trigger definitions, never operational record histories.
     $metadata = ['columns' => ['TABLE_SCHEMA', 'TABLE_NAME,COLUMN_NAME,COLUMN_TYPE,IS_NULLABLE,COLUMN_DEFAULT,EXTRA,GENERATION_EXPRESSION,COLLATION_NAME'], 'table_constraints' => ['CONSTRAINT_SCHEMA', 'TABLE_NAME,CONSTRAINT_NAME,CONSTRAINT_TYPE,ENFORCED'], 'triggers' => ['TRIGGER_SCHEMA', 'TRIGGER_NAME,ACTION_STATEMENT'], 'referential_constraints' => ['CONSTRAINT_SCHEMA', 'TABLE_NAME,CONSTRAINT_NAME,REFERENCED_TABLE_NAME,UPDATE_RULE,DELETE_RULE']];
@@ -80,7 +80,7 @@ try {
     DB::transaction(function () use ($school, $login) {
         DB::table('school_profile')->insert(['id' => 1] + $school);
         DB::table('users')->insert($login);
-        DB::table('audit_events')->insert(['actor_kind' => 'System', 'action' => 'schema.ds05_development_reset', 'entity_type' => 'Schema', 'correlation_id' => (string) Str::uuid(), 'reason' => 'Owner-authorized disposable development data reset after isolated DS05 verification.']);
+        DB::table('audit_events')->insert(['actor_kind' => 'System', 'action' => 'schema.ds06_development_reset', 'entity_type' => 'Schema', 'correlation_id' => (string) Str::uuid(), 'reason' => 'Owner-authorized disposable development data reset after isolated DS06 verification.']);
     });
     foreach (['school_profile' => $school, 'users' => $login] as $table => $retained) {
         $saved = (array) DB::table($table)->sole();
@@ -91,11 +91,11 @@ try {
         }
     }
     $tables = DB::getSchemaBuilder()->getTableListing('natija', false);
-    if (count($tables) !== 41 || array_diff($tables, $expected)) {
+    if (count($tables) !== 38 || array_diff($tables, $expected)) {
         throw new RuntimeException('Final inventory failed; keep maintenance active.');
     }
     $verifyMetadata('natija');
-    echo "DS05 local reset complete: 33 business / 41 physical tables. School configuration and Admin login retained; academic and Teacher test records reset. DS02 and other databases untouched.\n";
+    echo "DS06 local reset complete: 30 business / 38 physical tables. School configuration and Admin login retained; academic and Teacher test records reset. DS02 and other databases untouched.\n";
 } catch (Throwable $error) {
     fwrite(STDERR, 'STOP: '.($error instanceof RuntimeException ? $error->getMessage() : 'Development reset failed; retain maintenance and inspect the local error privately.').PHP_EOL);
     exit(1);

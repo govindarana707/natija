@@ -20,15 +20,9 @@ class StudentEnrollmentTest extends AcademicDatabaseTestCase
     protected function setUp(): void
     {
         parent::setUp();
-        foreach (['2026_12_22_000200_create_academic_scopes_and_curriculum.php', '2026_12_22_001600_create_audit_events.php',
-            '2026_12_23_000100_add_temporary_password_expiry_to_users.php'] as $file) {
-            $this->migrateFile($file);
-        }
         SchoolProfile::create(['name' => 'Synthetic School', 'address' => 'Test', 'phone' => '000', 'principal_name' => 'Synthetic Principal']);
         $this->admin = User::forceCreate(['name' => 'Synthetic Admin', 'username' => 'class.admin', 'password' => 'synthetic-password',
             'role' => 'Admin', 'status' => 'Active', 'must_change_password' => false, 'auth_version' => 1]);
-        $this->migrateFile('2026_12_22_000300_create_rolls_and_enrollments.php');
-        $this->migrateFile('2026_12_22_000400_create_teacher_assignments_and_sequences.php');
         $this->actingAs($this->admin)->withSession(['staff_auth_version' => 1]);
     }
 
@@ -41,7 +35,7 @@ class StudentEnrollmentTest extends AcademicDatabaseTestCase
         [$offering,$cohort] = $this->scope($session);
         DB::table('academic_sessions')->where('id', $session)->update(['status' => $status]);
 
-        return [$student, ['session_id' => $session, 'class_offering_id' => $offering, 'cohort_id' => $cohort, 'starts_on' => '2026-07-02', 'roll_mode' => 'Automatic', 'change_reason' => 'Synthetic initial entry']];
+        return [$student, ['session_id' => $session, 'class_id' => $offering, 'section_label' => $cohort, 'starts_on' => '2026-07-02', 'roll_mode' => 'Automatic', 'change_reason' => 'Synthetic initial entry']];
     }
 
     public function test_pending_entry_reserves_roll_duplicate_is_denied_and_activation_revalidates(): void
@@ -122,9 +116,9 @@ class StudentEnrollmentTest extends AcademicDatabaseTestCase
         $section = DB::table('sections')->insertGetId(['name' => 'A', 'name_normalized' => 'a']);
         $class = DB::table('classes')->insertGetId(['name' => 'Class 10', 'name_normalized' => 'class 10']);
         $offering = DB::table('class_offerings')->insertGetId(['session_id' => $data['session_id'], 'class_id' => $class, 'section_mode' => 'Sectioned']);
-        $cohort = DB::table('cohorts')->insertGetId(['class_offering_id' => $offering, 'section_id' => $section]);
-        $this->postJson('/admin/students/'.$id.'/enrollments', array_replace($data, ['cohort_id' => $cohort]))->assertNotFound();
-        $data = array_replace($data, ['class_offering_id' => $offering, 'cohort_id' => $cohort, 'starts_on' => '2026-07-03']);
+        $cohort = DB::table('cohorts')->insertGetId(['class_id' => $offering, 'section_id' => $section]);
+        $this->postJson('/admin/students/'.$id.'/enrollments', array_replace($data, ['section_label' => $cohort]))->assertNotFound();
+        $data = array_replace($data, ['class_id' => $offering, 'section_label' => $cohort, 'starts_on' => '2026-07-03']);
         $this->post('/admin/students/'.$id.'/enrollments', $data)->assertRedirect();
         $entry = Enrollment::sole();
         $this->postJson('/admin/students/'.$id.'/enrollments/'.$entry->id.'/activate', ['confirmation' => 1])->assertUnprocessable();

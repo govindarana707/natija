@@ -51,7 +51,7 @@ class ResultsTest extends ResultWorkflowTestCase
         $this->assertSame(1, (int) DB::table('exam_classes')->where('id', $this->f['class'])->value('last_run_number'));
         $url = '/admin/results?exam_id='.$this->f['exam'].'&exam_class_id='.$this->f['class'].'&run_id='.$run->id;
         $this->get($url)->assertOk()->assertSee('170.00')->assertSee('3.92')->assertSee('Verify Result Run')->assertDontSee('Publish Preview');
-        $this->get($url.'&cohort_id='.$this->resultCohorts[1])->assertOk()->assertViewHas('merit', fn ($rows) => $rows->pluck('rank_number')->all() === [1, 3]);
+        $this->get($url.'&section_label='.$this->resultCohorts[1])->assertOk()->assertViewHas('merit', fn ($rows) => $rows->pluck('rank_number')->all() === [1, 3]);
         $this->assertDatabaseCount('publications', 0);
     }
 
@@ -96,7 +96,7 @@ class ResultsTest extends ResultWorkflowTestCase
     {
         $this->prepareResultSource();
         $this->openProcessing();
-        $this->postJson('/admin/results/process', $this->resultPayload(['cohort_id' => $this->resultCohorts[0]]))->assertUnprocessable();
+        $this->postJson('/admin/results/process', $this->resultPayload(['section_label' => $this->resultCohorts[0]]))->assertUnprocessable();
         $this->postJson('/admin/results/process', $this->resultPayload(['source_revision' => 999]))->assertConflict();
         $this->postJson('/admin/results/process', $this->resultPayload(['exam_class_id' => 999]))->assertNotFound();
         $this->postJson('/admin/results/process', $this->resultPayload(['rank_number' => 1]))->assertUnprocessable();

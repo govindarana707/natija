@@ -19,7 +19,7 @@ class ExaminationSymbolsTest extends ExaminationWorkflowTestCase
         $exam = DB::table('examinations')->insertGetId($this->examRow($this->f['session'], 'EXM000002', 'Another Exam'));
         $class = DB::table('exam_classes')->insertGetId($this->examClassRow($exam, $this->f['session'], $this->f['offering']) + ['roster_confirmed_by' => $this->admin->id, 'roster_confirmed_at' => now()]);
         $p = ExamParticipant::sole();
-        $other = ExamParticipant::forceCreate(array_replace($p->only(['class_offering_id', 'student_id', 'enrollment_id', 'cohort_id', 'identity_snapshot', 'reason', 'recorded_by']), ['exam_id' => $exam, 'exam_class_id' => $class]));
+        $other = ExamParticipant::forceCreate(array_replace($p->only(['class_id', 'student_id', 'enrollment_id', 'section_label', 'identity_snapshot', 'reason', 'recorded_by']), ['exam_id' => $exam, 'exam_class_id' => $class]));
         $this->post('/admin/examinations/'.$exam.'/classes/'.$class.'/symbols', $this->payload(['expected_revision' => 1, 'participant_id' => $other->id, 'current_symbol_id' => 0, 'mode' => 'Automatic', 'symbol' => null]))->assertRedirect();
         $this->assertDatabaseHas('participant_symbols', ['participant_id' => $other->id, 'symbol' => '2083000002']);
         $this->assertDatabaseHas('identifier_sequences', ['kind' => 'Symbol', 'scope_key' => 'bs:2083', 'next_number' => 3]);

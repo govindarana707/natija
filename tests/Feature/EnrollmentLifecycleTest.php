@@ -2,8 +2,8 @@
 
 namespace Tests\Feature;
 
-use App\Models\ClassOffering;
 use App\Models\Enrollment;
+use App\Models\SchoolClass;
 use App\Models\StudentResult;
 use App\Services\Students\EnrollmentLifecycle;
 use Carbon\CarbonImmutable;
@@ -18,7 +18,6 @@ class EnrollmentLifecycleTest extends PublishedResultTestCase
 {
     private function prepare(): array
     {
-        $this->migrateFile('2026_12_29_000100_create_lifecycle_configuration.php');
         $this->withoutExceptionHandling();
         $run = $this->verifiedRun();
         $this->withExceptionHandling();
@@ -33,9 +32,9 @@ class EnrollmentLifecycleTest extends PublishedResultTestCase
 
     private function transfer(Enrollment $entry): array
     {
-        $target = collect($this->resultCohorts)->first(fn ($id) => $id !== $entry->cohort_id);
+        $target = collect($this->resultCohorts)->first(fn ($id) => $id !== $entry->section_label);
 
-        return ['operation' => 'transfer', 'request_key' => '12345678-0000-4000-8000-000000000001', 'reason' => 'Approved transfer', 'cohort_id' => $target, 'entries' => [['enrollment_id' => $entry->id, 'expected_revision' => 1, 'configuration_revision' => 1, 'roll_mode' => 'Automatic']]];
+        return ['operation' => 'transfer', 'request_key' => '12345678-0000-4000-8000-000000000001', 'reason' => 'Approved transfer', 'section_label' => $target, 'entries' => [['enrollment_id' => $entry->id, 'expected_revision' => 1, 'configuration_revision' => 1, 'roll_mode' => 'Automatic']]];
     }
 
     private function concurrentRetry(array $data): array
@@ -77,7 +76,7 @@ class EnrollmentLifecycleTest extends PublishedResultTestCase
         [$run,$entry,$result] = $this->prepare();
         $data = $this->transfer($entry);
         $service = app(EnrollmentLifecycle::class);
-        $before = $result->participant->only(['enrollment_id', 'cohort_id', 'identity_snapshot']);
+        $before = $result->participant->only(['enrollment_id', 'section_label', 'identity_snapshot']);
         $previewResponse = $this->post('/admin/enrollment-lifecycle/preview', $data)->assertOk();
         $previewToken = $previewResponse->viewData('token');
         $service->execute($this->admin->id, 1, $data, true);
@@ -145,7 +144,7 @@ class EnrollmentLifecycleTest extends PublishedResultTestCase
     public function test_year_end_promotion_bulk_atomicity(): void
     {
         [$run,$first] = $this->prepare();
-        $offering = $first->classOffering;
+        $offering = $first->schoolClass;
         $classId = $offering->class_id;
         $nextClass = DB::table('classes')->insertGetId(['name' => 'Next Class', 'name_normalized' => 'next class']);
         $rules = [['class_id' => $classId, 'next_class_id' => $nextClass, 'is_final_class' => 0], ['class_id' => $nextClass, 'next_class_id' => null, 'is_final_class' => 1]];
@@ -155,11 +154,11 @@ class EnrollmentLifecycleTest extends PublishedResultTestCase
         $nextSession = $this->academicSession('2084');
         DB::table('academic_sessions')->where('id', $nextSession)->update(['starts_on' => '2027-04-14', 'ends_on' => '2028-04-13']);
         $dest = DB::table('class_offerings')->insertGetId(['session_id' => $nextSession, 'class_id' => $nextClass]);
-        $cohort = DB::table('cohorts')->insertGetId(['class_offering_id' => $dest]);
+        $cohort = DB::table('cohorts')->insertGetId(['class_id' => $dest]);
         $this->travelTo(CarbonImmutable::parse('2027-04-14 00:00:00', 'UTC'));
         $passing = StudentResult::where('result_run_id', $run->id)->where('result_status', 'Pass')->with('participant')->get()->take(2);
         $rows = $passing->map(fn ($r) => ['enrollment_id' => $r->participant->enrollment_id, 'expected_revision' => 1, 'configuration_revision' => 3, 'roll_mode' => 'Automatic'])->all();
-        $data = ['operation' => 'promotion', 'request_key' => '12345678-0000-4000-8000-000000000002', 'reason' => 'Explicit bulk promotion', 'cohort_id' => $cohort, 'starts_on' => '2027-04-14', 'entries' => $rows];
+        $data = ['operation' => 'promotion', 'request_key' => '12345678-0000-4000-8000-000000000002', 'reason' => 'Explicit bulk promotion', 'section_label' => $cohort, 'starts_on' => '2027-04-14', 'entries' => $rows];
         $service = app(EnrollmentLifecycle::class);
         $bad = $data;
         $bad['entries'][1]['expected_revision'] = 999;
@@ -184,21 +183,21 @@ class EnrollmentLifecycleTest extends PublishedResultTestCase
     public function test_repetition_completion_and_final_class_graduation_preserve_master_identity(): void
     {
         [$run] = $this->prepare();
-        $offering = ClassOffering::findOrFail($this->f['offering']);
+        $offering = SchoolClass::findOrFail($this->f['offering']);
         $base = ['offering_id' => $offering->id, 'expected_revision' => 1, 'reason' => 'Approved final class', 'confirmed' => 1];
         $this->post('/admin/lifecycle-configuration', $base + ['kind' => 'progression', 'rules' => [['class_id' => $offering->class_id, 'next_class_id' => null, 'is_final_class' => 1]]])->assertRedirect();
         $this->post('/admin/lifecycle-configuration', array_replace($base, ['expected_revision' => 2]) + ['kind' => 'year_end', 'exam_class_ids' => [$this->f['class']], 'final_exam_class_id' => $this->f['class']])->assertRedirect();
         $next = $this->academicSession('2084');
         DB::table('academic_sessions')->where('id', $next)->update(['starts_on' => '2027-04-14', 'ends_on' => '2028-04-13']);
         $dest = DB::table('class_offerings')->insertGetId(['session_id' => $next, 'class_id' => $offering->class_id]);
-        $cohort = DB::table('cohorts')->insertGetId(['class_offering_id' => $dest]);
+        $cohort = DB::table('cohorts')->insertGetId(['class_id' => $dest]);
         $this->travelTo(CarbonImmutable::parse('2027-04-14 00:00:00', 'UTC'));
         $results = StudentResult::where('result_run_id', $run->id)->with('participant')->orderBy('participant_id')->get();
         foreach (['completion', 'graduation', 'repetition'] as $i => $operation) {
             $r = $operation === 'completion' ? $results->firstWhere('result_status', 'NG') : $results->where('result_status', 'Pass')->values()[$i - 1];
             $data = ['operation' => $operation, 'request_key' => '12345678-0000-4000-8000-00000000000'.($i + 3), 'reason' => 'Explicit end-of-year decision', 'entries' => [['enrollment_id' => $r->participant->enrollment_id, 'expected_revision' => 1, 'configuration_revision' => 3, 'roll_mode' => 'Automatic']]];
             if ($operation === 'repetition') {
-                $data += ['cohort_id' => $cohort, 'starts_on' => '2027-04-14'];
+                $data += ['section_label' => $cohort, 'starts_on' => '2027-04-14'];
             }
             $outcome = app(EnrollmentLifecycle::class)->execute($this->admin->id, 1, $data);
             $this->assertSame(['completion' => 'Completed', 'graduation' => 'Graduated', 'repetition' => 'Repeated'][$operation], Enrollment::findOrFail($r->participant->enrollment_id)->status);

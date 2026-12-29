@@ -18,7 +18,7 @@ class ProcessingReadinessTest extends ResultWorkflowTestCase
         $this->assertDatabaseHas('examinations', ['id' => $this->f['exam'], 'status' => 'Marks Entry']);
         $this->assertSame($payload['expected_revision'], $this->examRevision());
         $last = MarksBatch::where('exam_class_id', $this->f['class'])->where('status', 'Submitted')->sole();
-        $this->post('/admin/marks-entry', $this->batchScope($last->exam_subject_id, $last->cohort_id) + ['action' => 'verify', 'submission_id' => $last->current_submission_id, 'reason' => 'Final current source verified', 'confirmed' => 1])->assertRedirect();
+        $this->post('/admin/marks-entry', $this->batchScope($last->exam_subject_id, $last->section_label) + ['action' => 'verify', 'submission_id' => $last->current_submission_id, 'reason' => 'Final current source verified', 'confirmed' => 1])->assertRedirect();
         $this->post($url, $payload)->assertRedirect();
         $this->assertDatabaseHas('examinations', ['id' => $this->f['exam'], 'status' => 'Processing']);
         $this->postJson($url, ['expected_revision' => $this->examRevision(), 'target' => 'Completed', 'reason' => 'Forbidden skip', 'confirmed' => 1])->assertConflict();

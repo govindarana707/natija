@@ -15,10 +15,6 @@ class StudentsTest extends AcademicDatabaseTestCase
     protected function setUp(): void
     {
         parent::setUp();
-        foreach (['2026_12_22_000200_create_academic_scopes_and_curriculum.php', '2026_12_22_001600_create_audit_events.php',
-            '2026_12_23_000100_add_temporary_password_expiry_to_users.php'] as $file) {
-            $this->migrateFile($file);
-        }
         SchoolProfile::create(['name' => 'Synthetic School', 'address' => 'Test', 'phone' => '000', 'principal_name' => 'Synthetic Principal']);
         $this->admin = User::forceCreate(['name' => 'Synthetic Admin', 'username' => 'class.admin', 'password' => 'synthetic-password',
             'role' => 'Admin', 'status' => 'Active', 'must_change_password' => false, 'auth_version' => 1]);
@@ -27,7 +23,6 @@ class StudentsTest extends AcademicDatabaseTestCase
 
     public function test_student_reads_are_projected_paginated_and_admin_only(): void
     {
-        $this->migrateFile('2026_12_22_000300_create_rolls_and_enrollments.php');
         $this->get('/admin/students')->assertOk()->assertSee('No students match this selection.');
         $id = $this->student();
         DB::table('students')->where('id', $id)->update(['photo_path' => 'private/secret.png']);
@@ -47,7 +42,6 @@ class StudentsTest extends AcademicDatabaseTestCase
 
     public function test_pagination_and_enrollment_filters_keep_identity_separate(): void
     {
-        $this->migrateFile('2026_12_22_000300_create_rolls_and_enrollments.php');
         foreach (range(1, 16) as $n) {
             $this->student('ST'.str_pad((string) $n, 6, '0', STR_PAD_LEFT));
         }
@@ -64,7 +58,6 @@ class StudentsTest extends AcademicDatabaseTestCase
 
     public function test_guest_disabled_revoked_and_first_login_requests_cannot_read(): void
     {
-        $this->migrateFile('2026_12_22_000300_create_rolls_and_enrollments.php');
         $this->student();
         $this->admin->auth_version = 2;
         $this->admin->save();

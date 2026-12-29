@@ -20,9 +20,6 @@ class StudentCorrectionTest extends ResultDatabaseTestCase
     protected function setUp(): void
     {
         parent::setUp();
-        foreach (['2026_12_22_001200_create_student_and_subject_results.php', '2026_12_22_001300_create_publications_and_current_pointer.php', '2026_12_22_001400_create_result_access_security.php', '2026_12_22_001600_create_audit_events.php', '2026_12_23_000100_add_temporary_password_expiry_to_users.php'] as $file) {
-            $this->migrateFile($file);
-        }
         SchoolProfile::create(['name' => 'Synthetic School', 'address' => 'Test', 'phone' => '000', 'principal_name' => 'Test Principal']);
         $this->admin = User::forceCreate(['name' => 'Synthetic Admin', 'username' => 'correction.admin', 'password' => 'synthetic-password', 'role' => 'Admin', 'status' => 'Active', 'auth_version' => 1, 'must_change_password' => false]);
         $this->fixture = $this->resultFixture();

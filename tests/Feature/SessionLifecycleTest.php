@@ -17,11 +17,6 @@ class SessionLifecycleTest extends AcademicDatabaseTestCase
     protected function setUp(): void
     {
         parent::setUp();
-        foreach (['2026_12_22_000200_create_academic_scopes_and_curriculum.php', '2026_12_22_000450_create_grading_policies.php',
-            '2026_12_22_000500_create_examination_scopes.php', '2026_12_22_001600_create_audit_events.php',
-            '2026_12_23_000100_add_temporary_password_expiry_to_users.php'] as $file) {
-            $this->migrateFile($file);
-        }
         SchoolProfile::create(['name' => 'Synthetic School', 'address' => 'Test', 'phone' => '000', 'principal_name' => 'Test Principal']);
         $this->admin = User::forceCreate(['name' => 'Synthetic Admin', 'username' => 'test.admin', 'password' => 'synthetic-password',
             'role' => 'Admin', 'status' => 'Active', 'must_change_password' => false, 'auth_version' => 1]);

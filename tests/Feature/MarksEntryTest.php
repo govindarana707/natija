@@ -40,7 +40,7 @@ class MarksEntryTest extends MarksWorkflowTestCase
         $this->postJson($this->marksUrl(), $this->draft(['theory_absent' => true]))->assertUnprocessable();
         $this->postJson($this->marksUrl(), $this->draft([], ['status' => 'Verified']))->assertUnprocessable();
         $this->postJson($this->marksUrl(), $this->draft(['participant_subject_id' => 999]))->assertForbidden();
-        $this->postJson($this->marksUrl(), $this->draft([], ['class_offering_id' => 999]))->assertForbidden();
+        $this->postJson($this->marksUrl(), $this->draft([], ['class_id' => 999]))->assertForbidden();
         $this->postJson($this->marksUrl(), $this->draft([], ['roster_revision' => 999]))->assertConflict();
         $data = $this->draft();
         $data['rows'][] = $data['rows'][0];

@@ -15,7 +15,6 @@ class StaffAuthenticationTest extends CombinedStaffLifecycleTestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $this->migrateFile('2026_12_23_000100_add_temporary_password_expiry_to_users.php');
     }
 
     private function staff(string $role = 'Admin', array $changes = []): User

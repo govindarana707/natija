@@ -21,12 +21,8 @@ class ExaminationsTest extends ExaminationDatabaseTestCase
     {
         parent::setUp();
         $this->withoutVite();
-        $this->migrateFile('2026_12_22_000600_create_exam_configuration_and_schedules.php');
         foreach (['2026_12_22_000700_create_exam_roster_and_symbols.php', '2026_12_22_000800_create_grading_bands.php', '2026_12_22_000900_create_marks_batches_and_entries.php', '2026_12_22_001000_create_marks_submissions_and_snapshots.php', '2026_12_22_001100_create_result_runs.php', '2026_12_22_001200_create_student_and_subject_results.php', '2026_12_22_001300_create_publications_and_current_pointer.php'] as $migration) {
-            $this->migrateFile($migration);
         }
-        $this->migrateFile('2026_12_22_001600_create_audit_events.php');
-        $this->migrateFile('2026_12_23_000100_add_temporary_password_expiry_to_users.php');
         SchoolProfile::create(['name' => 'Synthetic School', 'address' => 'Test', 'phone' => '000', 'principal_name' => 'Synthetic Principal']);
         $this->admin = User::forceCreate(['name' => 'Synthetic Admin', 'username' => 'exam.admin', 'password' => 'synthetic-password', 'role' => 'Admin', 'status' => 'Active', 'must_change_password' => false, 'auth_version' => 1]);
         $this->actingAs($this->admin)->withSession(['staff_auth_version' => 1]);
@@ -35,14 +31,14 @@ class ExaminationsTest extends ExaminationDatabaseTestCase
         $type = DB::table('exam_types')->insertGetId(['name' => 'Terminal', 'name_normalized' => 'terminal']);
         $policy = $this->policy();
         DB::table('grading_policies')->where('id', $policy)->update(['status' => 'Active', 'approved_by' => $this->admin->id, 'approved_at' => now()]);
-        $this->payload = ['name' => 'First Terminal', 'session_id' => $session, 'exam_type_id' => $type, 'starts_on' => '2026-07-01', 'ends_on' => '2026-07-15', 'symbol_bs_year' => 2083, 'class_offering_ids' => [$offering], 'grading_policy_id' => $policy];
+        $this->payload = ['name' => 'First Terminal', 'session_id' => $session, 'exam_type_id' => $type, 'starts_on' => '2026-07-01', 'ends_on' => '2026-07-15', 'symbol_bs_year' => 2083, 'class_ids' => [$offering], 'grading_policy_id' => $policy];
     }
 
     public function test_creation_multi_class_identifier_and_database_listing(): void
     {
         $this->get('/admin/examinations')->assertOk()->assertSee('No examinations match.');
         [$second] = $this->scope($this->payload['session_id'], 'Class 10');
-        $this->payload['class_offering_ids'][] = $second;
+        $this->payload['class_ids'][] = $second;
         $this->post('/admin/examinations', $this->payload)->assertRedirect();
         $exam = Examination::sole();
         $this->assertSame('EXM000001', $exam->code);
@@ -62,12 +58,12 @@ class ExaminationsTest extends ExaminationDatabaseTestCase
 
     public function test_validation_scope_and_policy_fail_closed(): void
     {
-        foreach ([['status' => 'Completed'], ['code' => 'EXM999999'], ['name' => ['bad']], ['ends_on' => '2026-06-01'], ['starts_on' => '2026-02-30'], ['symbol_bs_year' => '2083 BS'], ['class_offering_ids' => [$this->payload['class_offering_ids'][0], $this->payload['class_offering_ids'][0]]]] as $bad) {
+        foreach ([['status' => 'Completed'], ['code' => 'EXM999999'], ['name' => ['bad']], ['ends_on' => '2026-06-01'], ['starts_on' => '2026-02-30'], ['symbol_bs_year' => '2083 BS'], ['class_ids' => [$this->payload['class_ids'][0], $this->payload['class_ids'][0]]]] as $bad) {
             $this->postJson('/admin/examinations', array_replace($this->payload, $bad))->assertUnprocessable();
         }
         $other = $this->academicSession('2084');
         [$wrong] = $this->scope($other, 'Class 11');
-        $this->postJson('/admin/examinations', array_replace($this->payload, ['class_offering_ids' => [$wrong]]))->assertUnprocessable();
+        $this->postJson('/admin/examinations', array_replace($this->payload, ['class_ids' => [$wrong]]))->assertUnprocessable();
         DB::table('grading_policies')->where('id', $this->payload['grading_policy_id'])->update(['approved_by' => null, 'approved_at' => null]);
         $this->postJson('/admin/examinations', $this->payload)->assertUnprocessable();
         $this->assertDatabaseCount('examinations', 0);

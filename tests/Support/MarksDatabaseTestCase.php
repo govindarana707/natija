@@ -13,27 +13,24 @@ abstract class MarksDatabaseTestCase extends ExaminationDatabaseTestCase
     protected function setUp(): void
     {
         parent::setUp();
-        foreach (['2026_12_22_000600_create_exam_configuration_and_schedules.php', '2026_12_22_000700_create_exam_roster_and_symbols.php', self::BANDS, self::DRAFTS] as $file) {
-            $this->migrateFile($file);
-        }
     }
 
     protected function marksFixture(): array
     {
         $f = $this->rosterFixture();
-        $participantSubject = DB::table('participant_subjects')->insertGetId(['participant_id' => $f['participant'], 'exam_class_id' => $f['class'], 'class_offering_id' => $f['offering'], 'cohort_id' => $f['cohort'], 'exam_subject_id' => $f['examSubject']]);
-        $batchRow = ['exam_subject_id' => $f['examSubject'], 'exam_class_id' => $f['class'], 'class_offering_id' => $f['offering'], 'cohort_id' => $f['cohort']];
+        $participantSubject = DB::table('participant_subjects')->insertGetId(['participant_id' => $f['participant'], 'exam_class_id' => $f['class'], 'class_id' => $f['offering'], 'section_label' => $f['cohort'], 'exam_subject_id' => $f['examSubject']]);
+        $batchRow = ['exam_subject_id' => $f['examSubject'], 'exam_class_id' => $f['class'], 'class_id' => $f['offering'], 'section_label' => $f['cohort']];
         $batch = DB::table('marks_batches')->insertGetId($batchRow);
-        $entryRow = ['batch_id' => $batch, 'participant_subject_id' => $participantSubject, 'exam_subject_id' => $f['examSubject'], 'cohort_id' => $f['cohort'], 'created_by' => $f['actor'], 'last_modified_by' => $f['actor']];
+        $entryRow = ['batch_id' => $batch, 'participant_subject_id' => $participantSubject, 'exam_subject_id' => $f['examSubject'], 'class_id' => $f['offering'], 'section_label' => $f['cohort'], 'created_by' => $f['actor'], 'last_modified_by' => $f['actor']];
 
         return $f + compact('participantSubject', 'batchRow', 'batch', 'entryRow');
     }
 
     protected function secondMarksScope(array $f): array
     {
-        $curriculum = $this->subjectOffering($f['offering'], 'SECOND-9', 'Compulsory');
+        $curriculum = $this->subject($f['offering'], 'SECOND-9', 'Compulsory');
         $examSubject = DB::table('exam_subjects')->insertGetId($this->examSubjectRow($f['class'], $f['offering'], $curriculum));
-        $participantSubject = DB::table('participant_subjects')->insertGetId(['participant_id' => $f['participant'], 'exam_class_id' => $f['class'], 'class_offering_id' => $f['offering'], 'cohort_id' => $f['cohort'], 'exam_subject_id' => $examSubject]);
+        $participantSubject = DB::table('participant_subjects')->insertGetId(['participant_id' => $f['participant'], 'exam_class_id' => $f['class'], 'class_id' => $f['offering'], 'section_label' => $f['cohort'], 'exam_subject_id' => $examSubject]);
         $batch = DB::table('marks_batches')->insertGetId(array_replace($f['batchRow'], ['exam_subject_id' => $examSubject]));
         $entry = DB::table('marks_entries')->insertGetId(array_replace($f['entryRow'], ['batch_id' => $batch, 'participant_subject_id' => $participantSubject, 'exam_subject_id' => $examSubject]));
 

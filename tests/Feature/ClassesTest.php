@@ -20,10 +20,6 @@ class ClassesTest extends AcademicDatabaseTestCase
     protected function setUp(): void
     {
         parent::setUp();
-        foreach (['2026_12_22_000200_create_academic_scopes_and_curriculum.php', '2026_12_22_001600_create_audit_events.php',
-            '2026_12_23_000100_add_temporary_password_expiry_to_users.php'] as $file) {
-            $this->migrateFile($file);
-        }
         SchoolProfile::create(['name' => 'Synthetic School', 'address' => 'Test', 'phone' => '000', 'principal_name' => 'Synthetic Principal']);
         $this->admin = User::forceCreate(['name' => 'Synthetic Admin', 'username' => 'class.admin', 'password' => 'synthetic-password',
             'role' => 'Admin', 'status' => 'Active', 'must_change_password' => false, 'auth_version' => 1]);
@@ -67,7 +63,7 @@ class ClassesTest extends AcademicDatabaseTestCase
         $this->assertDatabaseCount('audit_events', 4);
         $session = $this->academicSession();
         $offering = DB::table('class_offerings')->insertGetId(['session_id' => $session, 'class_id' => $class->id, 'section_mode' => 'Sectioned']);
-        DB::table('cohorts')->insert(['class_offering_id' => $offering, 'section_id' => $section->id]);
+        DB::table('cohorts')->insert(['class_id' => $offering, 'section_id' => $section->id]);
         $this->patchJson("/admin/academic-masters/class/{$class->id}", ['name' => 'Rewritten'])->assertForbidden();
         $this->patchJson("/admin/academic-masters/section/{$section->id}", ['name' => 'Rewritten'])->assertForbidden();
         $this->get('/admin/classes?session_id='.$session)->assertOk()->assertSee('1 matching / 1 classes')->assertSee('Read-only');

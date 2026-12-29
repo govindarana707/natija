@@ -50,11 +50,7 @@ abstract class AcademicDatabaseTestCase extends TestCase
 
     protected function initializeFoundation(): void
     {
-        foreach (glob(database_path('migrations/0001_*.php')) as $path) {
-            $migration = require $path;
-            $migration->up();
-        }
-        $this->migrateFile('2026_12_22_000100_create_identity_and_academic_foundation.php');
+        $this->assertSame(0, Artisan::call('migrate', ['--database' => 'academic_testing', '--force' => true]), Artisan::output());
     }
 
     protected function tearDown(): void
@@ -103,11 +99,9 @@ abstract class AcademicDatabaseTestCase extends TestCase
 
     protected function scope(int $session, string $name = 'Class 9', string $mode = 'Sectionless'): array
     {
-        $class = DB::table('classes')->insertGetId(['name' => $name, 'name_normalized' => strtolower($name)]);
-        $offering = DB::table('class_offerings')->insertGetId(['session_id' => $session, 'class_id' => $class, 'section_mode' => $mode]);
-        $cohort = DB::table('cohorts')->insertGetId(['class_offering_id' => $offering]);
+        $class = DB::table('classes')->insertGetId(['session_id' => $session, 'name' => $name, 'name_normalized' => strtolower($name), 'section_mode' => $mode]);
 
-        return [$offering, $cohort, $class];
+        return [$class, $mode === 'Sectionless' ? '' : 'A', $class];
     }
 
     protected function actor(): int
@@ -120,20 +114,18 @@ abstract class AcademicDatabaseTestCase extends TestCase
         return DB::table('students')->insertGetId(['student_code' => $code, 'full_name' => 'Synthetic Student', 'dob' => '2010-01-01', 'gender' => 'Test label', 'admission_date' => '2025-01-01', 'guardian_name' => 'Synthetic Guardian', 'guardian_contact' => '0000000000', 'address' => 'Test Address']);
     }
 
-    protected function subjectOffering(int $offering, string $code = 'MATH-9', string $kind = 'Optional'): int
+    protected function subject(int $class, string $code = 'MATH-9', string $kind = 'Compulsory'): int
     {
-        $subject = DB::table('subjects')->insertGetId(['code' => $code, 'name' => 'Synthetic Subject']);
-
-        return DB::table('subject_offerings')->insertGetId(['class_offering_id' => $offering, 'subject_id' => $subject, 'requirement_kind' => $kind, 'credit_hours' => '4.00']);
+        return DB::table('subjects')->insertGetId(['code' => $code, 'name' => 'Synthetic Subject']);
     }
 
-    protected function rollRow(int $cohort, int $student, int $actor, string $number = '1'): array
+    protected function rollRow(int $class, string $cohort, int $student, int $actor, string $number = '1'): array
     {
-        return ['cohort_id' => $cohort, 'student_id' => $student, 'roll_number' => $number, 'allocation_mode' => 'Manual', 'allocated_by' => $actor, 'allocated_at' => '2026-04-15 01:00:00.123456'];
+        return ['class_id' => $class, 'section_label' => $cohort, 'student_id' => $student, 'roll_number' => $number, 'allocation_mode' => 'Manual', 'allocated_by' => $actor, 'allocated_at' => '2026-04-15 01:00:00.123456'];
     }
 
-    protected function enrollmentRow(int $session, int $offering, int $cohort, int $student, int $actor): array
+    protected function enrollmentRow(int $session, int $offering, string $cohort, int $student, int $actor): array
     {
-        return ['student_id' => $student, 'session_id' => $session, 'class_offering_id' => $offering, 'cohort_id' => $cohort, 'starts_on' => '2026-04-15', 'change_reason' => 'Synthetic confirmed entry', 'confirmed_by' => $actor, 'confirmed_at' => '2026-04-15 01:00:00.123456'];
+        return ['student_id' => $student, 'session_id' => $session, 'class_id' => $offering, 'section_label' => $cohort, 'starts_on' => '2026-04-15', 'change_reason' => 'Synthetic confirmed entry', 'confirmed_by' => $actor, 'confirmed_at' => '2026-04-15 01:00:00.123456'];
     }
 }

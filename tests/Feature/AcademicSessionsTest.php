@@ -20,8 +20,6 @@ class AcademicSessionsTest extends AcademicDatabaseTestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $this->migrateFile('2026_12_23_000100_add_temporary_password_expiry_to_users.php');
-        $this->migrateFile('2026_12_22_001600_create_audit_events.php');
         SchoolProfile::create(['name' => 'Synthetic School', 'address' => 'Test', 'phone' => '0000', 'principal_name' => 'Synthetic Principal']);
     }
 

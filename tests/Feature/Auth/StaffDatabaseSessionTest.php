@@ -12,9 +12,6 @@ class StaffDatabaseSessionTest extends SecurityDatabaseTestCase
 {
     public function test_database_handler_persists_login_epoch_and_removes_the_rotated_session(): void
     {
-        $this->migrateFile(self::ACCESS);
-        $this->migrateFile('2026_12_23_000100_add_temporary_password_expiry_to_users.php');
-        $this->migrateFile('2026_12_22_001600_create_audit_events.php');
         Http::preventStrayRequests();
         Http::fake(['api.pwnedpasswords.com/range/*' => Http::response(str_repeat('0', 35).':0')]);
         config(['session.driver' => 'database', 'session.connection' => 'academic_testing']);

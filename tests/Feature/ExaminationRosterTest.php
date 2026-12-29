@@ -33,12 +33,12 @@ class ExaminationRosterTest extends ExaminationWorkflowTestCase
 
     public function test_missing_optional_confirmation_and_history_fail_closed_but_valid_choices_work(): void
     {
-        $optional = $this->subjectOffering($this->f['offering'], 'OPT-9', 'Optional');
+        $optional = $this->subject($this->f['offering'], 'OPT-9', 'Optional');
         $examOptional = DB::table('exam_subjects')->insertGetId($this->examSubjectRow($this->f['class'], $this->f['offering'], $optional, 'Optional'));
         $this->post($this->workflowUrl(), $this->rosterPayload())->assertRedirect();
         $this->postJson($this->workflowUrl(), $this->rosterPayload('finalize'))->assertUnprocessable();
         $this->assertDatabaseCount('participant_subjects', 0);
-        DB::table('enrollment_subject_choices')->insert(['enrollment_id' => $this->f['enrollment'], 'class_offering_id' => $this->f['offering'], 'subject_offering_id' => $optional, 'selected_at' => '2026-06-01', 'selected_by' => $this->admin->id]);
+        DB::table('enrollment_subject_choices')->insert(['enrollment_id' => $this->f['enrollment'], 'class_id' => $this->f['offering'], 'subject_id' => $optional, 'selected_at' => '2026-06-01', 'selected_by' => $this->admin->id]);
         $this->post($this->workflowUrl(), $this->rosterPayload('finalize'))->assertRedirect();
         $this->assertDatabaseHas('participant_subjects', ['exam_subject_id' => $examOptional, 'is_applicable' => 1]);
     }

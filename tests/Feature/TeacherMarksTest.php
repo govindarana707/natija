@@ -27,7 +27,7 @@ class TeacherMarksTest extends MarksWorkflowTestCase
     public function test_teacher_live_scope_private_projection_navigation_and_original_authorship(): void
     {
         [$user,$assignment] = $this->assignedTeacher();
-        $response = $this->get($this->selectedMarksUrl(true))->assertOk()->assertSee('Save Draft')->assertSee('Absent (Theory)')->assertSee('Roll No.')->assertDontSee('2010-01-01')->assertDontSee('Synthetic Guardian')->assertDontSee('Import Marks')->assertSee('<a class="dropdown-item" href="'.route('teacher.profile').'">Account settings</a>', false)->assertDontSee('data-preview-title="Account settings"', false);
+        $response = $this->get($this->selectedMarksUrl(true))->assertOk()->assertSee('Save Draft')->assertSee('Absent (Theory)')->assertSee('Roll No.')->assertDontSee('2010-01-01')->assertDontSee('Synthetic Guardian')->assertSee('Import Marks')->assertSee('<a class="dropdown-item" href="'.route('teacher.profile').'">Account settings</a>', false)->assertDontSee('data-preview-title="Account settings"', false);
         $this->assertStringNotContainsString('/admin/', $response->getContent());
         $this->assertMatchesRegularExpression('/href="[^" ]*\/teacher\/marks-entry"[^>]*aria-current="page"/', $response->getContent());
         $this->post($this->marksUrl(true), $this->draft(['theory_mark' => '10.00']))->assertRedirect();
@@ -43,7 +43,8 @@ class TeacherMarksTest extends MarksWorkflowTestCase
         [$user,$assignment] = $this->assignedTeacher();
         $this->get('/admin/marks-entry')->assertForbidden();
         $this->postJson('/admin/marks-entry', $this->draft())->assertForbidden();
-        $this->postJson($this->marksUrl(true), $this->draft([], ['cohort_id' => 999]))->assertForbidden();
+        $this->postJson($this->marksUrl(true), $this->draft([], ['section_label' => 'B']))->assertForbidden();
+        $this->postJson($this->marksUrl(true), $this->draft([], ['section_label' => 999]))->assertUnprocessable();
         DB::table('teacher_assignments')->where('id', $assignment->id)->update(['status' => 'Ended', 'ends_at' => now()->subMinute()]);
         $this->get($this->selectedMarksUrl(true))->assertForbidden();
         $this->postJson($this->marksUrl(true), $this->draft())->assertForbidden();

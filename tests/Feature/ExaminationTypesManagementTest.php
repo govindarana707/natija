@@ -18,8 +18,6 @@ class ExaminationTypesManagementTest extends ExaminationDatabaseTestCase
     {
         parent::setUp();
         $this->withoutVite();
-        $this->migrateFile('2026_12_22_001600_create_audit_events.php');
-        $this->migrateFile('2026_12_23_000100_add_temporary_password_expiry_to_users.php');
         SchoolProfile::create(['name' => 'Synthetic School', 'address' => 'Test', 'phone' => '000', 'principal_name' => 'Synthetic Principal']);
         $this->admin = User::forceCreate(['name' => 'Synthetic Admin', 'username' => 'exam.admin', 'password' => 'synthetic-password', 'role' => 'Admin', 'status' => 'Active', 'must_change_password' => false, 'auth_version' => 1]);
         $this->actingAs($this->admin)->withSession(['staff_auth_version' => 1]);

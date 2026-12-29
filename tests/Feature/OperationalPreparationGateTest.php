@@ -39,7 +39,7 @@ class OperationalPreparationGateTest extends ExaminationWorkflowTestCase
             DB::table('enrollments')->insert($this->enrollmentRow($this->f['session'], $this->f['offering'], $this->f['cohort'], $id, $this->admin->id) + ['status' => 'Active']);
         }
         foreach (range(2, 5) as $number) {
-            $subject = $this->subjectOffering($this->f['offering'], 'EXTRA-'.$number, 'Compulsory');
+            $subject = $this->subject($this->f['offering'], 'EXTRA-'.$number, 'Compulsory');
             DB::table('exam_subjects')->insert($this->examSubjectRow($this->f['class'], $this->f['offering'], $subject));
         }
         $this->finalizeRoster();

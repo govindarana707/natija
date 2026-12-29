@@ -11,8 +11,6 @@ abstract class SecurityDatabaseTestCase extends ResultDatabaseTestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $this->migrateFile('2026_12_22_001200_create_student_and_subject_results.php');
-        $this->migrateFile('2026_12_22_001300_create_publications_and_current_pointer.php');
     }
 
     protected function securityFixture(): array

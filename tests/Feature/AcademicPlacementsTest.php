@@ -3,7 +3,6 @@
 namespace Tests\Feature;
 
 use App\Models\AcademicSession;
-use App\Models\ClassOffering;
 use App\Models\Cohort;
 use App\Models\SchoolClass;
 use App\Models\SchoolProfile;
@@ -27,9 +26,6 @@ class AcademicPlacementsTest extends AcademicDatabaseTestCase
     protected function setUp(): void
     {
         parent::setUp();
-        foreach (['2026_12_22_000200_create_academic_scopes_and_curriculum.php', '2026_12_22_001600_create_audit_events.php', '2026_12_23_000100_add_temporary_password_expiry_to_users.php'] as $file) {
-            $this->migrateFile($file);
-        }
         SchoolProfile::create(['name' => 'Synthetic School', 'address' => 'Test', 'phone' => '000', 'principal_name' => 'Test Principal']);
         $this->admin = User::forceCreate(['name' => 'Synthetic Admin', 'username' => 'scope.admin', 'password' => 'synthetic-password', 'role' => 'Admin', 'status' => 'Active', 'must_change_password' => false, 'auth_version' => 1]);
         $this->actingAs($this->admin)->withSession(['staff_auth_version' => 1]);
@@ -46,15 +42,15 @@ class AcademicPlacementsTest extends AcademicDatabaseTestCase
     public function test_explicit_sectionless_scope_is_atomic_unique_and_has_no_fake_section(): void
     {
         $this->post('/admin/class-offerings', $this->offering('Sectionless'))->assertRedirect();
-        $offering = ClassOffering::sole();
+        $offering = SchoolClass::sole();
         $cohort = Cohort::sole();
         $this->assertNull($cohort->section_id);
         $this->assertSame(0, $cohort->section_key);
-        $this->assertSame($offering->id, $cohort->class_offering_id);
+        $this->assertSame($offering->id, $cohort->class_id);
         $this->assertDatabaseCount('sections', 1);
         $this->assertDatabaseCount('audit_events', 2);
         $this->postJson('/admin/class-offerings', $this->offering('Sectionless'))->assertUnprocessable();
-        $this->postJson("/admin/class-offerings/{$offering->id}/cohorts", ['session_id' => $this->session->id, 'section_id' => null])->assertUnprocessable();
+        $this->postJson("/admin/class-offerings/{$offering->id}/cohorts", ['session_id' => $this->session->id])->assertUnprocessable();
         $this->postJson("/admin/class-offerings/{$offering->id}/cohorts", ['session_id' => $this->session->id, 'section_id' => $this->section->id])->assertUnprocessable();
         $this->assertDatabaseCount('cohorts', 1);
         $this->assertDatabaseCount('audit_events', 2);
@@ -64,7 +60,7 @@ class AcademicPlacementsTest extends AcademicDatabaseTestCase
     public function test_sectioned_cohorts_validate_parent_scope_and_reject_mixed_modes_and_history_reuse(): void
     {
         $this->post('/admin/class-offerings', $this->offering())->assertRedirect();
-        $offering = ClassOffering::sole();
+        $offering = SchoolClass::sole();
         $body = ['session_id' => $this->session->id, 'section_id' => $this->section->id];
         $this->postJson("/admin/class-offerings/{$offering->id}/cohorts", array_replace($body, ['section_id' => null]))->assertUnprocessable();
         $this->postJson("/admin/class-offerings/{$offering->id}/cohorts", array_replace($body, ['section_id' => 0]))->assertUnprocessable();
@@ -101,7 +97,7 @@ class AcademicPlacementsTest extends AcademicDatabaseTestCase
         $this->admin->role = 'Teacher';
         $this->admin->save();
         $this->postJson('/admin/class-offerings', $this->offering())->assertForbidden();
-        $this->postJson('/admin/class-offerings/999/cohorts', ['session_id' => $this->session->id, 'section_id' => null])->assertForbidden();
+        $this->postJson('/admin/class-offerings/999/cohorts', ['session_id' => $this->session->id])->assertForbidden();
         $this->assertDatabaseCount('class_offerings', 0);
         $this->assertDatabaseCount('cohorts', 0);
         $this->assertDatabaseCount('audit_events', 0);

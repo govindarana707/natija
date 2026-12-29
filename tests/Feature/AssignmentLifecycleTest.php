@@ -17,7 +17,7 @@ class AssignmentLifecycleTest extends TeacherManagementTestCase
         DB::table('academic_sessions')->where('id', $session)->update(['status' => 'Active']);
         [$offering,$cohort] = $this->scope($session);
 
-        return TeacherAssignment::forceCreate(['teacher_user_id' => $this->officialTeacher()->id, 'class_offering_id' => $offering, 'cohort_id' => $cohort, 'subject_offering_id' => $this->subjectOffering($offering), 'status' => 'Planned', 'starts_at' => '2026-05-01', 'ends_at' => '2026-06-01', 'reason' => 'Original reason', 'assigned_by' => $this->admin->id]);
+        return TeacherAssignment::forceCreate(['teacher_user_id' => $this->officialTeacher()->id, 'class_id' => $offering, 'section_label' => $cohort, 'subject_id' => $this->subject($offering), 'status' => 'Planned', 'starts_at' => '2026-05-01', 'ends_at' => '2026-06-01', 'reason' => 'Original reason', 'assigned_by' => $this->admin->id]);
     }
 
     private function payload(TeacherAssignment $row, string $action = 'activate'): array
@@ -45,15 +45,15 @@ class AssignmentLifecycleTest extends TeacherManagementTestCase
         $row = $this->assignment();
         $url = '/admin/teacher-assignments/'.$row->id.'/lifecycle';
         $this->postJson($url, array_replace($this->payload($row), ['expected_updated_at' => '2026-01-01 00:00:00.000000']))->assertConflict();
-        DB::table('cohorts')->where('id', $row->cohort_id)->update(['status' => 'Closed']);
+        DB::table('cohorts')->where('id', $row->section_label)->update(['status' => 'Closed']);
         $this->postJson($url, $this->payload($row))->assertUnprocessable();
-        DB::table('cohorts')->where('id', $row->cohort_id)->update(['status' => 'Active']);
+        DB::table('cohorts')->where('id', $row->section_label)->update(['status' => 'Active']);
         $row->ends_at = '2026-05-14';
         $row->save();
         $this->postJson($url, $this->payload($row))->assertUnprocessable();
         $row->ends_at = '2026-06-01';
         $row->save();
-        TeacherAssignment::forceCreate(array_merge($row->only(['teacher_user_id', 'class_offering_id', 'cohort_id', 'subject_offering_id', 'starts_at', 'ends_at', 'reason', 'assigned_by']), ['status' => 'Planned']));
+        TeacherAssignment::forceCreate(array_merge($row->only(['teacher_user_id', 'class_id', 'section_label', 'subject_id', 'starts_at', 'ends_at', 'reason', 'assigned_by']), ['status' => 'Planned']));
         $this->postJson($url, $this->payload($row))->assertUnprocessable();
         CombinedTeacherFixtures::asTeacher($this->admin);
         $this->postJson($url, $this->payload($row))->assertForbidden();

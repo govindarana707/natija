@@ -52,7 +52,7 @@ class AdminDashboardTest extends PublishedResultTestCase
         $this->assertSame(75, $row['percent']);
         $this->assertStringContainsString('verification', implode(' ', array_column($data['pendingWork'], 'label')));
         $batch = MarksBatch::where('status', 'Submitted')->sole();
-        $this->post('/admin/marks-entry', $this->batchScope($batch->exam_subject_id, $batch->cohort_id) + ['action' => 'verify', 'submission_id' => $batch->current_submission_id, 'reason' => 'Separate verification', 'confirmed' => 1])->assertRedirect();
+        $this->post('/admin/marks-entry', $this->batchScope($batch->exam_subject_id, $batch->section_label) + ['action' => 'verify', 'submission_id' => $batch->current_submission_id, 'reason' => 'Separate verification', 'confirmed' => 1])->assertRedirect();
         $this->openProcessing();
         $this->post('/admin/results/process', $this->resultPayload())->assertRedirect();
         $run = ResultRun::sole();
@@ -75,7 +75,7 @@ class AdminDashboardTest extends PublishedResultTestCase
         $this->prepareResultSource(false);
         DB::table('academic_sessions')->where('id', $this->f['session'])->update(['status' => 'Active']);
         $batch = MarksBatch::where('status', 'Submitted')->sole();
-        $this->post('/admin/marks-entry', $this->batchScope($batch->exam_subject_id, $batch->cohort_id) + ['action' => 'return', 'submission_id' => $batch->current_submission_id, 'reason' => 'Review requires correction', 'confirmed' => 1])->assertRedirect();
+        $this->post('/admin/marks-entry', $this->batchScope($batch->exam_subject_id, $batch->section_label) + ['action' => 'return', 'submission_id' => $batch->current_submission_id, 'reason' => 'Review requires correction', 'confirmed' => 1])->assertRedirect();
         $returned = app(AdminDashboard::class)->read($this->admin);
         $row = collect($returned['examinations'])->firstWhere('name', 'Result Test Examination');
         $this->assertSame('Returned', $row['marksStatus']);
@@ -85,7 +85,7 @@ class AdminDashboardTest extends PublishedResultTestCase
         $this->assertNotNull($task);
         $this->assertStringStartsWith(route('admin.marks-entry'), $task['url']);
         $entry = $batch->entries()->firstOrFail();
-        $this->post('/admin/marks-entry', $this->batchScope($batch->exam_subject_id, $batch->cohort_id) + ['action' => 'save', 'rows' => [['participant_subject_id' => $entry->participant_subject_id, 'expected_revision' => $entry->revision, 'theory_mark' => '88.00', 'practical_mark' => null, 'theory_absent' => false, 'practical_absent' => false]]])->assertRedirect();
+        $this->post('/admin/marks-entry', $this->batchScope($batch->exam_subject_id, $batch->section_label) + ['action' => 'save', 'rows' => [['participant_subject_id' => $entry->participant_subject_id, 'expected_revision' => $entry->revision, 'theory_mark' => '88.00', 'practical_mark' => null, 'theory_absent' => false, 'practical_absent' => false]]])->assertRedirect();
         $draft = app(AdminDashboard::class)->read($this->admin);
         $this->assertSame('Draft', collect($draft['examinations'])->firstWhere('name', 'Result Test Examination')['marksStatus']);
     }

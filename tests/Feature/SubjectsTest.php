@@ -3,12 +3,10 @@
 namespace Tests\Feature;
 
 use App\Models\AcademicSession;
-use App\Models\ClassOffering;
 use App\Models\SchoolClass;
 use App\Models\SchoolProfile;
 use App\Models\Section;
 use App\Models\Subject;
-use App\Models\SubjectOffering;
 use App\Models\User;
 use Tests\Support\AcademicDatabaseTestCase;
 
@@ -19,10 +17,6 @@ class SubjectsTest extends AcademicDatabaseTestCase
     protected function setUp(): void
     {
         parent::setUp();
-        foreach (['2026_12_22_000200_create_academic_scopes_and_curriculum.php', '2026_12_22_001600_create_audit_events.php',
-            '2026_12_23_000100_add_temporary_password_expiry_to_users.php'] as $file) {
-            $this->migrateFile($file);
-        }
         SchoolProfile::create(['name' => 'Synthetic School', 'address' => 'Test', 'phone' => '000', 'principal_name' => 'Synthetic Principal']);
         $this->admin = User::forceCreate(['name' => 'Synthetic Admin', 'username' => 'class.admin', 'password' => 'synthetic-password',
             'role' => 'Admin', 'status' => 'Active', 'must_change_password' => false, 'auth_version' => 1]);
@@ -40,7 +34,7 @@ class SubjectsTest extends AcademicDatabaseTestCase
         $this->postJson('/admin/academic-masters/subject', ['name' => 'Bad', 'code' => 'BAD', 'is_active' => false])->assertUnprocessable();
         $session = $this->academicSession();
         [$offering] = $this->scope($session);
-        SubjectOffering::create(['class_offering_id' => $offering, 'subject_id' => $subject->id, 'requirement_kind' => 'Compulsory', 'credit_hours' => '4.00']);
+        Subject::create(['class_id' => $offering, 'subject_id' => $subject->id, 'requirement_kind' => 'Compulsory', 'credit_hours' => '4.00']);
         $this->patchJson('/admin/academic-masters/subject/'.$subject->id, ['name' => 'Changed', 'code' => 'NEW'])->assertForbidden();
         $this->admin->role = 'Teacher';
         $this->admin->save();
@@ -55,7 +49,7 @@ class SubjectsTest extends AcademicDatabaseTestCase
         $subject = Subject::create(['name' => 'Science', 'code' => 'SCI']);
         $session = $this->academicSession();
         [$offering] = $this->scope($session);
-        $data = ['subject_id' => $subject->id, 'session_id' => $session, 'class_offering_id' => $offering, 'requirement_kind' => 'Optional', 'credit_hours' => '4.25'];
+        $data = ['subject_id' => $subject->id, 'session_id' => $session, 'class_id' => $offering, 'requirement_kind' => 'Optional', 'credit_hours' => '4.25'];
         $this->post('/admin/subject-offerings', $data)->assertRedirect();
         $this->assertDatabaseHas('subject_offerings', ['credit_hours' => '4.25', 'requirement_kind' => 'Optional']);
         $this->postJson('/admin/subject-offerings', $data)->assertUnprocessable();
@@ -81,11 +75,11 @@ class SubjectsTest extends AcademicDatabaseTestCase
         $class = SchoolClass::sole();
         $section = Section::sole();
         $this->post('/admin/class-offerings', ['session_id' => $session->id, 'class_id' => $class->id, 'section_mode' => 'Sectioned'])->assertRedirect();
-        $offering = ClassOffering::sole();
+        $offering = SchoolClass::sole();
         $this->post('/admin/class-offerings/'.$offering->id.'/cohorts', ['session_id' => $session->id, 'section_id' => $section->id])->assertRedirect();
         $this->post('/admin/academic-masters/subject', ['name' => 'Science', 'code' => 'SCI'])->assertRedirect();
         $subject = Subject::sole();
-        $this->post('/admin/subject-offerings', ['session_id' => $session->id, 'class_offering_id' => $offering->id, 'subject_id' => $subject->id, 'requirement_kind' => 'Compulsory', 'credit_hours' => '4.00'])->assertRedirect();
+        $this->post('/admin/subject-offerings', ['session_id' => $session->id, 'class_id' => $offering->id, 'subject_id' => $subject->id, 'requirement_kind' => 'Compulsory', 'credit_hours' => '4.00'])->assertRedirect();
         $this->patchJson('/admin/academic-sessions/'.$session->id, ['label' => 'Changed', 'starts_on' => '2026-04-14', 'ends_on' => '2027-04-13'])->assertUnprocessable();
         $this->patchJson('/admin/academic-masters/subject/'.$subject->id, ['name' => 'Changed', 'code' => 'NEW'])->assertForbidden();
         $this->get('/admin/subjects?session_id='.$session->id.'&class_id='.$class->id)->assertOk()->assertSee('4.00');
@@ -96,6 +90,6 @@ class SubjectsTest extends AcademicDatabaseTestCase
     {
         $this->postJson('/admin/academic-masters/subject', ['name' => 'Expansion', 'code' => str_repeat("\u{00df}", 30)])->assertUnprocessable();
         $this->assertDatabaseCount('subjects', 0);
-        $this->assertDatabaseCount('audit_events',0);
+        $this->assertDatabaseCount('audit_events', 0);
     }
 }

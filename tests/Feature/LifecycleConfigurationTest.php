@@ -11,7 +11,6 @@ class LifecycleConfigurationTest extends ExaminationWorkflowTestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $this->migrateFile('2026_12_29_000100_create_lifecycle_configuration.php');
     }
 
     private function payload(string $kind): array

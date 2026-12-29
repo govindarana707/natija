@@ -15,7 +15,7 @@ class ExaminationSchedulingTest extends ExaminationWorkflowTestCase
 {
     private function payload(array $changes = []): array
     {
-        return array_replace(['expected_revision' => (int) DB::table('examinations')->where('id', $this->f['exam'])->value('revision'), 'schedule_revision' => 0, 'exam_subject_id' => $this->f['examSubject'], 'starts_at' => '2026-07-01T10:00:00', 'ends_at' => '2026-07-01T11:00:00', 'location' => 'Synthetic hall', 'reason' => 'Approved schedule', 'confirmed' => 1], $changes);
+        return array_replace(['expected_revision' => (int) DB::table('examinations')->where('id', $this->f['exam'])->value('revision'), 'schedule_revision' => (int) DB::table('exam_schedules')->where('exam_subject_id', $this->f['examSubject'])->value('revision'), 'exam_subject_id' => $this->f['examSubject'], 'starts_at' => '2026-07-01T10:00:00', 'ends_at' => '2026-07-01T11:00:00', 'location' => 'Synthetic hall', 'reason' => 'Approved schedule', 'confirmed' => 1], $changes);
     }
 
     public function test_kathmandu_schedule_conversion_and_shared_student_conflicts(): void
@@ -24,14 +24,14 @@ class ExaminationSchedulingTest extends ExaminationWorkflowTestCase
         $exam = DB::table('examinations')->insertGetId($this->examRow($this->f['session'], 'EXM000002', 'Second Exam'));
         $class = DB::table('exam_classes')->insertGetId($this->examClassRow($exam, $this->f['session'], $this->f['offering']) + ['roster_confirmed_by' => $this->admin->id, 'roster_confirmed_at' => now()]);
         $subject = DB::table('exam_subjects')->insertGetId($this->examSubjectRow($class, $this->f['offering'], $this->f['subject']));
-        $p = ExamParticipant::forceCreate(['exam_class_id' => $class, 'class_offering_id' => $this->f['offering'], 'exam_id' => $exam, 'student_id' => $this->f['student'], 'enrollment_id' => $this->f['enrollment'], 'cohort_id' => $this->f['cohort'], 'reason' => 'Synthetic roster', 'identity_snapshot' => ['student_code' => 'ST000001', 'full_name' => 'Synthetic Student'], 'recorded_by' => $this->admin->id]);
-        ParticipantSubject::forceCreate(['participant_id' => $p->id, 'exam_class_id' => $class, 'class_offering_id' => $this->f['offering'], 'cohort_id' => $this->f['cohort'], 'exam_subject_id' => $subject]);
+        $p = ExamParticipant::forceCreate(['exam_class_id' => $class, 'class_id' => $this->f['offering'], 'exam_id' => $exam, 'student_id' => $this->f['student'], 'enrollment_id' => $this->f['enrollment'], 'section_label' => $this->f['cohort'], 'reason' => 'Synthetic roster', 'identity_snapshot' => ['student_code' => 'ST000001', 'full_name' => 'Synthetic Student'], 'recorded_by' => $this->admin->id]);
+        ParticipantSubject::forceCreate(['participant_id' => $p->id, 'exam_class_id' => $class, 'class_id' => $this->f['offering'], 'section_label' => $this->f['cohort'], 'exam_subject_id' => $subject]);
         DB::table('exam_schedules')->insert(['exam_subject_id' => $subject, 'starts_at' => '2026-07-01 04:15:00', 'ends_at' => '2026-07-01 05:15:00']);
         $this->postJson($this->workflowUrl('schedule'), $this->payload())->assertUnprocessable();
         $this->post($this->workflowUrl('schedule'), $this->payload(['starts_at' => '2026-07-01T09:00:00', 'ends_at' => '2026-07-01T10:00:00']))->assertRedirect();
         $this->assertDatabaseHas('exam_schedules', ['exam_subject_id' => $this->f['examSubject'], 'starts_at' => '2026-07-01 03:15:00', 'ends_at' => '2026-07-01 04:15:00', 'location' => 'Synthetic hall']);
         $this->get($this->workflowUrl('workflow'))->assertOk()->assertSee('09:00:00');
-        $this->assertSame('Approved schedule', AuditEvent::where('action', 'exam.schedule_saved')->sole()->after_data['reason']);
+        $this->assertSame('Approved schedule', AuditEvent::where('action', 'exam.schedule_saved')->latest('id')->firstOrFail()->after_data['reason']);
     }
 
     public function test_student_lock_serializes_conflict_sensitive_mutations(): void
@@ -50,7 +50,7 @@ class ExaminationSchedulingTest extends ExaminationWorkflowTestCase
         } finally {
             $pdo->rollBack();
         }
-        $this->assertDatabaseCount('exam_schedules', 0);
+        $this->assertDatabaseCount('exam_schedules', 1);
         $this->post($this->workflowUrl('schedule'), $this->payload())->assertRedirect();
     }
 
@@ -64,7 +64,7 @@ class ExaminationSchedulingTest extends ExaminationWorkflowTestCase
         $this->postJson($this->workflowUrl('schedule'), $this->payload(['expected_revision' => 999]))->assertConflict();
         DB::unprepared("CREATE TRIGGER reject_schedule_audit BEFORE INSERT ON audit_events FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Synthetic schedule audit failure'");
         $this->postJson($this->workflowUrl('schedule'), $this->payload())->assertStatus(500);
-        $this->assertDatabaseCount('exam_schedules', 0);
+        $this->assertDatabaseCount('exam_schedules', 1);
         CombinedTeacherFixtures::asTeacher($this->admin);
         $this->postJson($this->workflowUrl('schedule'), $this->payload())->assertForbidden();
     }

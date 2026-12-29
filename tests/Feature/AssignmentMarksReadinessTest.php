@@ -72,13 +72,13 @@ class AssignmentMarksReadinessTest extends MarksWorkflowTestCase
         [$user,$row] = $this->fixture();
         $this->post($this->marksUrl(true), $this->draft(['practical_mark' => '10.00']))->assertRedirect();
         $this->post($this->marksUrl(true), $this->marksScope() + ['action' => 'submit', 'confirmed' => 1])->assertRedirect();
-        $other = $this->subjectOffering($this->f['offering'], 'OTHER', 'Compulsory');
+        $other = $this->subject($this->f['offering'], 'OTHER', 'Compulsory');
         $subject = DB::table('exam_subjects')->insertGetId($this->examSubjectRow($this->f['class'], $this->f['offering'], $other));
-        MarksBatch::forceCreate(['exam_subject_id' => $subject, 'exam_class_id' => $this->f['class'], 'class_offering_id' => $this->f['offering'], 'cohort_id' => $this->f['cohort'], 'status' => 'Pending']);
+        MarksBatch::forceCreate(['exam_subject_id' => $subject, 'exam_class_id' => $this->f['class'], 'class_id' => $this->f['offering'], 'section_label' => $this->f['cohort'], 'status' => 'Pending']);
         $this->admin();
         $this->post($this->url($row), $this->data($row))->assertRedirect();
         $this->assertDatabaseHas('marks_batches', ['exam_subject_id' => $subject, 'status' => 'Pending']);
-        $row2 = TeacherAssignment::forceCreate($row->only(['teacher_user_id', 'class_offering_id', 'cohort_id', 'subject_offering_id', 'reason', 'assigned_by']) + ['status' => 'Active', 'starts_at' => now()->subSecond(), 'ends_at' => now()->addDay()]);
+        $row2 = TeacherAssignment::forceCreate($row->only(['teacher_user_id', 'class_id', 'section_label', 'subject_id', 'reason', 'assigned_by']) + ['status' => 'Active', 'starts_at' => now()->subSecond(), 'ends_at' => now()->addDay()]);
         DB::table('result_runs')->insert(['exam_class_id' => $this->f['class'], 'run_no' => 1, 'source_revision' => 1, 'configuration_revision' => 1, 'roster_revision' => 1, 'grading_policy_id' => DB::table('exam_classes')->where('id', $this->f['class'])->value('grading_policy_id'), 'calculation_version' => 'synthetic-v1', 'request_key' => '00000000-0000-4000-8000-000000000001', 'school_snapshot' => '{}', 'policy_snapshot' => '{}', 'input_manifest' => '{}', 'processed_by' => $this->admin->id]);
         $this->postJson($this->url($row2), $this->data($row2))->assertConflict();
         $this->assertSame('Active', $row2->fresh()->status);

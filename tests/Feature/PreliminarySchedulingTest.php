@@ -24,7 +24,7 @@ class PreliminarySchedulingTest extends ExaminationWorkflowTestCase
         $this->post($this->workflowUrl(), $this->rosterPayload())->assertConflict();
         $this->assertDatabaseCount('exam_participants', 0);
         $this->assertNull(Examination::find($this->f['exam'])->configuration_locked_at);
-        $subject = $this->subjectOffering($offering, 'SECOND', 'Compulsory');
+        $subject = $this->subject($offering, 'SECOND', 'Compulsory');
         DB::table('exam_subjects')->insert($this->examSubjectRow($class, $offering, $subject));
         $this->post($this->workflowUrl(), $this->rosterPayload())->assertRedirect();
         $this->assertDatabaseCount('exam_participants', 1);
@@ -33,7 +33,7 @@ class PreliminarySchedulingTest extends ExaminationWorkflowTestCase
 
     public function test_preliminary_conflicts_and_atomic_finalization_revalidation(): void
     {
-        $source = $this->subjectOffering($this->f['offering'], 'SECOND', 'Compulsory');
+        $source = $this->subject($this->f['offering'], 'SECOND', 'Compulsory');
         $second = DB::table('exam_subjects')->insertGetId($this->examSubjectRow($this->f['class'], $this->f['offering'], $source));
         $this->post($this->workflowUrl(), $this->rosterPayload())->assertRedirect();
         $this->get('/admin/examinations/'.$this->f['exam'].'/classes/'.$this->f['class'].'/workflow')->assertOk()->assertSee('Save Schedule');

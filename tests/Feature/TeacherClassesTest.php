@@ -20,19 +20,15 @@ class TeacherClassesTest extends CombinedStaffLifecycleTestCase
     protected function setUp(): void
     {
         parent::setUp();
-        foreach (['2026_12_22_000200_create_academic_scopes_and_curriculum.php', '2026_12_22_000400_create_teacher_assignments_and_sequences.php', '2026_12_23_000100_add_temporary_password_expiry_to_users.php'] as $file) {
-            $this->migrateFile($file);
-        }
         $admin = CombinedTeacherFixtures::account(['name' => 'Synthetic Admin', 'username' => 'scope.admin', 'password' => 'synthetic-password', 'role' => 'Admin', 'status' => 'Active', 'must_change_password' => false, 'auth_version' => 1]);
         $this->teacher = CombinedTeacherFixtures::account(['name' => 'Synthetic Teacher', 'username' => 'scope.teacher', 'password' => 'synthetic-password', 'role' => 'Teacher', 'status' => 'Active', 'must_change_password' => false, 'auth_version' => 1]);
         $profile = CombinedTeacherFixtures::create(['user_id' => $this->teacher->id, 'teacher_code' => 'TCH0001', 'full_name' => 'Synthetic Teacher', 'gender' => 'Test', 'dob' => '1990-01-01', 'phone' => '0000', 'address' => 'Private test', 'qualification' => 'Test', 'designation' => 'Teacher', 'joining_date' => '2025-01-01']);
-        $this->migrateFile('2026_12_22_000300_create_rolls_and_enrollments.php');
         $session = $this->academicSession();
         DB::table('academic_sessions')->where('id', $session)->update(['status' => 'Active']);
         [$offering, $cohort] = $this->scope($session);
-        $subject = $this->subjectOffering($offering, 'MATH-9', 'Compulsory');
-        $this->assignmentScope = ['session_id' => $session, 'class_offering_id' => $offering, 'cohort_id' => $cohort, 'subject_offering_id' => $subject, 'section_id' => null];
-        $this->assignment = DB::table('teacher_assignments')->insertGetId(['teacher_user_id' => $profile->id, 'class_offering_id' => $offering, 'cohort_id' => $cohort, 'subject_offering_id' => $subject, 'starts_at' => now()->subDay(), 'status' => 'Active', 'reason' => 'Synthetic assignment', 'assigned_by' => $admin->id]);
+        $subject = $this->subject($offering, 'MATH-9', 'Compulsory');
+        $this->assignmentScope = ['session_id' => $session, 'class_id' => $offering, 'section_label' => $cohort, 'subject_id' => $subject];
+        $this->assignment = DB::table('teacher_assignments')->insertGetId(['teacher_user_id' => $profile->id, 'class_id' => $offering, 'section_label' => $cohort, 'subject_id' => $subject, 'starts_at' => now()->subDay(), 'status' => 'Active', 'reason' => 'Synthetic assignment', 'assigned_by' => $admin->id]);
         $this->actingAs($this->teacher)->withSession(['staff_auth_version' => 1]);
     }
 
@@ -40,8 +36,8 @@ class TeacherClassesTest extends CombinedStaffLifecycleTestCase
     {
         $id = $this->student($code);
         $scope = $scope ?? $this->assignmentScope;
-        $roll = DB::table('roll_allocations')->insertGetId($this->rollRow($scope['cohort_id'], $id, 1, (string) $id));
-        DB::table('enrollments')->insert($this->enrollmentRow($scope['session_id'], $scope['class_offering_id'], $scope['cohort_id'], $id, 1) + ['status' => 'Active', 'roll_allocation_id' => $roll]);
+        $roll = DB::table('roll_allocations')->insertGetId($this->rollRow($scope['section_label'], $id, 1, (string) $id));
+        DB::table('enrollments')->insert($this->enrollmentRow($scope['session_id'], $scope['class_id'], $scope['section_label'], $id, 1) + ['status' => 'Active', 'roll_allocation_id' => $roll]);
         DB::table('students')->where('id', $id)->update(['photo_path' => 'private/hidden-photo']);
 
         return $id;
@@ -69,14 +65,14 @@ class TeacherClassesTest extends CombinedStaffLifecycleTestCase
         $one = $this->enrolled();
         $two = $this->enrolled('ST000002');
         $url = '/teacher/classes/'.$this->assignment.'/roster';
-        DB::table('subject_offerings')->where('id', $this->assignmentScope['subject_offering_id'])->update(['requirement_kind' => 'Optional']);
+        DB::table('subject_offerings')->where('id', $this->assignmentScope['subject_id'])->update(['requirement_kind' => 'Optional']);
         $this->get($url)->assertOk()->assertSee('No currently eligible students');
         $enrollment = DB::table('enrollments')->where('student_id', $one)->value('id');
-        $choice = DB::table('enrollment_subject_choices')->insertGetId(['enrollment_id' => $enrollment, 'class_offering_id' => $this->assignmentScope['class_offering_id'], 'subject_offering_id' => $this->assignmentScope['subject_offering_id'], 'selected_at' => now()->subDay(), 'selected_by' => 1]);
+        $choice = DB::table('enrollment_subject_choices')->insertGetId(['enrollment_id' => $enrollment, 'class_id' => $this->assignmentScope['class_id'], 'subject_id' => $this->assignmentScope['subject_id'], 'selected_at' => now()->subDay(), 'selected_by' => 1]);
         $this->get($url)->assertOk()->assertSee('ST000001')->assertDontSee('ST000002');
         DB::table('enrollment_subject_choices')->where('id', $choice)->update(['ended_at' => now()->subSecond()]);
         $this->get($url)->assertOk()->assertSee('No currently eligible students');
-        DB::table('subject_offerings')->where('id', $this->assignmentScope['subject_offering_id'])->update(['requirement_kind' => 'Compulsory']);
+        DB::table('subject_offerings')->where('id', $this->assignmentScope['subject_id'])->update(['requirement_kind' => 'Compulsory']);
         DB::table('enrollments')->where('student_id', $one)->update(['status' => 'Withdrawn', 'ends_on' => now()->format('Y-m-d')]);
         DB::table('enrollments')->where('student_id', $two)->update(['status' => 'Pending']);
         $this->get($url)->assertOk()->assertSee('No currently eligible students');
@@ -104,11 +100,11 @@ class TeacherClassesTest extends CombinedStaffLifecycleTestCase
         $section = DB::table('sections')->insertGetId(['name' => 'A', 'name_normalized' => 'a']);
         $class = DB::table('classes')->insertGetId(['name' => 'Class 10', 'name_normalized' => 'class 10']);
         $offering = DB::table('class_offerings')->insertGetId(['session_id' => $session, 'class_id' => $class, 'section_mode' => 'Sectioned']);
-        $cohort = DB::table('cohorts')->insertGetId(['class_offering_id' => $offering, 'section_id' => $section]);
-        $subject = $this->subjectOffering($offering, 'SCI-10', 'Compulsory');
+        $cohort = DB::table('cohorts')->insertGetId(['class_id' => $offering, 'section_id' => $section]);
+        $subject = $this->subject($offering, 'SCI-10', 'Compulsory');
         $profile = DB::table('teacher_assignments')->where('id', $this->assignment)->value('teacher_user_id');
-        $assignment = DB::table('teacher_assignments')->insertGetId(['teacher_user_id' => $profile, 'class_offering_id' => $offering, 'cohort_id' => $cohort, 'subject_offering_id' => $subject, 'starts_at' => now()->subDay(), 'status' => 'Active', 'reason' => 'Synthetic sectioned scope', 'assigned_by' => 1]);
-        $scope = ['session_id' => $session, 'class_offering_id' => $offering, 'cohort_id' => $cohort];
+        $assignment = DB::table('teacher_assignments')->insertGetId(['teacher_user_id' => $profile, 'class_id' => $offering, 'section_label' => $cohort, 'subject_id' => $subject, 'starts_at' => now()->subDay(), 'status' => 'Active', 'reason' => 'Synthetic sectioned scope', 'assigned_by' => 1]);
+        $scope = ['session_id' => $session, 'class_id' => $offering, 'section_label' => $cohort];
         foreach (range(1, 17) as $n) {
             $this->enrolled('ST'.str_pad((string) $n, 6, '0', STR_PAD_LEFT), $scope);
         }
@@ -127,7 +123,7 @@ class TeacherClassesTest extends CombinedStaffLifecycleTestCase
         $profile = Teacher::findOrFail($other->id);
         DB::table('teacher_assignments')->where('id', $this->assignment)->update(['status' => 'Ended', 'ends_at' => now()]);
         $scope = $this->assignmentScope;
-        $new = DB::table('teacher_assignments')->insertGetId(['teacher_user_id' => $profile->id, 'class_offering_id' => $scope['class_offering_id'], 'cohort_id' => $scope['cohort_id'], 'subject_offering_id' => $scope['subject_offering_id'], 'starts_at' => now(), 'status' => 'Active', 'reason' => 'Synthetic reassignment', 'assigned_by' => 1]);
+        $new = DB::table('teacher_assignments')->insertGetId(['teacher_user_id' => $profile->id, 'class_id' => $scope['class_id'], 'section_label' => $scope['section_label'], 'subject_id' => $scope['subject_id'], 'starts_at' => now(), 'status' => 'Active', 'reason' => 'Synthetic reassignment', 'assigned_by' => 1]);
         $this->get('/teacher/classes/'.$this->assignment.'/roster')->assertForbidden();
         $this->get('/teacher/classes/'.$new.'/roster')->assertForbidden();
         $this->actingAs($other)->withSession(['staff_auth_version' => 1]);

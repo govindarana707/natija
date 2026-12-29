@@ -11,8 +11,6 @@ abstract class ResultDatabaseTestCase extends MarksDatabaseTestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $this->migrateFile('2026_12_22_001000_create_marks_submissions_and_snapshots.php');
-        $this->migrateFile(self::RUNS);
     }
 
     protected function runRow(int $class, int $actor, int $number = 1): array

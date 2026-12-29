@@ -17,17 +17,13 @@ abstract class ResultWorkflowTestCase extends ExaminationWorkflowTestCase
     protected function prepareResultSource(bool $verifyAll = true): void
     {
         $policy = app(ProvisionInitialGradingPolicy::class)->provision($this->admin->id, 1, 'Explicit isolated result fixture');
-        $classMaster = DB::table('classes')->insertGetId(['name' => 'Class 10', 'name_normalized' => 'class 10']);
-        $offering = DB::table('class_offerings')->insertGetId(['session_id' => $this->f['session'], 'class_id' => $classMaster, 'section_mode' => 'Sectioned']);
-        foreach (['A', 'B'] as $name) {
-            $section = DB::table('sections')->insertGetId(['name' => $name, 'name_normalized' => strtolower($name)]);
-            $this->resultCohorts[] = DB::table('cohorts')->insertGetId(['class_offering_id' => $offering, 'section_id' => $section]);
-        }
+        $offering = DB::table('classes')->insertGetId(['session_id' => $this->f['session'], 'name' => 'Class 10', 'name_normalized' => 'class 10', 'section_mode' => 'Sectioned']);
+        $this->resultCohorts = ['A', 'B'];
         $exam = DB::table('examinations')->insertGetId($this->examRow($this->f['session'], 'EXM000002', 'Result Test Examination'));
-        $class = DB::table('exam_classes')->insertGetId(['exam_id' => $exam, 'session_id' => $this->f['session'], 'class_offering_id' => $offering, 'grading_policy_id' => $policy->id]);
+        $class = DB::table('exam_classes')->insertGetId(['exam_id' => $exam, 'session_id' => $this->f['session'], 'class_id' => $offering, 'grading_policy_id' => $policy->id]);
         foreach (['MATH', 'SCI'] as $i => $code) {
-            $course = $this->subjectOffering($offering, $code, 'Compulsory');
-            $this->resultSubjects[] = DB::table('exam_subjects')->insertGetId(['exam_class_id' => $class, 'class_offering_id' => $offering, 'subject_offering_id' => $course, 'code_snapshot' => $code, 'name_snapshot' => $code.' Synthetic Subject', 'requirement_kind' => 'Compulsory', 'credit_hours' => $i === 0 ? '4.00' : '1.00', 'theory_max' => '100.00', 'theory_pass' => '35.00']);
+            $course = $this->subject($offering, $code, 'Compulsory');
+            $this->resultSubjects[] = DB::table('exam_subjects')->insertGetId(['exam_class_id' => $class, 'class_id' => $offering, 'subject_id' => $course, 'code_snapshot' => $code, 'name_snapshot' => $code.' Synthetic Subject', 'requirement_kind' => 'Compulsory', 'credit_hours' => $i === 0 ? '4.00' : '1.00', 'theory_max' => '100.00', 'theory_pass' => '35.00']);
         }
         foreach (range(0, 3) as $n) {
             $student = $this->student('ST'.str_pad((string) ($n + 2), 6, '0', STR_PAD_LEFT));
@@ -51,13 +47,13 @@ abstract class ResultWorkflowTestCase extends ExaminationWorkflowTestCase
         foreach ($this->resultSubjects as $i => $subject) {
             foreach ($this->resultCohorts as $cohort) {
                 $rows = [];
-                foreach (ParticipantSubject::where('exam_subject_id', $subject)->where('cohort_id', $cohort)->with('participant')->get() as $ps) {
+                foreach (ParticipantSubject::where('exam_subject_id', $subject)->where('section_label', $cohort)->with('participant')->get() as $ps) {
                     $code = $ps->participant->identity_snapshot['student_code'];
                     $rows[] = ['participant_subject_id' => $ps->id, 'expected_revision' => 0, 'theory_mark' => $scores[$code][$i], 'practical_mark' => null, 'theory_absent' => false, 'practical_absent' => false];
                 }
                 $this->post('/admin/marks-entry', $this->batchScope($subject, $cohort) + ['action' => 'save', 'rows' => $rows])->assertRedirect();
                 $this->post('/admin/marks-entry', $this->batchScope($subject, $cohort) + ['action' => 'submit', 'confirmed' => 1])->assertRedirect();
-                $batch = MarksBatch::where('exam_subject_id', $subject)->where('cohort_id', $cohort)->sole();
+                $batch = MarksBatch::where('exam_subject_id', $subject)->where('section_label', $cohort)->sole();
                 if ($verifyAll || ! ($i === 1 && $cohort === $this->resultCohorts[1])) {
                     $this->post('/admin/marks-entry', $this->batchScope($subject, $cohort) + ['action' => 'verify', 'submission_id' => $batch->current_submission_id, 'reason' => 'Verified isolated source', 'confirmed' => 1])->assertRedirect();
                 }
@@ -70,11 +66,11 @@ abstract class ResultWorkflowTestCase extends ExaminationWorkflowTestCase
         return (int) DB::table('examinations')->where('id', $this->f['exam'])->value('revision');
     }
 
-    protected function batchScope(int $subject, int $cohort): array
+    protected function batchScope(int $subject, string $cohort): array
     {
         $class = DB::table('exam_classes')->where('id', $this->f['class'])->first();
 
-        return ['exam_id' => $this->f['exam'], 'class_offering_id' => $this->f['offering'], 'cohort_id' => $cohort, 'exam_subject_id' => $subject, 'expected_exam_revision' => $this->examRevision(), 'configuration_revision' => (int) $class->configuration_revision, 'roster_revision' => (int) $class->roster_revision, 'batch_revision' => (int) (MarksBatch::where('exam_subject_id', $subject)->where('cohort_id', $cohort)->value('draft_revision') ?? 0)];
+        return ['exam_id' => $this->f['exam'], 'class_id' => $this->f['offering'], 'section_label' => $cohort, 'exam_subject_id' => $subject, 'expected_exam_revision' => $this->examRevision(), 'configuration_revision' => (int) $class->configuration_revision, 'roster_revision' => (int) $class->roster_revision, 'batch_revision' => (int) (MarksBatch::where('exam_subject_id', $subject)->where('section_label', $cohort)->value('draft_revision') ?? 0)];
     }
 
     protected function openProcessing(): void

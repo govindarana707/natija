@@ -20,7 +20,6 @@ class MarksWorkbookTest extends MarksWorkflowTestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $this->migrateFile('2026_12_22_001500_create_marks_imports.php');
         Storage::fake('local');
     }
 
@@ -103,7 +102,7 @@ class MarksWorkbookTest extends MarksWorkflowTestCase
             unlink($path);
         }
 
-        $this->postJson('/teacher/marks-xlsx/template', array_replace($this->marksScope(), ['cohort_id' => 999]))->assertForbidden();
+        $this->postJson('/teacher/marks-xlsx/template', array_replace($this->marksScope(), ['section_label' => 999]))->assertForbidden();
         $import = $this->upload($this->file(['C2' => '15']));
         DB::unprepared("CREATE TRIGGER reject_import_apply BEFORE INSERT ON audit_events FOR EACH ROW BEGIN IF NEW.action='marks.import_applied' THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Synthetic import audit failure'; END IF; END");
         $this->postJson('/staff/marks-imports/'.$import->id.'/apply', ['confirmed' => 1])->assertStatus(500);
@@ -119,7 +118,7 @@ class MarksWorkbookTest extends MarksWorkflowTestCase
         $this->postJson('/staff/marks-imports/'.$fresh->id.'/cancel', ['confirmed' => 1])->assertConflict();
         $assignment->forceFill(['ends_at' => now()->subSecond()])->save();
         $this->get('/staff/marks-imports/'.$import->id)->assertForbidden();
-        $this->get('/teacher/exports/marks?exam_subject_id='.$this->f['examSubject'].'&cohort_id='.$this->f['cohort'])->assertForbidden();
+        $this->get('/teacher/exports/marks?exam_subject_id='.$this->f['examSubject'].'&section_label='.$this->f['cohort'])->assertForbidden();
         $this->travelTo($fresh->delete_after);
         app(ImportCleanup::class)->run();
         $this->assertNull($fresh->fresh()->private_path);
@@ -131,8 +130,8 @@ class MarksWorkbookTest extends MarksWorkflowTestCase
     {
         $student = $this->student('ST000002');
         $enrollment = DB::table('enrollments')->insertGetId($this->enrollmentRow($this->f['session'], $this->f['offering'], $this->f['cohort'], $student, $this->admin->id) + ['status' => 'Active']);
-        $participant = DB::table('exam_participants')->insertGetId(['exam_class_id' => $this->f['class'], 'class_offering_id' => $this->f['offering'], 'enrollment_id' => $enrollment, 'cohort_id' => $this->f['cohort'], 'reason' => 'Synthetic frozen second participant', 'identity_snapshot' => json_encode(['student_code' => 'ST000002', 'full_name' => 'Synthetic Student', 'dob' => '2010-01-01']), 'recorded_by' => $this->admin->id, 'exam_id' => $this->f['exam'], 'student_id' => $student]);
-        DB::table('participant_subjects')->insert(['participant_id' => $participant, 'exam_class_id' => $this->f['class'], 'class_offering_id' => $this->f['offering'], 'cohort_id' => $this->f['cohort'], 'exam_subject_id' => $this->f['examSubject'], 'is_applicable' => 1]);
+        $participant = DB::table('exam_participants')->insertGetId(['exam_class_id' => $this->f['class'], 'class_id' => $this->f['offering'], 'enrollment_id' => $enrollment, 'section_label' => $this->f['cohort'], 'reason' => 'Synthetic frozen second participant', 'identity_snapshot' => json_encode(['student_code' => 'ST000002', 'full_name' => 'Synthetic Student', 'dob' => '2010-01-01']), 'recorded_by' => $this->admin->id, 'exam_id' => $this->f['exam'], 'student_id' => $student]);
+        DB::table('participant_subjects')->insert(['participant_id' => $participant, 'exam_class_id' => $this->f['class'], 'class_id' => $this->f['offering'], 'section_label' => $this->f['cohort'], 'exam_subject_id' => $this->f['examSubject'], 'is_applicable' => 1]);
         $partial = $this->upload($this->file(['A3' => '', 'B3' => '', 'C2' => '20']));
         $this->assertSame(1, $partial->outcome['missing_rows']);
         $this->post('/staff/marks-imports/'.$partial->id.'/apply', ['confirmed' => 1])->assertRedirect();

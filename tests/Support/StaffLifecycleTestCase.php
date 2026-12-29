@@ -15,8 +15,6 @@ abstract class StaffLifecycleTestCase extends AcademicDatabaseTestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $this->migrateFile('2026_12_23_000100_add_temporary_password_expiry_to_users.php');
-        $this->migrateFile('2026_12_22_001600_create_audit_events.php');
         Http::preventStrayRequests();
         Http::fake(fn () => Http::response(str_repeat('0', 35).':0', $this->breachResponseStatus));
     }

@@ -36,7 +36,7 @@ class SpreadsheetExportTest extends PublishedResultTestCase
         $this->assertStringContainsString('PUBLISHED', $results[1][11]);
         $merit = $this->rows($this->get('/admin/exports/merit?exam_class_id='.$class.'&run_id='.$run->id));
         $this->assertSame(['1', '1', '3'], array_column(array_slice($merit, 1), 9));
-        $marks = $this->rows($this->get('/admin/exports/marks?exam_subject_id='.$this->resultSubjects[0].'&cohort_id='.$this->resultCohorts[0]));
+        $marks = $this->rows($this->get('/admin/exports/marks?exam_subject_id='.$this->resultSubjects[0].'&section_label='.$this->resultCohorts[0]));
         $this->assertSame('90.00', $marks[1][3]);
         $this->assertSame(['Student ID', 'Name', 'Roll', 'Theory', 'Theory Absent', 'Source'], $marks[0]);
         $this->assertStringContainsString('PUBLISHED', $marks[1][5]);

@@ -18,15 +18,9 @@ class StudentWithdrawalTest extends AcademicDatabaseTestCase
     protected function setUp(): void
     {
         parent::setUp();
-        foreach (['2026_12_22_000200_create_academic_scopes_and_curriculum.php', '2026_12_22_001600_create_audit_events.php',
-            '2026_12_23_000100_add_temporary_password_expiry_to_users.php'] as $file) {
-            $this->migrateFile($file);
-        }
         SchoolProfile::create(['name' => 'Synthetic School', 'address' => 'Test', 'phone' => '000', 'principal_name' => 'Synthetic Principal']);
         $this->admin = User::forceCreate(['name' => 'Synthetic Admin', 'username' => 'class.admin', 'password' => 'synthetic-password',
             'role' => 'Admin', 'status' => 'Active', 'must_change_password' => false, 'auth_version' => 1]);
-        $this->migrateFile('2026_12_22_000300_create_rolls_and_enrollments.php');
-        $this->migrateFile('2026_12_22_000400_create_teacher_assignments_and_sequences.php');
         $this->actingAs($this->admin)->withSession(['staff_auth_version' => 1]);
     }
 
@@ -37,7 +31,7 @@ class StudentWithdrawalTest extends AcademicDatabaseTestCase
         $session = $this->academicSession();
         [$offering,$cohort] = $this->scope($session);
         DB::table('academic_sessions')->where('id', $session)->update(['status' => 'Active']);
-        $entry = app(EnrollStudent::class)->apply($this->admin->id, 1, $student, ['session_id' => $session, 'class_offering_id' => $offering, 'cohort_id' => $cohort, 'starts_on' => '2026-07-01', 'roll_mode' => 'Automatic', 'change_reason' => 'Synthetic entry']);
+        $entry = app(EnrollStudent::class)->apply($this->admin->id, 1, $student, ['session_id' => $session, 'class_id' => $offering, 'section_label' => $cohort, 'starts_on' => '2026-07-01', 'roll_mode' => 'Automatic', 'change_reason' => 'Synthetic entry']);
 
         return [$student, $entry];
     }

@@ -11,7 +11,6 @@ class AdminDashboardEmptyTest extends AcademicDatabaseTestCase
     {
         foreach (glob(database_path('migrations/2026_*.php')) as $file) {
             if (basename($file) !== '2026_12_22_000100_create_identity_and_academic_foundation.php') {
-                $this->migrateFile(basename($file));
             }
         }
         $this->withoutVite();

@@ -10,7 +10,7 @@ class OperationalProvisioningGuardTest extends TestCase
     public function test_explicit_execution_and_nonlocal_rejection(): void
     {
         $root = dirname(__DIR__, 2);
-        foreach (['provision-academic.php', 'provision-operational.php', 'provision-staff-accounts.php'] as $script) {
+        foreach (['reset-development.php'] as $script) {
             $preview = new Process([PHP_BINARY, $root.'/scripts/'.$script], $root);
             $preview->setTimeout(15);
             $preview->run();
@@ -20,7 +20,7 @@ class OperationalProvisioningGuardTest extends TestCase
             $denied->setTimeout(15);
             $denied->run();
             $this->assertFalse($denied->isSuccessful());
-            $this->assertMatchesRegularExpression('/Local target required|Refusing unverified target/', $denied->getOutput().$denied->getErrorOutput());
+            $this->assertStringContainsString('Only the maintained local MySQL natija database', $denied->getOutput().$denied->getErrorOutput());
         }
     }
 }

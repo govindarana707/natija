@@ -6,7 +6,6 @@ use App\Authorization\AcademicRecordReads;
 use App\Http\Middleware\EnsureStaffRole;
 use App\Http\Middleware\EnsureStaffSession;
 use App\Models\AcademicSession;
-use App\Models\ClassOffering;
 use App\Models\Cohort;
 use App\Models\Enrollment;
 use App\Models\ExamSubject;
@@ -14,7 +13,6 @@ use App\Models\SchoolClass;
 use App\Models\Section;
 use App\Models\Student;
 use App\Models\Subject;
-use App\Models\SubjectOffering;
 use App\Models\Teacher;
 use App\Models\TeacherAssignment;
 use App\Models\User;
@@ -51,11 +49,6 @@ class AcademicRecordAuthorizationTest extends CombinedStaffLifecycleTestCase
     protected function setUp(): void
     {
         parent::setUp();
-        foreach (['2026_12_22_000200_create_academic_scopes_and_curriculum.php',
-            '2026_12_22_000300_create_rolls_and_enrollments.php',
-            '2026_12_22_000400_create_teacher_assignments_and_sequences.php'] as $file) {
-            $this->migrateFile($file);
-        }
         $this->freezeTime();
         $this->admin = $this->account();
         $this->owner = $this->account(['username' => 'record.owner', 'email' => null, 'role' => 'Teacher']);
@@ -67,12 +60,12 @@ class AcademicRecordAuthorizationTest extends CombinedStaffLifecycleTestCase
         $class = DB::table('classes')->insertGetId(['name' => 'Class 9', 'name_normalized' => 'class 9']);
         $offering = DB::table('class_offerings')->insertGetId(['session_id' => $session, 'class_id' => $class, 'section_mode' => 'Sectioned']);
         $section = DB::table('sections')->insertGetId(['name' => 'A', 'name_normalized' => 'a']);
-        $cohort = DB::table('cohorts')->insertGetId(['class_offering_id' => $offering, 'section_id' => $section]);
-        $subject = $this->subjectOffering($offering, 'MATH-9', 'Compulsory');
-        $this->scope = ['session_id' => $session, 'class_offering_id' => $offering, 'cohort_id' => $cohort, 'subject_offering_id' => $subject, 'section_id' => $section];
+        $cohort = DB::table('cohorts')->insertGetId(['class_id' => $offering, 'section_id' => $section]);
+        $subject = $this->subject($offering, 'MATH-9', 'Compulsory');
+        $this->scope = ['session_id' => $session, 'class_id' => $offering, 'section_label' => $cohort, 'subject_id' => $subject, 'section_id' => $section];
         [$foreignOffering, $foreignCohort, $foreignClass] = $this->scope($otherSession, 'Class 10');
-        $foreignSubject = $this->subjectOffering($foreignOffering, 'SCI-10', 'Compulsory');
-        $this->foreignScope = ['session_id' => $otherSession, 'class_offering_id' => $foreignOffering, 'cohort_id' => $foreignCohort, 'subject_offering_id' => $foreignSubject, 'section_id' => null];
+        $foreignSubject = $this->subject($foreignOffering, 'SCI-10', 'Compulsory');
+        $this->foreignScope = ['session_id' => $otherSession, 'class_id' => $foreignOffering, 'section_label' => $foreignCohort, 'subject_id' => $foreignSubject];
         $this->assignment = $this->assign($this->profile, $this->scope);
         $this->assign($this->otherProfile, $this->foreignScope);
         $student = $this->student('ST000001');
@@ -81,12 +74,12 @@ class AcademicRecordAuthorizationTest extends CombinedStaffLifecycleTestCase
         $enrollment = DB::table('enrollments')->insertGetId($this->enrollmentRow($session, $offering, $cohort, $student, $this->admin->id));
         $otherEnrollment = DB::table('enrollments')->insertGetId($this->enrollmentRow($otherSession, $foreignOffering, $foreignCohort, $otherStudent, $this->admin->id));
         $this->records = [AcademicSession::class => AcademicSession::findOrFail($session), SchoolClass::class => SchoolClass::findOrFail($class),
-            Section::class => Section::findOrFail($section), ClassOffering::class => ClassOffering::findOrFail($offering), Cohort::class => Cohort::findOrFail($cohort),
-            SubjectOffering::class => SubjectOffering::findOrFail($subject), Subject::class => SubjectOffering::findOrFail($subject)->subject,
+            Section::class => Section::findOrFail($section), SchoolClass::class => SchoolClass::findOrFail($offering), Cohort::class => Cohort::findOrFail($cohort),
+            Subject::class => Subject::findOrFail($subject), Subject::class => Subject::findOrFail($subject)->subject,
             Student::class => Student::findOrFail($student), Enrollment::class => Enrollment::findOrFail($enrollment), Teacher::class => $this->profile];
         $this->foreignRecords = [AcademicSession::class => AcademicSession::findOrFail($otherSession), SchoolClass::class => SchoolClass::findOrFail($foreignClass),
-            ClassOffering::class => ClassOffering::findOrFail($foreignOffering), Cohort::class => Cohort::findOrFail($foreignCohort),
-            SubjectOffering::class => SubjectOffering::findOrFail($foreignSubject), Subject::class => SubjectOffering::findOrFail($foreignSubject)->subject,
+            SchoolClass::class => SchoolClass::findOrFail($foreignOffering), Cohort::class => Cohort::findOrFail($foreignCohort),
+            Subject::class => Subject::findOrFail($foreignSubject), Subject::class => Subject::findOrFail($foreignSubject)->subject,
             Student::class => Student::findOrFail($otherStudent), Enrollment::class => Enrollment::findOrFail($otherEnrollment), Teacher::class => $this->otherProfile];
     }
 
@@ -105,15 +98,15 @@ class AcademicRecordAuthorizationTest extends CombinedStaffLifecycleTestCase
 
     private function assign(Teacher $teacher, array $scope): TeacherAssignment
     {
-        return TeacherAssignment::forceCreate(['teacher_user_id' => $teacher->id, 'class_offering_id' => $scope['class_offering_id'], 'cohort_id' => $scope['cohort_id'],
-            'subject_offering_id' => $scope['subject_offering_id'], 'starts_at' => now()->subHour(), 'status' => 'Active', 'reason' => 'Synthetic assignment', 'assigned_by' => $this->admin->id]);
+        return TeacherAssignment::forceCreate(['teacher_user_id' => $teacher->id, 'class_id' => $scope['class_id'], 'section_label' => $scope['section_label'],
+            'subject_id' => $scope['subject_id'], 'starts_at' => now()->subHour(), 'status' => 'Active', 'reason' => 'Synthetic assignment', 'assigned_by' => $this->admin->id]);
     }
 
     private function academicFields(): array
     {
         return [AcademicSession::class => ['id', 'label'], SchoolClass::class => ['id', 'name'], Section::class => ['id', 'name'],
-            Subject::class => ['id', 'code', 'name'], ClassOffering::class => ['id', 'session_id', 'class_id'],
-            Cohort::class => ['id', 'class_offering_id', 'section_id'], SubjectOffering::class => ['id', 'class_offering_id', 'subject_id']];
+            Subject::class => ['id', 'code', 'name'], SchoolClass::class => ['id', 'session_id', 'class_id'],
+            Cohort::class => ['id', 'class_id', 'section_id'], Subject::class => ['id', 'class_id', 'subject_id']];
     }
 
     public function test_admin_has_explicit_reads_and_only_approved_session_creation_without_global_bypass(): void
@@ -123,7 +116,7 @@ class AcademicRecordAuthorizationTest extends CombinedStaffLifecycleTestCase
             $this->assertTrue(Gate::forUser($this->admin)->allows('view', [$record]));
             $this->assertNotNull(AcademicRecordReads::query($resource, $this->admin)->find($record->getKey()));
             foreach (['create', 'update', 'delete', 'forceDelete', 'restore'] as $ability) {
-                $this->assertSame(($resource === AcademicSession::class && in_array($ability, ['create', 'update'], true)) || (in_array($resource, [SchoolClass::class, Section::class, Subject::class, SubjectOffering::class, Student::class, Enrollment::class, Teacher::class, ClassOffering::class, Cohort::class], true) && $ability === 'create'), Gate::forUser($this->admin)->allows($ability, $record));
+                $this->assertSame(($resource === AcademicSession::class && in_array($ability, ['create', 'update'], true)) || (in_array($resource, [SchoolClass::class, Section::class, Subject::class, Subject::class, Student::class, Enrollment::class, Teacher::class, SchoolClass::class, Cohort::class], true) && $ability === 'create'), Gate::forUser($this->admin)->allows($ability, $record));
                 $this->assertFalse(Gate::forUser($this->owner)->allows($ability, $record));
             }
         }
@@ -155,7 +148,7 @@ class AcademicRecordAuthorizationTest extends CombinedStaffLifecycleTestCase
             $this->assertSame($fields, array_keys($rows->first()->toArray()));
             $this->assertFalse(Gate::forUser($this->other)->allows('view', [$record, $this->scope]));
         }
-        $row = AcademicRecordReads::query(SubjectOffering::class, $this->owner, $this->scope)->addSelect('subject_offerings.credit_hours')->firstOrFail();
+        $row = AcademicRecordReads::query(Subject::class, $this->owner, $this->scope)->addSelect('subject_offerings.credit_hours')->firstOrFail();
         $this->assertArrayHasKey('credit_hours', $row->getAttributes());
         $this->assertArrayNotHasKey('credit_hours', $row->toArray());
     }
@@ -163,9 +156,9 @@ class AcademicRecordAuthorizationTest extends CombinedStaffLifecycleTestCase
     public function test_scope_mismatches_missing_scope_and_foreign_records_fail_closed(): void
     {
         $sectionB = DB::table('sections')->insertGetId(['name' => 'B', 'name_normalized' => 'b']);
-        $cohortB = DB::table('cohorts')->insertGetId(['class_offering_id' => $this->scope['class_offering_id'], 'section_id' => $sectionB]);
-        foreach ([['session_id' => $this->foreignScope['session_id']], ['class_offering_id' => $this->foreignScope['class_offering_id']],
-            ['cohort_id' => $cohortB], ['section_id' => $sectionB], ['subject_offering_id' => $this->foreignScope['subject_offering_id']],
+        $cohortB = DB::table('cohorts')->insertGetId(['class_id' => $this->scope['class_id'], 'section_id' => $sectionB]);
+        foreach ([['session_id' => $this->foreignScope['session_id']], ['class_id' => $this->foreignScope['class_id']],
+            ['section_label' => $cohortB], ['section_id' => $sectionB], ['subject_id' => $this->foreignScope['subject_id']],
             ['teacher_user_id' => $this->otherProfile->id]] as $change) {
             foreach (array_keys($this->academicFields()) as $resource) {
                 $scope = array_replace($this->scope, $change);
@@ -240,16 +233,16 @@ class AcademicRecordAuthorizationTest extends CombinedStaffLifecycleTestCase
     public function test_sectionless_scope_has_no_fabricated_section_and_assignment_expiry_still_applies(): void
     {
         [$offering, $cohort] = $this->scope($this->scope['session_id'], 'Class 11');
-        $subject = $this->subjectOffering($offering, 'MATH-11', 'Compulsory');
-        $scope = ['session_id' => $this->scope['session_id'], 'class_offering_id' => $offering, 'cohort_id' => $cohort, 'subject_offering_id' => $subject, 'section_id' => null];
+        $subject = $this->subject($offering, 'MATH-11', 'Compulsory');
+        $scope = ['session_id' => $this->scope['session_id'], 'class_id' => $offering, 'section_label' => $cohort, 'subject_id' => $subject];
         $assignment = $this->assign($this->profile, $scope);
         $this->assertSame(0, AcademicRecordReads::query(Section::class, $this->owner, $scope)->count());
         $row = AcademicRecordReads::query(Cohort::class, $this->owner, $scope)->firstOrFail()->toArray();
         $this->assertNull($row['section_id']);
         $this->assertArrayNotHasKey('section_key', $row);
-        $this->assertSame([$subject], AcademicRecordReads::query(SubjectOffering::class, $this->owner, $scope)->pluck('id')->all());
+        $this->assertSame([$subject], AcademicRecordReads::query(Subject::class, $this->owner, $scope)->pluck('id')->all());
         $assignment->forceFill(['ends_at' => now()])->save();
-        $this->assertSame(0, AcademicRecordReads::query(SubjectOffering::class, $this->owner, $scope)->count());
+        $this->assertSame(0, AcademicRecordReads::query(Subject::class, $this->owner, $scope)->count());
     }
 
     public function test_test_only_http_profile_read_preserves_session_boundaries_and_safe_payload(): void

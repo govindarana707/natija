@@ -21,12 +21,6 @@ class ExaminationConfigurationTest extends MarksDatabaseTestCase
     {
         parent::setUp();
         $this->withoutVite();
-        $this->migrateFile('2026_12_22_001000_create_marks_submissions_and_snapshots.php');
-        $this->migrateFile('2026_12_22_001100_create_result_runs.php');
-        $this->migrateFile('2026_12_22_001200_create_student_and_subject_results.php');
-        $this->migrateFile('2026_12_22_001300_create_publications_and_current_pointer.php');
-        $this->migrateFile('2026_12_22_001600_create_audit_events.php');
-        $this->migrateFile('2026_12_23_000100_add_temporary_password_expiry_to_users.php');
         SchoolProfile::create(['name' => 'Synthetic School', 'address' => 'Test', 'phone' => '000', 'principal_name' => 'Synthetic Principal']);
         $this->admin = User::forceCreate(['name' => 'Synthetic Admin', 'username' => 'config.admin', 'password' => 'synthetic-password', 'role' => 'Admin', 'status' => 'Active', 'must_change_password' => false, 'auth_version' => 1]);
         $this->actingAs($this->admin)->withSession(['staff_auth_version' => 1]);
@@ -36,7 +30,7 @@ class ExaminationConfigurationTest extends MarksDatabaseTestCase
         $policy = $this->policy();
         DB::table('grading_policies')->where('id', $policy)->update(['status' => 'Active', 'approved_by' => $this->admin->id, 'approved_at' => now()]);
         $class = DB::table('exam_classes')->insertGetId($this->examClassRow($exam, $session, $offering));
-        $subject = $this->subjectOffering($offering, 'MATH-9', 'Compulsory');
+        $subject = $this->subject($offering, 'MATH-9', 'Compulsory');
         $this->f = compact('exam', 'class', 'session', 'offering', 'policy', 'subject');
     }
 
@@ -47,7 +41,7 @@ class ExaminationConfigurationTest extends MarksDatabaseTestCase
 
     private function payload(array $changes = []): array
     {
-        return array_replace(['expected_revision' => Examination::findOrFail($this->f['exam'])->revision, 'subject_offering_id' => $this->f['subject'], 'mode' => 'Both', 'theory_max' => '75.25', 'theory_pass' => '0', 'practical_max' => '24.75', 'practical_pass' => '10.25'], $changes);
+        return array_replace(['expected_revision' => Examination::findOrFail($this->f['exam'])->revision, 'subject_id' => $this->f['subject'], 'mode' => 'Both', 'theory_max' => '75.25', 'theory_pass' => '0', 'practical_max' => '24.75', 'practical_pass' => '10.25'], $changes);
     }
 
     public function test_components_snapshots_revisions_and_ui(): void
@@ -62,16 +56,16 @@ class ExaminationConfigurationTest extends MarksDatabaseTestCase
         $this->postJson($this->url(), $this->payload())->assertUnprocessable();
         $this->assertDatabaseCount('exam_subjects', 1);
         $edit = $this->payload(['subject_revision' => 1, 'mode' => 'Theory', 'theory_max' => '100', 'theory_pass' => '30', 'practical_max' => null, 'practical_pass' => null]);
-        unset($edit['subject_offering_id']);
+        unset($edit['subject_id']);
         $this->patch($this->url($subject->id), $edit)->assertRedirect();
         $this->assertNull($subject->refresh()->practical_max);
         $this->assertSame(2, $subject->revision);
         $this->assertSame(3, Examination::find($this->f['exam'])->revision);
         $this->patchJson($this->url($subject->id), $edit)->assertConflict();
         $this->get('/admin/examinations/'.$this->f['exam'].'?exam_class_id='.$this->f['class'].'&edit_subject='.$subject->id)->assertOk()->assertSee('100.00')->assertSee('Save Configuration');
-        $second = $this->subjectOffering($this->f['offering'], 'PRACT-9', 'Optional');
-        $this->post($this->url(), $this->payload(['subject_offering_id' => $second, 'mode' => 'Practical', 'theory_max' => null, 'theory_pass' => null]))->assertRedirect();
-        $this->assertDatabaseHas('exam_subjects', ['subject_offering_id' => $second, 'theory_max' => null, 'practical_max' => '24.75', 'requirement_kind' => 'Optional']);
+        $second = $this->subject($this->f['offering'], 'PRACT-9', 'Optional');
+        $this->post($this->url(), $this->payload(['subject_id' => $second, 'mode' => 'Practical', 'theory_max' => null, 'theory_pass' => null]))->assertRedirect();
+        $this->assertDatabaseHas('exam_subjects', ['subject_id' => $second, 'theory_max' => null, 'practical_max' => '24.75', 'requirement_kind' => 'Optional']);
         $this->assertDatabaseCount('audit_events', 3);
     }
 
@@ -81,8 +75,8 @@ class ExaminationConfigurationTest extends MarksDatabaseTestCase
             $this->postJson($this->url(), $this->payload($bad))->assertUnprocessable();
         }
         [$wrong] = $this->scope($this->f['session'], 'Class 10');
-        $foreign = $this->subjectOffering($wrong, 'MATH-10');
-        $this->postJson($this->url(), $this->payload(['subject_offering_id' => $foreign]))->assertUnprocessable();
+        $foreign = $this->subject($wrong, 'MATH-10');
+        $this->postJson($this->url(), $this->payload(['subject_id' => $foreign]))->assertUnprocessable();
         $foreignClass = DB::table('exam_classes')->insertGetId($this->examClassRow(DB::table('examinations')->insertGetId($this->examRow($this->f['session'], 'EXM000002', 'Another Exam')), $this->f['session'], $wrong));
         $this->postJson(str_replace('/classes/'.$this->f['class'], '/classes/'.$foreignClass, $this->url()), $this->payload())->assertNotFound();
         $this->get('/admin/examinations/'.$this->f['exam'].'?exam_class_id='.$foreignClass)->assertNotFound();
@@ -100,9 +94,9 @@ class ExaminationConfigurationTest extends MarksDatabaseTestCase
         DB::table('marks_entries')->insert($fixture['entryRow']);
         $this->assertNull(Examination::find($fixture['exam'])->configuration_locked_at);
         $siblingOffering = DB::table('class_offerings')->insertGetId(['session_id' => $fixture['session'], 'class_id' => DB::table('class_offerings')->where('id', $this->f['offering'])->value('class_id')]);
-        $siblingSubject = $this->subjectOffering($siblingOffering, 'SIBLING-8');
+        $siblingSubject = $this->subject($siblingOffering, 'SIBLING-8');
         $siblingClass = DB::table('exam_classes')->insertGetId($this->examClassRow($fixture['exam'], $fixture['session'], $siblingOffering));
-        $this->postJson('/admin/examinations/'.$fixture['exam'].'/classes/'.$siblingClass.'/subjects', $this->payload(['expected_revision' => 1, 'subject_offering_id' => $siblingSubject]))->assertConflict();
+        $this->postJson('/admin/examinations/'.$fixture['exam'].'/classes/'.$siblingClass.'/subjects', $this->payload(['expected_revision' => 1, 'subject_id' => $siblingSubject]))->assertConflict();
         $this->postJson('/admin/examinations/'.$fixture['exam'].'/classes/'.$fixture['class'].'/subjects', $this->payload(['expected_revision' => 1]))->assertConflict();
         DB::table('examinations')->where('id', $this->f['exam'])->update(['configuration_locked_at' => now()]);
         $this->postJson($this->url(), $this->payload())->assertForbidden();
@@ -115,7 +109,7 @@ class ExaminationConfigurationTest extends MarksDatabaseTestCase
     {
         [$second] = $this->scope($this->f['session'], 'Class 10');
         $url = '/admin/examinations/'.$this->f['exam'].'/classes';
-        $data = ['expected_revision' => 1, 'class_offering_id' => $second, 'grading_policy_id' => $this->f['policy']];
+        $data = ['expected_revision' => 1, 'class_id' => $second, 'grading_policy_id' => $this->f['policy']];
         $this->post($url, $data)->assertRedirect();
         $this->postJson($url, array_replace($data, ['expected_revision' => 2]))->assertUnprocessable();
         $this->assertDatabaseCount('exam_classes', 2);

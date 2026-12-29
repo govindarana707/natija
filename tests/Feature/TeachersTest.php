@@ -17,11 +17,6 @@ class TeachersTest extends CombinedStaffLifecycleTestCase
     protected function setUp(): void
     {
         parent::setUp();
-        foreach (['2026_12_22_000200_create_academic_scopes_and_curriculum.php', '2026_12_22_001600_create_audit_events.php',
-            '2026_12_23_000100_add_temporary_password_expiry_to_users.php'] as $file) {
-            $this->migrateFile($file);
-        }
-        $this->migrateFile('2026_12_22_000400_create_teacher_assignments_and_sequences.php');
         SchoolProfile::create(['name' => 'Synthetic School', 'address' => 'Test', 'phone' => '000', 'principal_name' => 'Synthetic Principal']);
         $this->admin = User::forceCreate(['name' => 'Synthetic Admin', 'username' => 'class.admin', 'password' => 'synthetic-password',
             'role' => 'Admin', 'status' => 'Active', 'must_change_password' => false, 'auth_version' => 1]);
@@ -60,8 +55,8 @@ class TeachersTest extends CombinedStaffLifecycleTestCase
         $this->get('/admin/teachers/'.$teacher->teacher_code)->assertOk()->assertSee('Teacher details')->assertSee('Test qualification')->assertSee('contact@example.test')->assertSee('Staff account')->assertSee('No assignments recorded.')->assertDontSee('login-private@example.test')->assertDontSee('PRIVATE-REMEMBER')->assertDontSee('private/teacher-photo')->assertDontSee($user->password);
         $session = $this->academicSession();
         [$offering,$cohort] = $this->scope($session);
-        $subject = $this->subjectOffering($offering, 'SYN-9', 'Compulsory');
-        DB::table('teacher_assignments')->insert(['teacher_user_id' => $teacher->id, 'class_offering_id' => $offering, 'cohort_id' => $cohort, 'subject_offering_id' => $subject, 'status' => 'Ended', 'starts_at' => '2026-05-01 00:00:00', 'ends_at' => '2026-06-01 00:00:00', 'reason' => 'Private assignment reason', 'assigned_by' => $this->admin->id]);
+        $subject = $this->subject($offering, 'SYN-9', 'Compulsory');
+        DB::table('teacher_assignments')->insert(['teacher_user_id' => $teacher->id, 'class_id' => $offering, 'section_label' => $cohort, 'subject_id' => $subject, 'status' => 'Ended', 'starts_at' => '2026-05-01 00:00:00', 'ends_at' => '2026-06-01 00:00:00', 'reason' => 'Private assignment reason', 'assigned_by' => $this->admin->id]);
         $this->get('/admin/teachers/'.$teacher->teacher_code)->assertOk()->assertSee('SYN-9')->assertSee('Ended')->assertDontSee('Private assignment reason')->assertViewHas('assignments', function ($rows) {
             $this->assertArrayNotHasKey('assigned_by', $rows->first()->toArray());
             $this->assertArrayNotHasKey('reason', $rows->first()->toArray());

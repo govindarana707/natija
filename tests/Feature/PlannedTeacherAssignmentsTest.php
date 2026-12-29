@@ -23,7 +23,7 @@ class PlannedTeacherAssignmentsTest extends TeacherManagementTestCase
         $session = $this->academicSession();
         [$offering, $cohort] = $this->scope($session);
 
-        return ['teacher_user_id' => $this->officialTeacher()->id, 'class_offering_id' => $offering, 'cohort_id' => $cohort, 'subject_offering_id' => $this->subjectOffering($offering), 'starts_at' => '2026-05-01T00:00:00', 'ends_at' => '2026-06-01T00:00:00', 'reason' => 'Approved synthetic responsibility', 'confirmed' => '1'];
+        return ['teacher_user_id' => $this->officialTeacher()->id, 'class_id' => $offering, 'section_label' => $cohort, 'subject_id' => $this->subject($offering), 'starts_at' => '2026-05-01T00:00:00', 'ends_at' => '2026-06-01T00:00:00', 'reason' => 'Approved synthetic responsibility', 'confirmed' => '1'];
     }
 
     public function test_planned_creation_duplicate_prevention_and_adjacent_intervals(): void
@@ -54,9 +54,9 @@ class PlannedTeacherAssignmentsTest extends TeacherManagementTestCase
             $this->postJson('/admin/teacher-assignments', array_replace($data, $change))->assertUnprocessable();
         }
         [$other, $cohort] = $this->scope($this->academicSession('2084'), 'Class 10');
-        $this->postJson('/admin/teacher-assignments', array_replace($data, ['cohort_id' => $cohort]))->assertNotFound();
-        $this->postJson('/admin/teacher-assignments', array_replace($data, ['subject_offering_id' => $this->subjectOffering($other, 'OTHER')]))->assertNotFound();
-        DB::table('academic_sessions')->where('id', DB::table('class_offerings')->where('id', $data['class_offering_id'])->value('session_id'))->update(['status' => 'Completed']);
+        $this->postJson('/admin/teacher-assignments', array_replace($data, ['section_label' => $cohort]))->assertNotFound();
+        $this->postJson('/admin/teacher-assignments', array_replace($data, ['subject_id' => $this->subject($other, 'OTHER')]))->assertNotFound();
+        DB::table('academic_sessions')->where('id', DB::table('class_offerings')->where('id', $data['class_id'])->value('session_id'))->update(['status' => 'Completed']);
         $this->postJson('/admin/teacher-assignments', $data)->assertUnprocessable();
         $this->assertDatabaseCount('teacher_assignments', 0);
         $this->assertDatabaseCount('audit_events', 0);
@@ -80,7 +80,7 @@ class PlannedTeacherAssignmentsTest extends TeacherManagementTestCase
         $c = config('database.connections.academic_testing');
         $pdo = new \PDO('mysql:host='.$c['host'].';port='.$c['port'].';dbname='.$c['database'], $c['username'], $c['password']);
         $pdo->beginTransaction();
-        $pdo->query('SELECT id FROM cohorts WHERE id='.(int) $data['cohort_id'].' FOR UPDATE');
+        $pdo->query('SELECT id FROM cohorts WHERE id='.(int) $data['section_label'].' FOR UPDATE');
         DB::statement('SET SESSION innodb_lock_wait_timeout=1');
         try {
             app(CreatePlannedAssignment::class)->create($this->admin->id, 1, $data);

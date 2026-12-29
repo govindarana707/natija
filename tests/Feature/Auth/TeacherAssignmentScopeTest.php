@@ -35,7 +35,7 @@ class TeacherAssignmentScopeTest extends CombinedStaffLifecycleTestCase
 
     private int $sectionB;
 
-    private int $cohortB;
+    private string $cohortB;
 
     private int $otherSession;
 
@@ -46,11 +46,6 @@ class TeacherAssignmentScopeTest extends CombinedStaffLifecycleTestCase
     protected function setUp(): void
     {
         parent::setUp();
-        foreach (['2026_12_22_000200_create_academic_scopes_and_curriculum.php',
-            '2026_12_22_000300_create_rolls_and_enrollments.php',
-            '2026_12_22_000400_create_teacher_assignments_and_sequences.php'] as $file) {
-            $this->migrateFile($file);
-        }
         $this->instant = CarbonImmutable::parse('2026-04-15 12:00:00.123456', 'UTC');
         $this->travelTo($this->instant);
         $this->admin = $this->account();
@@ -64,17 +59,17 @@ class TeacherAssignmentScopeTest extends CombinedStaffLifecycleTestCase
         $offering = DB::table('class_offerings')->insertGetId(['session_id' => $session, 'class_id' => $class, 'section_mode' => 'Sectioned']);
         $sectionA = DB::table('sections')->insertGetId(['name' => 'A', 'name_normalized' => 'a']);
         $this->sectionB = DB::table('sections')->insertGetId(['name' => 'B', 'name_normalized' => 'b']);
-        $cohort = DB::table('cohorts')->insertGetId(['class_offering_id' => $offering, 'section_id' => $sectionA]);
-        $this->cohortB = DB::table('cohorts')->insertGetId(['class_offering_id' => $offering, 'section_id' => $this->sectionB]);
-        $subject = $this->subjectOffering($offering, 'MATH-9', 'Compulsory');
-        $this->context = ['session_id' => $session, 'class_offering_id' => $offering, 'cohort_id' => $cohort,
-            'subject_offering_id' => $subject, 'section_id' => $sectionA];
+        $cohort = DB::table('cohorts')->insertGetId(['class_id' => $offering, 'section_id' => $sectionA]);
+        $this->cohortB = DB::table('cohorts')->insertGetId(['class_id' => $offering, 'section_id' => $this->sectionB]);
+        $subject = $this->subject($offering, 'MATH-9', 'Compulsory');
+        $this->context = ['session_id' => $session, 'class_id' => $offering, 'section_label' => $cohort,
+            'subject_id' => $subject, 'section_id' => $sectionA];
         $this->assignment = $this->assign($this->teacher, $this->context);
-        $this->otherAssignment = $this->assign($this->otherTeacher, array_replace($this->context, ['cohort_id' => $this->cohortB, 'section_id' => $this->sectionB]));
+        $this->otherAssignment = $this->assign($this->otherTeacher, array_replace($this->context, ['section_label' => $this->cohortB, 'section_id' => $this->sectionB]));
         [$plainOffering, $plainCohort] = $this->scope($session, 'Class 10');
-        $plainSubject = $this->subjectOffering($plainOffering, 'MATH-10', 'Compulsory');
-        $this->sectionless = ['session_id' => $session, 'class_offering_id' => $plainOffering, 'cohort_id' => $plainCohort,
-            'subject_offering_id' => $plainSubject, 'section_id' => null];
+        $plainSubject = $this->subject($plainOffering, 'MATH-10', 'Compulsory');
+        $this->sectionless = ['session_id' => $session, 'class_id' => $plainOffering, 'section_label' => $plainCohort,
+            'subject_id' => $plainSubject];
     }
 
     protected function tearDown(): void
@@ -92,8 +87,8 @@ class TeacherAssignmentScopeTest extends CombinedStaffLifecycleTestCase
 
     private function assign(Teacher $teacher, array $context): TeacherAssignment
     {
-        return TeacherAssignment::forceCreate(['teacher_user_id' => $teacher->id, 'class_offering_id' => $context['class_offering_id'],
-            'cohort_id' => $context['cohort_id'], 'subject_offering_id' => $context['subject_offering_id'],
+        return TeacherAssignment::forceCreate(['teacher_user_id' => $teacher->id, 'class_id' => $context['class_id'],
+            'section_label' => $context['section_label'], 'subject_id' => $context['subject_id'],
             'starts_at' => $this->instant->subHour(), 'status' => 'Active', 'reason' => 'Synthetic assignment', 'assigned_by' => $this->admin->id])->fresh();
     }
 
@@ -122,18 +117,18 @@ class TeacherAssignmentScopeTest extends CombinedStaffLifecycleTestCase
 
     public function test_wrong_session_class_cohort_section_and_subject_are_denied(): void
     {
-        $otherSubject = $this->subjectOffering($this->context['class_offering_id'], 'SCI-9', 'Compulsory');
-        foreach ([['session_id' => $this->otherSession], ['class_offering_id' => $this->sectionless['class_offering_id']],
-            ['cohort_id' => $this->cohortB], ['section_id' => $this->sectionB], ['section_id' => null],
-            ['subject_offering_id' => $otherSubject], ['subject_offering_id' => $this->sectionless['subject_offering_id']]] as $change) {
+        $otherSubject = $this->subject($this->context['class_id'], 'SCI-9', 'Compulsory');
+        foreach ([['session_id' => $this->otherSession], ['class_id' => $this->sectionless['class_id']],
+            ['section_label' => $this->cohortB], ['section_id' => $this->sectionB], ['section_id' => null],
+            ['subject_id' => $otherSubject], ['subject_id' => $this->sectionless['subject_id']]] as $change) {
             $this->assertScope($this->owner, array_replace($this->context, $change), []);
         }
-        $foreignScope = array_replace($this->context, ['cohort_id' => $this->cohortB, 'section_id' => $this->sectionB]);
+        $foreignScope = array_replace($this->context, ['section_label' => $this->cohortB, 'section_id' => $this->sectionB]);
         $this->assertScope($this->owner, $foreignScope, []);
         $this->assertScope($this->other, $foreignScope, [$this->otherAssignment->id]);
         $forged = clone $this->otherAssignment;
         $forged->teacher_user_id = $this->teacher->id;
-        $forged->cohort_id = $this->assignment->cohort_id;
+        $forged->section_label = $this->assignment->section_label;
         $this->assertFalse(Gate::forUser($this->owner)->allows('view', [$forged, $this->context]));
     }
 
@@ -148,7 +143,7 @@ class TeacherAssignmentScopeTest extends CombinedStaffLifecycleTestCase
             $this->assertScope($this->owner, $invalid, []);
         }
         foreach ([0, -1, true, 1.0, [], '1 OR 1=1', '999999999999999999999999999', 999999] as $id) {
-            $this->assertScope($this->owner, array_replace($this->context, ['cohort_id' => $id]), []);
+            $this->assertScope($this->owner, array_replace($this->context, ['section_label' => $id]), []);
         }
         $this->assertSame(0, TeacherAssignment::query()->accessibleTo($this->owner)->count());
         $this->assertFalse(Gate::forUser($this->owner)->allows('view', $this->assignment));
@@ -216,7 +211,7 @@ class TeacherAssignmentScopeTest extends CombinedStaffLifecycleTestCase
             $replacement->starts_at = $this->instant;
             $replacement->save();
         });
-        $replacement = TeacherAssignment::where('cohort_id', $this->context['cohort_id'])->where('status', 'Active')->firstOrFail();
+        $replacement = TeacherAssignment::where('section_label', $this->context['section_label'])->where('status', 'Active')->firstOrFail();
         $this->assertScope($this->owner, $this->context, []);
         $this->assertScope($this->other, $this->context, [$replacement->id]);
         $historical = $this->assignment->fresh();
@@ -229,18 +224,18 @@ class TeacherAssignmentScopeTest extends CombinedStaffLifecycleTestCase
 
     public function test_closed_historical_cohort_does_not_cancel_or_move_responsibility(): void
     {
-        DB::table('cohorts')->where('class_offering_id', $this->context['class_offering_id'])->update(['status' => 'Closed']);
-        DB::table('class_offerings')->where('id', $this->context['class_offering_id'])->update(['section_mode' => 'Sectionless']);
-        $newCohort = DB::table('cohorts')->insertGetId(['class_offering_id' => $this->context['class_offering_id']]);
+        DB::table('cohorts')->where('class_id', $this->context['class_id'])->update(['status' => 'Closed']);
+        DB::table('class_offerings')->where('id', $this->context['class_id'])->update(['section_mode' => 'Sectionless']);
+        $newCohort = DB::table('cohorts')->insertGetId(['class_id' => $this->context['class_id']]);
         $this->assertScope($this->owner, $this->context, [$this->assignment->id]);
-        $this->assertScope($this->owner, array_replace($this->context, ['cohort_id' => $newCohort, 'section_id' => null]), []);
-        $this->assertSame($this->context['cohort_id'], $this->assignment->fresh()->cohort_id);
+        $this->assertScope($this->owner, array_replace($this->context, ['section_label' => $newCohort]), []);
+        $this->assertSame($this->context['section_label'], $this->assignment->fresh()->section_label);
     }
 
     public function test_existing_http_session_and_password_boundaries_protect_the_policy(): void
     {
         Route::get('/_assignment-scope/{assignment}', function (Request $request, TeacherAssignment $assignment) {
-            Gate::authorize('view', [$assignment, $request->only(['session_id', 'class_offering_id', 'cohort_id', 'subject_offering_id', 'section_id'])]);
+            Gate::authorize('view', [$assignment, $request->only(['session_id', 'class_id', 'section_label', 'subject_id', 'section_id'])]);
 
             return response()->noContent();
         })->middleware(['web', 'auth', EnsureStaffSession::class, EnsureStaffRole::class.':Teacher']);
@@ -248,7 +243,7 @@ class TeacherAssignmentScopeTest extends CombinedStaffLifecycleTestCase
         $this->signIn($this->owner);
         $this->get($url)->assertNoContent();
         $this->get('/_assignment-scope/'.$this->assignment->id)->assertForbidden();
-        $foreign = array_replace($this->context, ['cohort_id' => $this->cohortB, 'section_id' => $this->sectionB, 'teacher_user_id' => $this->otherTeacher->id]);
+        $foreign = array_replace($this->context, ['section_label' => $this->cohortB, 'section_id' => $this->sectionB, 'teacher_user_id' => $this->otherTeacher->id]);
         $this->get('/_assignment-scope/'.$this->otherAssignment->id.'?'.http_build_query($foreign))->assertForbidden();
         $this->withSession(['staff_auth_version' => 0]);
         $this->get($url)->assertRedirect('/login');

@@ -87,6 +87,7 @@ class ExaminationRoster
             $rows = $this->candidates($class, true);
             $participants = $class->participants()->orderBy('id')->lockForUpdate()->get();
             if ($data['action'] === 'prepare') {
+                app(ExaminationScheduling::class)->configurationComplete($exam);
                 foreach ($rows as $entry) {
                     $existing = ExamParticipant::where('exam_id', $exam->id)->where('student_id', $entry->student_id)->lockForUpdate()->first();
                     $this->valid(! $existing || ($existing->exam_class_id === $class->id && $existing->enrollment_id === $entry->id), 'Existing participation cannot be retargeted after enrollment changes.');
@@ -112,6 +113,7 @@ class ExaminationRoster
             } else {
                 $this->valid($participants->isNotEmpty(), 'Prepare a roster before finalization.');
                 $this->valid($rows->count() === $participants->count() && $rows->pluck('id')->sort()->values()->all() === $participants->pluck('enrollment_id')->sort()->values()->all(), 'Roster eligibility changed; reconcile before finalization.');
+                app(ExaminationScheduling::class)->finalizationReady($class);
                 foreach ($participants as $participant) {
                     $entry = $rows->firstWhere('id', $participant->enrollment_id);
                     $this->valid($entry && $entry->student_id === $participant->student_id && $entry->cohort_id === $participant->cohort_id, 'Historical roster scope mismatch.');

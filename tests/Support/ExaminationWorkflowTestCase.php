@@ -2,6 +2,7 @@
 
 namespace Tests\Support;
 
+use App\Models\ExamSubject;
 use App\Models\SchoolProfile;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
@@ -46,6 +47,11 @@ abstract class ExaminationWorkflowTestCase extends MarksDatabaseTestCase
     protected function finalizeRoster(): void
     {
         $this->post($this->workflowUrl(), $this->rosterPayload())->assertRedirect();
+        foreach (ExamSubject::where('exam_class_id', $this->f['class'])->orderBy('id')->get() as $i => $subject) {
+            if (! $subject->schedule) {
+                $this->post($this->workflowUrl('schedule'), ['expected_revision' => (int) DB::table('examinations')->where('id', $this->f['exam'])->value('revision'), 'schedule_revision' => 0, 'exam_subject_id' => $subject->id, 'starts_at' => '2026-07-15T'.(10 + $i).':00:00', 'ends_at' => '2026-07-15T'.(11 + $i).':00:00', 'reason' => 'Preliminary isolated schedule', 'confirmed' => 1])->assertRedirect();
+            }
+        }
         $this->post($this->workflowUrl(), $this->rosterPayload('finalize'))->assertRedirect();
     }
 }

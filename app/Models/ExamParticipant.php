@@ -5,7 +5,6 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
-use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class ExamParticipant extends Model
 {
@@ -61,7 +60,6 @@ class ExamParticipant extends Model
         return $this->belongsTo(Student::class, 'student_id');
     }
 
-
     public function allocatedBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'allocated_by');
@@ -71,7 +69,6 @@ class ExamParticipant extends Model
     {
         return $this->hasMany(ParticipantSubject::class, 'participant_id');
     }
-
 
     public function studentResults(): HasMany
     {

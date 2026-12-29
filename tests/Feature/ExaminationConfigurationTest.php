@@ -9,8 +9,8 @@ use App\Models\User;
 use App\Services\Examinations\ConfigureExamination;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
-use Tests\Support\MarksDatabaseTestCase;
 use Tests\Support\CombinedTeacherFixtures;
+use Tests\Support\MarksDatabaseTestCase;
 
 class ExaminationConfigurationTest extends MarksDatabaseTestCase
 {
@@ -42,7 +42,7 @@ class ExaminationConfigurationTest extends MarksDatabaseTestCase
 
     private function payload(array $changes = []): array
     {
-        return array_replace(['expected_revision' => Examination::findOrFail($this->f['exam'])->revision, 'subject_id' => $this->f['subject'], 'credit_hours'=>'4.00', 'mode' => 'Both', 'theory_max' => '75.25', 'theory_pass' => '0', 'practical_max' => '24.75', 'practical_pass' => '10.25'], $changes);
+        return array_replace(['expected_revision' => Examination::findOrFail($this->f['exam'])->revision, 'subject_id' => $this->f['subject'], 'credit_hours' => '4.00', 'mode' => 'Both', 'theory_max' => '75.25', 'theory_pass' => '0', 'practical_max' => '24.75', 'practical_pass' => '10.25'], $changes);
     }
 
     public function test_components_snapshots_revisions_and_ui(): void

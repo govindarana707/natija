@@ -14,7 +14,7 @@ class ExaminationScopesTest extends ExaminationDatabaseTestCase
     public function test_empty_rollback_reapplication_and_populated_guard(): void
     {
         $this->assertFalse(Schema::hasTable('exam_types'));
-        $this->assertTrue(Schema::hasColumn('examinations','type_code'));
+        $this->assertTrue(Schema::hasColumn('examinations', 'type_code'));
         $this->assertTrue(Schema::hasTable('exam_classes'));
         $this->academicSession();
         $this->expectException(\RuntimeException::class);
@@ -56,7 +56,7 @@ class ExaminationScopesTest extends ExaminationDatabaseTestCase
         $this->assertInstanceOf(CarbonImmutable::class, $exam->starts_on);
         $this->assertSame('123456', $exam->symbol_year_locked_at->format('u'));
         $this->assertSame($session, $exam->session->id);
-        $this->assertSame('Terminal',$exam->type_code);
+        $this->assertSame('Terminal', $exam->type_code);
         $this->assertFalse($exam->isFillable('code'));
         $this->assertFalse($exam->isFillable('symbol_year_locked_at'));
     }

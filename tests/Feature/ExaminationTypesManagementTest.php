@@ -2,13 +2,8 @@
 
 namespace Tests\Feature;
 
-use Tests\Support\CombinedTeacherFixtures;
-use App\Models\Examination;
-use App\Models\IdentifierSequence;
 use App\Models\SchoolProfile;
 use App\Models\User;
-use App\Services\Examinations\CreateExamination;
-use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Tests\Support\ExaminationDatabaseTestCase;
 
@@ -40,8 +35,8 @@ class ExaminationTypesManagementTest extends ExaminationDatabaseTestCase
         foreach (['Terminal', 'Unit Test', 'Final'] as $type) {
             $this->post('/admin/examinations', array_replace($this->payload, ['type_code' => $type]))->assertSessionHasNoErrors()->assertRedirect();
         }
-        $this->assertSame(['Terminal','Unit Test','Final'],DB::table('examinations')->orderBy('id')->pluck('type_code')->all());
-        foreach (['Terminal','Unit Test','Final'] as $type) {
+        $this->assertSame(['Terminal', 'Unit Test', 'Final'], DB::table('examinations')->orderBy('id')->pluck('type_code')->all());
+        foreach (['Terminal', 'Unit Test', 'Final'] as $type) {
             $this->get('/admin/examinations?type_code='.urlencode($type))->assertOk()->assertSee('1 matching / 3 examinations');
         }
         $this->getJson('/admin/examinations?type_code=Other')->assertUnprocessable();

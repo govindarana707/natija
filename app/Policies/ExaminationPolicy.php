@@ -42,5 +42,4 @@ class ExaminationPolicy
     {
         return $this->view($actor, $exam) && $exam->status === 'Draft' && $exam->configuration_locked_at === null;
     }
-
 }

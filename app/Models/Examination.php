@@ -34,7 +34,6 @@ class Examination extends Model
         return $this->belongsTo(AcademicSession::class, 'session_id');
     }
 
-
     public function examClasses(): HasMany
     {
         return $this->hasMany(ExamClass::class, 'exam_id');

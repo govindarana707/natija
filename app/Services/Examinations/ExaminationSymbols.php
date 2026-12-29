@@ -2,8 +2,8 @@
 
 namespace App\Services\Examinations;
 
-use App\Models\SchoolProfile;
 use App\Models\ExamParticipant;
+use App\Models\SchoolProfile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 

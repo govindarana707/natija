@@ -13,22 +13,22 @@ class ExaminationRosterTest extends ExaminationDatabaseTestCase
     public function test_participants_and_compulsory_applicability_share_the_clean_baseline(): void
     {
         $this->assertFalse(Schema::hasTable('participant_symbols'));
-        $this->assertTrue(Schema::hasColumns('exam_participants',['symbol','allocated_by','allocation_mode','allocated_at','allocation_bs_year']));
-        $this->assertSame('utf8mb4_bin',DB::selectOne("SELECT COLLATION_NAME AS collation_name FROM information_schema.columns WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='exam_participants' AND COLUMN_NAME='symbol'")->collation_name);
+        $this->assertTrue(Schema::hasColumns('exam_participants', ['symbol', 'allocated_by', 'allocation_mode', 'allocated_at', 'allocation_bs_year']));
+        $this->assertSame('utf8mb4_bin', DB::selectOne("SELECT COLLATION_NAME AS collation_name FROM information_schema.columns WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='exam_participants' AND COLUMN_NAME='symbol'")->collation_name);
         $f = $this->rosterFixture();
-        $this->rejected(fn () => DB::table('exam_participants')->insert($f['row']),1062,'uq_exam_participants_1');
-        DB::table('exam_participants')->update(['roster_status'=>'Excluded']);
-        $this->rejected(fn () => DB::table('exam_participants')->insert($f['row']),1062,'uq_exam_participants_1');
-        DB::table('students')->update(['dob'=>'2010-01-02']);
+        $this->rejected(fn () => DB::table('exam_participants')->insert($f['row']), 1062, 'uq_exam_participants_1');
+        DB::table('exam_participants')->update(['roster_status' => 'Excluded']);
+        $this->rejected(fn () => DB::table('exam_participants')->insert($f['row']), 1062, 'uq_exam_participants_1');
+        DB::table('students')->update(['dob' => '2010-01-02']);
         $model = ExamParticipant::sole();
-        $this->assertSame('2010-01-01',$model->identity_snapshot['dob']);
-        $this->assertSame('2010-01-02',$model->student->dob->format('Y-m-d'));
-        $this->assertSame($f['enrollment'],$model->enrollment_id);
-        $this->assertSame($f['offering'],$model->schoolClass->id);
-        $this->assertSame($f['exam'],$model->examination->id);
-        $this->assertSame($f['class'],$model->examClass->id);
-        $this->assertSame($f['actor'],$model->recordedBy->id);
-        $this->rejected(fn () => DB::table('enrollments')->where('id',$f['enrollment'])->delete(),1644,'Permanent');
+        $this->assertSame('2010-01-01', $model->identity_snapshot['dob']);
+        $this->assertSame('2010-01-02', $model->student->dob->format('Y-m-d'));
+        $this->assertSame($f['enrollment'], $model->enrollment_id);
+        $this->assertSame($f['offering'], $model->schoolClass->id);
+        $this->assertSame($f['exam'], $model->examination->id);
+        $this->assertSame($f['class'], $model->examClass->id);
+        $this->assertSame($f['actor'], $model->recordedBy->id);
+        $this->rejected(fn () => DB::table('enrollments')->where('id', $f['enrollment'])->delete(), 1644, 'Permanent');
         $this->expectException(\RuntimeException::class);
         $migration = require glob(database_path('migrations/*ds06*'))[0];
         $this->assertSame('academic_testing', DB::getDefaultConnection());
@@ -39,7 +39,7 @@ class ExaminationRosterTest extends ExaminationDatabaseTestCase
     {
         $f = $this->rosterFixture();
         $otherStudent = $this->student('ST000002');
-        $this->rejected(fn () => DB::table('exam_participants')->update(['class_id' => 99999]),1644,'Section label must match');
+        $this->rejected(fn () => DB::table('exam_participants')->update(['class_id' => 99999]), 1644, 'Section label must match');
         foreach ([
             [['recorded_by' => 99999], 'fk_exam_participants_1'],
             [['exam_class_id' => 99999], 'fk_exam_participants_2'],
@@ -64,24 +64,24 @@ class ExaminationRosterTest extends ExaminationDatabaseTestCase
     public function test_allocation_formats_scope_provenance_and_participation_are_permanent(): void
     {
         $f = $this->rosterFixture();
-        $row = ['symbol'=>'2083000001','allocation_mode'=>'Automatic','allocation_bs_year'=>2083,'allocated_by'=>$f['actor'],'allocated_at'=>'2026-07-01 00:00:00.123456'];
-        $participants=DB::table('exam_participants');
-        foreach ([['symbol'=>'2084000001'],['symbol'=>'2083000000'],['symbol'=>'208300002'],['symbol'=>'2083A00002'],['allocation_bs_year'=>null],['symbol'=>'manual','allocation_mode'=>'Manual','allocation_bs_year'=>null],['symbol'=>'BAD_ID'],['symbol'=>'BAD ID'],['allocation_mode'=>'Unknown'],['allocated_by'=>null],['symbol'=>null]] as $bad) {
-            $this->rejected(fn () => $participants->update(array_replace($row,$bad)),3819,'ck_participant_symbol');
+        $row = ['symbol' => '2083000001', 'allocation_mode' => 'Automatic', 'allocation_bs_year' => 2083, 'allocated_by' => $f['actor'], 'allocated_at' => '2026-07-01 00:00:00.123456'];
+        $participants = DB::table('exam_participants');
+        foreach ([['symbol' => '2084000001'], ['symbol' => '2083000000'], ['symbol' => '208300002'], ['symbol' => '2083A00002'], ['allocation_bs_year' => null], ['symbol' => 'manual', 'allocation_mode' => 'Manual', 'allocation_bs_year' => null], ['symbol' => 'BAD_ID'], ['symbol' => 'BAD ID'], ['allocation_mode' => 'Unknown'], ['allocated_by' => null], ['symbol' => null]] as $bad) {
+            $this->rejected(fn () => $participants->update(array_replace($row, $bad)), 3819, 'ck_participant_symbol');
         }
-        $this->rejected(fn () => $participants->update(array_replace($row,['allocated_by'=>99999])),1452,'fk_participant_allocator');
+        $this->rejected(fn () => $participants->update(array_replace($row, ['allocated_by' => 99999])), 1452, 'fk_participant_allocator');
         $participants->update($row);
-        foreach (['symbol'=>'2083000002','allocated_by'=>null,'allocation_bs_year'=>2084,'allocation_mode'=>'Manual','allocated_at'=>now()] as $k=>$v) {
-            $this->rejected(fn () => $participants->update([$k=>$v]),1644,'immutable');
+        foreach (['symbol' => '2083000002', 'allocated_by' => null, 'allocation_bs_year' => 2084, 'allocation_mode' => 'Manual', 'allocated_at' => now()] as $k => $v) {
+            $this->rejected(fn () => $participants->update([$k => $v]), 1644, 'immutable');
         }
         $model = ExamParticipant::sole();
-        $this->assertSame($f['actor'],$model->allocatedBy->id);
-        $this->assertSame('123456',$model->allocated_at->format('u'));
-        $otherExam = DB::table('examinations')->insertGetId($this->examRow($f['session'],'EXM000002','Duplicate symbol scope'));
-        $otherClass = DB::table('exam_classes')->insertGetId($this->examClassRow($otherExam,$f['session'],$f['offering']));
-        $duplicate = array_replace($f['row'],$row,['exam_id'=>$otherExam,'exam_class_id'=>$otherClass]);
-        $this->rejected(fn () => DB::table('exam_participants')->insert($duplicate),1062,'uq_participant_symbol');
-        $this->rejected(fn () => $participants->delete(),1644,'permanent');
+        $this->assertSame($f['actor'], $model->allocatedBy->id);
+        $this->assertSame('123456', $model->allocated_at->format('u'));
+        $otherExam = DB::table('examinations')->insertGetId($this->examRow($f['session'], 'EXM000002', 'Duplicate symbol scope'));
+        $otherClass = DB::table('exam_classes')->insertGetId($this->examClassRow($otherExam, $f['session'], $f['offering']));
+        $duplicate = array_replace($f['row'], $row, ['exam_id' => $otherExam, 'exam_class_id' => $otherClass]);
+        $this->rejected(fn () => DB::table('exam_participants')->insert($duplicate), 1062, 'uq_participant_symbol');
+        $this->rejected(fn () => $participants->delete(), 1644, 'permanent');
     }
 
     public function test_compulsory_applicability_rejects_cross_class_participants_and_subjects(): void
@@ -96,9 +96,9 @@ class ExaminationRosterTest extends ExaminationDatabaseTestCase
         $foreignSubject = DB::table('exam_subjects')->insertGetId($this->examSubjectRow($foreignClass, $foreignOffering, $foreignCurriculum));
         $row = ['participant_id' => $f['participant'], 'exam_class_id' => $f['class'], 'class_id' => $f['offering'], 'section_label' => $f['cohort'], 'exam_subject_id' => $f['examSubject']];
         $compulsory = DB::table('participant_subjects')->insertGetId($row);
-        $this->rejected(fn () => DB::table('participant_subjects')->insert($row),1062,'uq_participant_subjects_1');
-        $this->rejected(fn () => DB::table('participant_subjects')->insert(array_replace($row,['exam_subject_id'=>$foreignSubject])),1452,'fk_participant_subjects_2');
-        $this->rejected(fn () => DB::table('participant_subjects')->insert(array_replace($row,['participant_id'=>$foreignParticipant])),1452,'fk_participant_subjects_1');
+        $this->rejected(fn () => DB::table('participant_subjects')->insert($row), 1062, 'uq_participant_subjects_1');
+        $this->rejected(fn () => DB::table('participant_subjects')->insert(array_replace($row, ['exam_subject_id' => $foreignSubject])), 1452, 'fk_participant_subjects_2');
+        $this->rejected(fn () => DB::table('participant_subjects')->insert(array_replace($row, ['participant_id' => $foreignParticipant])), 1452, 'fk_participant_subjects_1');
         $this->assertFalse(Schema::hasColumn('participant_subjects','choice_id'));
         $this->assertSame($f['examSubject'],ParticipantSubject::findOrFail($compulsory)->exam_subject_id);
     }

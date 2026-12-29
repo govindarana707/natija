@@ -2,7 +2,6 @@
 
 namespace Tests\Feature;
 
-use Tests\Support\CombinedTeacherFixtures;
 use App\Models\Examination;
 use App\Models\IdentifierSequence;
 use App\Models\SchoolProfile;
@@ -10,6 +9,7 @@ use App\Models\User;
 use App\Services\Examinations\CreateExamination;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
+use Tests\Support\CombinedTeacherFixtures;
 use Tests\Support\ExaminationDatabaseTestCase;
 
 class ExaminationsTest extends ExaminationDatabaseTestCase

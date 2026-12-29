@@ -13,7 +13,7 @@ class ExaminationConfigurationTest extends ExaminationDatabaseTestCase
     public function test_schedule_storage_uses_the_integrated_baseline(): void
     {
         $this->assertFalse(Schema::hasTable('exam_schedules'));
-        $this->assertTrue(Schema::hasColumns('exam_subjects',['starts_at','ends_at','location','schedule_revision']));
+        $this->assertTrue(Schema::hasColumns('exam_subjects', ['starts_at', 'ends_at', 'location', 'schedule_revision']));
         $this->assertTrue(Schema::hasTable('exam_classes'));
         $row = $this->fixture();
         DB::table('exam_subjects')->insert($row);
@@ -81,9 +81,9 @@ class ExaminationConfigurationTest extends ExaminationDatabaseTestCase
         $this->rejected(fn () => DB::table('exam_subjects')->insert(array_replace($row, ['subject_id' => 999999])), 1452, 'fk_exam_subjects_2');
         $schedule = ['schedule_revision' => 1, 'starts_at' => '2026-07-01 04:15:00.123456', 'ends_at' => '2026-07-01 06:15:00.123456'];
         $id = $subject;
-        DB::table('exam_subjects')->where('id',$id)->update($schedule);
-        foreach ([['ends_at'=>$schedule['starts_at']],['ends_at'=>'2026-07-01 01:00:00'],['schedule_revision'=>0],['starts_at'=>null],['ends_at'=>null]] as $changes) {
-            $this->rejected(fn () => DB::table('exam_subjects')->where('id',$id)->update($changes),3819,'ck_subject_schedule');
+        DB::table('exam_subjects')->where('id', $id)->update($schedule);
+        foreach ([['ends_at' => $schedule['starts_at']], ['ends_at' => '2026-07-01 01:00:00'], ['schedule_revision' => 0], ['starts_at' => null], ['ends_at' => null]] as $changes) {
+            $this->rejected(fn () => DB::table('exam_subjects')->where('id', $id)->update($changes), 3819, 'ck_subject_schedule');
         }
         $model = ExamSubject::findOrFail($id);
         $this->assertNull($model->location);
@@ -93,13 +93,13 @@ class ExaminationConfigurationTest extends ExaminationDatabaseTestCase
         $model->location = 'Synthetic Hall';
         $model->save();
         $this->assertSame('Synthetic Hall', $model->fresh()->location);
-        $this->assertSame($row['exam_class_id'],$model->examClass->id);
-        $this->assertSame($row['class_id'],$model->schoolClass->id);
+        $this->assertSame($row['exam_class_id'], $model->examClass->id);
+        $this->assertSame($row['class_id'], $model->schoolClass->id);
         $master = $model->subject->id;
         DB::table('subjects')->where('id', $master)->update(['name' => 'Changed master name']);
         $this->assertSame('Synthetic Subject', ExamSubject::findOrFail($subject)->name_snapshot);
         $this->assertFalse(Schema::hasColumn('exam_schedules', 'scheduled_on'));
-        $this->rejected(fn () => DB::table('exam_classes')->where('id',$row['exam_class_id'])->delete(),1451,'fk_exam_subjects_1');
+        $this->rejected(fn () => DB::table('exam_classes')->where('id', $row['exam_class_id'])->delete(), 1451, 'fk_exam_subjects_1');
     }
 
     private function fixture(): array

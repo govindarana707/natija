@@ -30,17 +30,17 @@ class ExaminationRosterTest extends ExaminationWorkflowTestCase
         $this->postJson($this->workflowUrl(), $stale)->assertConflict();
         $this->postJson($this->workflowUrl(), $this->rosterPayload('exclude', ['participant_id' => $id]))->assertConflict();
         $this->assertDatabaseCount('audit_events', 5);
-        $this->assertDatabaseHas('audit_events',['action'=>'exam.schedule_saved']);
+        $this->assertDatabaseHas('audit_events', ['action' => 'exam.schedule_saved']);
     }
 
     public function test_optional_actions_are_rejected_and_complete_coverage_is_required(): void
     {
         $this->post($this->workflowUrl(), $this->rosterPayload())->assertRedirect();
-        $this->postJson($this->workflowUrl(), $this->rosterPayload('confirm_zero', ['participant_id'=>ExamParticipant::sole()->id]))->assertUnprocessable();
+        $this->postJson($this->workflowUrl(), $this->rosterPayload('confirm_zero', ['participant_id' => ExamParticipant::sole()->id]))->assertUnprocessable();
         $this->assertDatabaseCount('participant_subjects', 0);
         $this->schedulePreparedSubject();
         $this->post($this->workflowUrl(), $this->rosterPayload('finalize'))->assertRedirect();
-        $this->assertDatabaseHas('participant_subjects', ['exam_subject_id'=>$this->f['examSubject'], 'is_applicable'=>1]);
+        $this->assertDatabaseHas('participant_subjects', ['exam_subject_id' => $this->f['examSubject'], 'is_applicable' => 1]);
     }
 
     public function test_pending_ambiguous_and_unproven_terminal_enrollments_cannot_be_overridden(): void
@@ -69,11 +69,12 @@ class ExaminationRosterTest extends ExaminationWorkflowTestCase
         $this->get($this->workflowUrl('workflow'))->assertForbidden();
         $this->postJson($this->workflowUrl(), $this->rosterPayload())->assertForbidden();
     }
+
     private function schedulePreparedSubject(): void
     {
         $this->post($this->workflowUrl('schedule'), [
-            'expected_revision'=>DB::table('examinations')->value('revision'),'schedule_revision'=>0,'exam_subject_id'=>$this->f['examSubject'],
-            'starts_at'=>'2026-07-15T10:00:00','ends_at'=>'2026-07-15T11:00:00','reason'=>'Synthetic schedule','confirmed'=>1,
+            'expected_revision' => DB::table('examinations')->value('revision'), 'schedule_revision' => 0, 'exam_subject_id' => $this->f['examSubject'],
+            'starts_at' => '2026-07-15T10:00:00', 'ends_at' => '2026-07-15T11:00:00', 'reason' => 'Synthetic schedule', 'confirmed' => 1,
         ])->assertRedirect();
     }
 }

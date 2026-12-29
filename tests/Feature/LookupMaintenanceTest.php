@@ -23,7 +23,7 @@ class LookupMaintenanceTest extends PublishedResultTestCase
         }
         $run = $this->verifiedRun();
         $this->post('/admin/results/publication', $this->publicationPayload($run))->assertRedirect();
-        $result = $run->studentResults()->with('participant.student', 'participant.currentSymbol')->firstOrFail();
+        $result = $run->studentResults()->with('participant.student')->firstOrFail();
 
         return [$run, $result, ['code' => 'EXM000002', 'symbol' => $result->identity_snapshot['symbol'], 'dob' => $result->participant->student->dob->toDateString()]];
     }

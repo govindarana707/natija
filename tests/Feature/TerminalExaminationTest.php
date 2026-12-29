@@ -17,7 +17,7 @@ class TerminalExaminationTest extends PublishedResultTestCase
         $transition = fn ($target, $extra = []) => $this->post($url, ['target' => $target, 'expected_revision' => $this->examRevision(), 'confirmed' => 1, 'reason' => 'Explicit reviewed lifecycle'] + $extra);
         $transition('Completed')->assertConflict();
         $this->post('/admin/results/publication', $this->publicationPayload($run))->assertRedirect();
-        $result = $run->studentResults()->with('participant.student', 'participant.currentSymbol')->firstOrFail();
+        $result = $run->studentResults()->with('participant.student')->firstOrFail();
         $tuple = ['code' => 'EXM000002', 'symbol' => $result->identity_snapshot['symbol'], 'dob' => $result->participant->student->dob->toDateString()];
         DB::table('sessions')->insert(['id' => 'terminal-session', 'payload' => '', 'last_activity' => time()]);
         $token = app(PublicResultAccess::class)->issue('terminal-session', $tuple);

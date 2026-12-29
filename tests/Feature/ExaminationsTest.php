@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use Tests\Support\CombinedTeacherFixtures;
 use App\Models\Examination;
 use App\Models\IdentifierSequence;
 use App\Models\SchoolProfile;
@@ -21,17 +22,14 @@ class ExaminationsTest extends ExaminationDatabaseTestCase
     {
         parent::setUp();
         $this->withoutVite();
-        foreach (['2026_12_22_000700_create_exam_roster_and_symbols.php', '2026_12_22_000800_create_grading_bands.php', '2026_12_22_000900_create_marks_batches_and_entries.php', '2026_12_22_001000_create_marks_submissions_and_snapshots.php', '2026_12_22_001100_create_result_runs.php', '2026_12_22_001200_create_student_and_subject_results.php', '2026_12_22_001300_create_publications_and_current_pointer.php'] as $migration) {
-        }
         SchoolProfile::create(['name' => 'Synthetic School', 'address' => 'Test', 'phone' => '000', 'principal_name' => 'Synthetic Principal']);
         $this->admin = User::forceCreate(['name' => 'Synthetic Admin', 'username' => 'exam.admin', 'password' => 'synthetic-password', 'role' => 'Admin', 'status' => 'Active', 'must_change_password' => false, 'auth_version' => 1]);
         $this->actingAs($this->admin)->withSession(['staff_auth_version' => 1]);
         $session = $this->academicSession();
         [$offering] = $this->scope($session);
-        $type = DB::table('exam_types')->insertGetId(['name' => 'Terminal', 'name_normalized' => 'terminal']);
         $policy = $this->policy();
         DB::table('grading_policies')->where('id', $policy)->update(['status' => 'Active', 'approved_by' => $this->admin->id, 'approved_at' => now()]);
-        $this->payload = ['name' => 'First Terminal', 'session_id' => $session, 'exam_type_id' => $type, 'starts_on' => '2026-07-01', 'ends_on' => '2026-07-15', 'symbol_bs_year' => 2083, 'class_ids' => [$offering], 'grading_policy_id' => $policy];
+        $this->payload = ['name' => 'First Terminal', 'session_id' => $session, 'type_code' => 'Terminal', 'starts_on' => '2026-07-01', 'ends_on' => '2026-07-15', 'symbol_bs_year' => 2083, 'class_ids' => [$offering], 'grading_policy_id' => $policy];
     }
 
     public function test_creation_multi_class_identifier_and_database_listing(): void
@@ -45,7 +43,7 @@ class ExaminationsTest extends ExaminationDatabaseTestCase
         $this->assertSame('Draft', $exam->status);
         $this->assertSame(2, $exam->examClasses()->count());
         $this->assertSame(2, IdentifierSequence::sole()->next_number);
-        $this->get('/admin/examinations?search=EXM000001&status=Draft&class_id='.DB::table('class_offerings')->where('id', $second)->value('class_id'))->assertOk()->assertSee('1 matching / 1 examinations')->assertSee('First Terminal');
+        $this->get('/admin/examinations?search=EXM000001&status=Draft&class_id='.$second)->assertOk()->assertSee('1 matching / 1 examinations')->assertSee('First Terminal');
         $this->get('/admin/examinations/'.$exam->id)->assertOk()->assertSee('Class 10')->assertSee('Draft');
         $this->postJson('/admin/examinations', array_replace($this->payload, ['name' => ' FIRST   TERMINAL ']))->assertUnprocessable();
         $this->assertSame(2, IdentifierSequence::sole()->next_number);
@@ -58,7 +56,7 @@ class ExaminationsTest extends ExaminationDatabaseTestCase
 
     public function test_validation_scope_and_policy_fail_closed(): void
     {
-        foreach ([['status' => 'Completed'], ['code' => 'EXM999999'], ['name' => ['bad']], ['ends_on' => '2026-06-01'], ['starts_on' => '2026-02-30'], ['symbol_bs_year' => '2083 BS'], ['class_ids' => [$this->payload['class_ids'][0], $this->payload['class_ids'][0]]]] as $bad) {
+        foreach ([['type_code' => 'Other'], ['type_code' => 'terminal'], ['status' => 'Completed'], ['code' => 'EXM999999'], ['name' => ['bad']], ['ends_on' => '2026-06-01'], ['starts_on' => '2026-02-30'], ['symbol_bs_year' => '2083 BS'], ['class_ids' => [$this->payload['class_ids'][0], $this->payload['class_ids'][0]]]] as $bad) {
             $this->postJson('/admin/examinations', array_replace($this->payload, $bad))->assertUnprocessable();
         }
         $other = $this->academicSession('2084');
@@ -91,13 +89,12 @@ class ExaminationsTest extends ExaminationDatabaseTestCase
     {
         $this->post('/admin/examinations', $this->payload)->assertRedirect();
         $exam = Examination::sole();
-        $this->admin->role = 'Teacher';
-        $this->admin->save();
+        $teacher = CombinedTeacherFixtures::create(['teacher_code' => 'TCH0001']);
+        $this->actingAs($teacher->user);
         $this->get('/admin/examinations')->assertForbidden();
         $this->get('/admin/examinations/'.$exam->id)->assertForbidden();
         $this->postJson('/admin/examinations', $this->payload)->assertForbidden();
-        $this->admin->role = 'Admin';
-        $this->admin->save();
+        $this->actingAs($this->admin);
         $this->withSession(['staff_auth_version' => 2])->get('/admin/examinations')->assertRedirect(route('preview.login'));
         $this->actingAs($this->admin)->withSession(['staff_auth_version' => 1]);
         $this->app->detectEnvironment(fn () => 'production');

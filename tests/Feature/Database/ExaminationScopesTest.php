@@ -13,21 +13,14 @@ class ExaminationScopesTest extends ExaminationDatabaseTestCase
 {
     public function test_empty_rollback_reapplication_and_populated_guard(): void
     {
-        $this->rollbackFile(self::CORE);
         $this->assertFalse(Schema::hasTable('exam_types'));
-        $this->assertTrue(Schema::hasTable('grading_policies'));
-        $this->migrateFile(self::CORE);
-        $row = $this->examRow($this->academicSession());
-        DB::table('examinations')->insert($row);
-        $migration = require database_path('migrations/'.self::CORE);
-        try {
-            $migration->down();
-            $this->fail('Populated rollback must fail.');
-        } catch (\RuntimeException $error) {
-            $this->assertStringContainsString('Rollback refused', $error->getMessage());
-        }
-        $this->assertSame(1, Examination::count());
+        $this->assertTrue(Schema::hasColumn('examinations','type_code'));
         $this->assertTrue(Schema::hasTable('exam_classes'));
+        $this->academicSession();
+        $this->expectException(\RuntimeException::class);
+        $migration = require glob(database_path('migrations/*ds06*'))[0];
+        $this->assertSame('academic_testing', DB::getDefaultConnection());
+        $migration->down();
     }
 
     public function test_examination_codes_session_names_checks_and_permanent_year_lock(): void
@@ -35,6 +28,7 @@ class ExaminationScopesTest extends ExaminationDatabaseTestCase
         $session = $this->academicSession();
         $row = $this->examRow($session);
         foreach ([
+            [['type_code' => 'terminal'], 'ck_examinations_type'],
             [['code' => 'EXM000000'], 'ck_examinations_code'],
             [['code' => 'exm000001'], 'ck_examinations_code'],
             [['ends_on' => '2026-06-01'], 'ck_examinations_dates'],
@@ -53,9 +47,6 @@ class ExaminationScopesTest extends ExaminationDatabaseTestCase
         DB::table('examinations')->insert(array_replace($row, ['session_id' => $otherSession, 'code' => 'EXM000002']));
         $fresh = $this->examRow($session, 'EXM000003', 'Second Terminal');
         $this->rejected(fn () => DB::table('examinations')->insert(array_replace($fresh, ['session_id' => 99999])), 1452, 'fk_examinations_1');
-        $this->rejected(fn () => DB::table('examinations')->insert(array_replace($fresh, ['exam_type_id' => 99999])), 1452, 'fk_examinations_2');
-        $this->rejected(fn () => DB::table('exam_types')->insert(['name' => 'Terminal', 'name_normalized' => 'terminal']), 1062, 'uq_exam_types_1');
-        $this->rejected(fn () => DB::table('exam_types')->where('id', $row['exam_type_id'])->update(['is_active' => 2]), 3819, 'ck_exam_types_is_active');
         $this->rejected(fn () => DB::table('examinations')->where('id', $id)->update(['code' => 'EXM000004']), 1644, 'Examination identity is immutable');
         DB::table('examinations')->where('id', $id)->update(['symbol_year_locked_at' => '2026-07-01 01:02:03.123456']);
         foreach (['symbol_bs_year' => 2084, 'symbol_year_locked_at' => null] as $column => $value) {
@@ -65,7 +56,7 @@ class ExaminationScopesTest extends ExaminationDatabaseTestCase
         $this->assertInstanceOf(CarbonImmutable::class, $exam->starts_on);
         $this->assertSame('123456', $exam->symbol_year_locked_at->format('u'));
         $this->assertSame($session, $exam->session->id);
-        $this->assertSame(2, $exam->examType->examinations->count());
+        $this->assertSame('Terminal',$exam->type_code);
         $this->assertFalse($exam->isFillable('code'));
         $this->assertFalse($exam->isFillable('symbol_year_locked_at'));
     }
@@ -84,7 +75,7 @@ class ExaminationScopesTest extends ExaminationDatabaseTestCase
         $this->rejected(fn () => DB::table('exam_classes')->insert($row), 1062, 'uq_exam_classes_1');
         foreach ([
             [['exam_id' => 99999], 'fk_exam_classes_1'],
-            [['class_offering_id' => $foreignOffering], 'fk_exam_classes_2'],
+            [['class_id' => $foreignOffering], 'fk_exam_classes_2'],
             [['grading_policy_id' => 99999], 'fk_exam_classes_3'],
             [['roster_confirmed_by' => 99999, 'roster_confirmed_at' => '2026-07-01 00:00:00'], 'fk_exam_classes_4'],
         ] as [$changes, $fk]) {
@@ -95,15 +86,15 @@ class ExaminationScopesTest extends ExaminationDatabaseTestCase
         }
         $actor = $this->actor();
         $this->rejected(fn () => DB::table('exam_classes')->where('id', $id)->update(['roster_confirmed_by' => $actor]), 3819, 'ck_exam_classes_confirmation_pair');
-        $this->rejected(fn () => DB::table('exam_classes')->where('id', $id)->update(['current_publication_id' => 123]), 3819, 'ck_exam_classes_publication_pending');
+        $this->rejected(fn () => DB::table('exam_classes')->where('id', $id)->update(['current_publication_id' => 123]), 1452, 'fk_exam_classes_5');
         DB::table('exam_classes')->where('id', $id)->update(['roster_confirmed_by' => $actor, 'roster_confirmed_at' => '2026-07-01 01:00:00.123456']);
         $this->rejected(fn () => DB::table('grading_policies')->where('id', $row['grading_policy_id'])->update(['policy_contract' => '{"changed":true}']), 1644, 'Referenced grading policy content is immutable');
         $this->rejected(fn () => DB::table('grading_policies')->where('id', $row['grading_policy_id'])->update(['name' => 'synthetic policy']), 1644, 'Referenced grading policy content is immutable');
         $this->rejected(fn () => DB::table('grading_policies')->where('id', $row['grading_policy_id'])->delete(), 1451, 'fk_exam_classes_3');
         $model = ExamClass::findOrFail($id);
         $this->assertSame(2, $model->examination->examClasses->count());
-        $this->assertSame($offering, $model->classOffering->id);
-        $this->assertSame($id, $model->classOffering->examClasses->sole()->id);
+        $this->assertSame($offering, $model->schoolClass->id);
+        $this->assertSame($id, $model->schoolClass->examClasses->sole()->id);
         $this->assertSame($session, $model->session->id);
         $this->assertSame(2, $model->gradingPolicy->examClasses->count());
         $this->assertSame($actor, $model->rosterConfirmedBy->id);

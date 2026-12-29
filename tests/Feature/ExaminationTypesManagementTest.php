@@ -2,10 +2,12 @@
 
 namespace Tests\Feature;
 
-use App\Models\ExamType;
+use Tests\Support\CombinedTeacherFixtures;
+use App\Models\Examination;
+use App\Models\IdentifierSequence;
 use App\Models\SchoolProfile;
 use App\Models\User;
-use App\Services\Examinations\ExamTypes;
+use App\Services\Examinations\CreateExamination;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Tests\Support\ExaminationDatabaseTestCase;
@@ -14,6 +16,8 @@ class ExaminationTypesManagementTest extends ExaminationDatabaseTestCase
 {
     private User $admin;
 
+    private array $payload;
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -21,38 +25,27 @@ class ExaminationTypesManagementTest extends ExaminationDatabaseTestCase
         SchoolProfile::create(['name' => 'Synthetic School', 'address' => 'Test', 'phone' => '000', 'principal_name' => 'Synthetic Principal']);
         $this->admin = User::forceCreate(['name' => 'Synthetic Admin', 'username' => 'exam.admin', 'password' => 'synthetic-password', 'role' => 'Admin', 'status' => 'Active', 'must_change_password' => false, 'auth_version' => 1]);
         $this->actingAs($this->admin)->withSession(['staff_auth_version' => 1]);
-    }
-
-    public function test_types_normalize_deduplicate_and_protect_references(): void
-    {
-        $this->get('/admin/exam-types')->assertOk()->assertSee('No examination types match.');
-        $this->post('/admin/exam-types', ['name' => ' First   Term '])->assertRedirect();
-        $type = ExamType::sole();
-        $this->assertSame('first term', $type->name_normalized);
-        $this->postJson('/admin/exam-types', ['name' => 'FIRST TERM'])->assertUnprocessable();
-        $this->patch('/admin/exam-types/'.$type->id, ['name' => 'Terminal'])->assertRedirect();
         $session = $this->academicSession();
-        DB::table('examinations')->insert($this->examRow($session));
-        $this->patchJson('/admin/exam-types/'.$type->id, ['name' => 'Rewritten'])->assertForbidden();
-        $this->assertDatabaseCount('audit_events', 2);
-        $this->get('/admin/exam-types?search=Terminal')->assertOk()->assertSee('1 matching / 1 types');
+        [$offering] = $this->scope($session);
+        $policy = $this->policy();
+        DB::table('grading_policies')->where('id', $policy)->update(['status' => 'Active', 'approved_by' => $this->admin->id, 'approved_at' => now()]);
+        $this->payload = ['name' => 'First Terminal', 'session_id' => $session, 'type_code' => 'Terminal', 'starts_on' => '2026-07-01', 'ends_on' => '2026-07-15', 'symbol_bs_year' => 2083, 'class_ids' => [$offering], 'grading_policy_id' => $policy];
     }
 
-    public function test_type_authorization_strict_inputs_and_atomic_audit(): void
+    public function test_fixed_catalogue_and_scoped_names(): void
     {
-        $this->postJson('/admin/exam-types', ['name' => 'Bad', 'is_active' => false])->assertUnprocessable();
-        $this->postJson('/admin/exam-types', ['name' => ['bad']])->assertUnprocessable();
-        DB::unprepared("CREATE TRIGGER reject_exam_type_audit BEFORE INSERT ON audit_events FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Synthetic type audit failure'");
-        try {
-            app(ExamTypes::class)->save($this->admin->id, 1, null, ['name' => 'Terminal']);
-            $this->fail('Expected rollback');
-        } catch (QueryException $e) {
-            $this->assertStringContainsString('Synthetic type audit failure', $e->getMessage());
+        $this->get('/admin/exam-types')->assertNotFound();
+        $this->post('/admin/exam-types', ['name' => 'Other'])->assertNotFound();
+        $this->get('/admin/examinations')->assertOk()->assertSee('Unit Test')->assertSee('Final')->assertDontSee('Examination Types');
+        foreach (['Terminal', 'Unit Test', 'Final'] as $type) {
+            $this->post('/admin/examinations', array_replace($this->payload, ['type_code' => $type]))->assertSessionHasNoErrors()->assertRedirect();
         }
-        $this->assertDatabaseCount('exam_types', 0);
-        $this->admin->role = 'Teacher';
-        $this->admin->save();
-        $this->get('/admin/exam-types')->assertForbidden();
-        $this->postJson('/admin/exam-types', ['name' => 'Forbidden'])->assertForbidden();
+        $this->assertSame(['Terminal','Unit Test','Final'],DB::table('examinations')->orderBy('id')->pluck('type_code')->all());
+        foreach (['Terminal','Unit Test','Final'] as $type) {
+            $this->get('/admin/examinations?type_code='.urlencode($type))->assertOk()->assertSee('1 matching / 3 examinations');
+        }
+        $this->getJson('/admin/examinations?type_code=Other')->assertUnprocessable();
+        $this->rejected(fn () => DB::table('examinations')->update(['type_code' => 'Unknown']), 3819, 'ck_examinations_type');
+        $this->assertDatabaseCount('exam_classes', 3);
     }
 }

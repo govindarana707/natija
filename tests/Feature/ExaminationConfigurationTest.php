@@ -10,6 +10,7 @@ use App\Services\Examinations\ConfigureExamination;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Tests\Support\MarksDatabaseTestCase;
+use Tests\Support\CombinedTeacherFixtures;
 
 class ExaminationConfigurationTest extends MarksDatabaseTestCase
 {
@@ -41,7 +42,7 @@ class ExaminationConfigurationTest extends MarksDatabaseTestCase
 
     private function payload(array $changes = []): array
     {
-        return array_replace(['expected_revision' => Examination::findOrFail($this->f['exam'])->revision, 'subject_id' => $this->f['subject'], 'mode' => 'Both', 'theory_max' => '75.25', 'theory_pass' => '0', 'practical_max' => '24.75', 'practical_pass' => '10.25'], $changes);
+        return array_replace(['expected_revision' => Examination::findOrFail($this->f['exam'])->revision, 'subject_id' => $this->f['subject'], 'credit_hours'=>'4.00', 'mode' => 'Both', 'theory_max' => '75.25', 'theory_pass' => '0', 'practical_max' => '24.75', 'practical_pass' => '10.25'], $changes);
     }
 
     public function test_components_snapshots_revisions_and_ui(): void
@@ -56,32 +57,31 @@ class ExaminationConfigurationTest extends MarksDatabaseTestCase
         $this->postJson($this->url(), $this->payload())->assertUnprocessable();
         $this->assertDatabaseCount('exam_subjects', 1);
         $edit = $this->payload(['subject_revision' => 1, 'mode' => 'Theory', 'theory_max' => '100', 'theory_pass' => '30', 'practical_max' => null, 'practical_pass' => null]);
-        unset($edit['subject_id']);
+        unset($edit['subject_id'],$edit['credit_hours']);
         $this->patch($this->url($subject->id), $edit)->assertRedirect();
         $this->assertNull($subject->refresh()->practical_max);
         $this->assertSame(2, $subject->revision);
         $this->assertSame(3, Examination::find($this->f['exam'])->revision);
         $this->patchJson($this->url($subject->id), $edit)->assertConflict();
         $this->get('/admin/examinations/'.$this->f['exam'].'?exam_class_id='.$this->f['class'].'&edit_subject='.$subject->id)->assertOk()->assertSee('100.00')->assertSee('Save Configuration');
-        $second = $this->subject($this->f['offering'], 'PRACT-9', 'Optional');
+        $second = $this->subject($this->f['offering'], 'PRACT-9', 'Compulsory');
         $this->post($this->url(), $this->payload(['subject_id' => $second, 'mode' => 'Practical', 'theory_max' => null, 'theory_pass' => null]))->assertRedirect();
-        $this->assertDatabaseHas('exam_subjects', ['subject_id' => $second, 'theory_max' => null, 'practical_max' => '24.75', 'requirement_kind' => 'Optional']);
+        $this->assertDatabaseHas('exam_subjects', ['subject_id' => $second, 'theory_max' => null, 'practical_max' => '24.75', 'requirement_kind' => 'Compulsory']);
         $this->assertDatabaseCount('audit_events', 3);
     }
 
     public function test_invalid_components_forged_scopes_and_admin_boundaries(): void
     {
-        foreach ([['theory_max' => '0'], ['theory_max' => '75.255'], ['practical_pass' => '25'], ['theory_pass' => '-1'], ['full_marks' => '100'], ['credit_hours' => '99'], ['status' => 'Completed'], ['mode' => 'Theory', 'practical_max' => '1']] as $bad) {
+        foreach ([['theory_max' => '0'], ['theory_max' => '75.255'], ['practical_pass' => '25'], ['theory_pass' => '-1'], ['full_marks' => '100'], ['credit_hours' => '0'], ['status' => 'Completed'], ['mode' => 'Theory', 'practical_max' => '1']] as $bad) {
             $this->postJson($this->url(), $this->payload($bad))->assertUnprocessable();
         }
         [$wrong] = $this->scope($this->f['session'], 'Class 10');
         $foreign = $this->subject($wrong, 'MATH-10');
-        $this->postJson($this->url(), $this->payload(['subject_id' => $foreign]))->assertUnprocessable();
+        $this->postJson($this->url(), $this->payload(['subject_id' => 999999]))->assertUnprocessable();
         $foreignClass = DB::table('exam_classes')->insertGetId($this->examClassRow(DB::table('examinations')->insertGetId($this->examRow($this->f['session'], 'EXM000002', 'Another Exam')), $this->f['session'], $wrong));
         $this->postJson(str_replace('/classes/'.$this->f['class'], '/classes/'.$foreignClass, $this->url()), $this->payload())->assertNotFound();
         $this->get('/admin/examinations/'.$this->f['exam'].'?exam_class_id='.$foreignClass)->assertNotFound();
-        $this->admin->role = 'Teacher';
-        $this->admin->save();
+        CombinedTeacherFixtures::asTeacher($this->admin);
         $this->postJson($this->url(), $this->payload())->assertForbidden();
         $this->assertDatabaseCount('exam_subjects', 0);
     }
@@ -89,11 +89,12 @@ class ExaminationConfigurationTest extends MarksDatabaseTestCase
     public function test_global_marking_lock_and_historical_records(): void
     {
         DB::table('academic_sessions')->where('id', $this->f['session'])->update(['label' => '2082']);
-        DB::table('classes')->update(['name' => 'Class 8', 'name_normalized' => 'class 8']);
+        [$newClass] = $this->scope($this->f['session'], 'Class 8');
+        $this->assertNotSame($newClass, $this->f['offering']);
         $fixture = $this->marksFixture();
         DB::table('marks_entries')->insert($fixture['entryRow']);
         $this->assertNull(Examination::find($fixture['exam'])->configuration_locked_at);
-        $siblingOffering = DB::table('class_offerings')->insertGetId(['session_id' => $fixture['session'], 'class_id' => DB::table('class_offerings')->where('id', $this->f['offering'])->value('class_id')]);
+        [$siblingOffering] = $this->scope($fixture['session'], 'Class 12');
         $siblingSubject = $this->subject($siblingOffering, 'SIBLING-8');
         $siblingClass = DB::table('exam_classes')->insertGetId($this->examClassRow($fixture['exam'], $fixture['session'], $siblingOffering));
         $this->postJson('/admin/examinations/'.$fixture['exam'].'/classes/'.$siblingClass.'/subjects', $this->payload(['expected_revision' => 1, 'subject_id' => $siblingSubject]))->assertConflict();

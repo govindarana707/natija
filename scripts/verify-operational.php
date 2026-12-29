@@ -7,10 +7,17 @@ use Illuminate\Support\Facades\DB;
 require dirname(__DIR__).'/vendor/autoload.php';
 $app = require dirname(__DIR__).'/bootstrap/app.php';
 $app->make(Kernel::class)->bootstrap();
-$db=DB::connection();
-if(!$app->environment('local') || $db->getDriverName()!=='mysql' || $db->getDatabaseName()!=='natija' || !in_array($db->getConfig('host'),['localhost','127.0.0.1','::1'],true)){throw new RuntimeException('Local natija database required.');}
-$tables=$db->getSchemaBuilder()->getTableListing('natija',false);
-$retired=array_intersect($tables,['sections','class_offerings','cohorts','subject_offerings','progression_policies','class_progression_rules']);
-if(count($tables)!==43 || $retired){throw new RuntimeException('DS04 inventory mismatch.');}
+$db = DB::connection();
+if (! $app->environment('local') || $db->getDriverName() !== 'mysql' || $db->getDatabaseName() !== 'natija' || ! in_array($db->getConfig('host'), ['localhost', '127.0.0.1', '::1'], true)) {
+    throw new RuntimeException('Local natija database required.');
+}
+$tables = $db->getSchemaBuilder()->getTableListing('natija', false);
+$retired = array_intersect($tables, ['sections', 'class_offerings', 'cohorts', 'subject_offerings', 'progression_policies', 'class_progression_rules']);
+if (count($tables) !== 43 || $retired) {
+    throw new RuntimeException('DS04 inventory mismatch.');
+}
 
-echo json_encode(['business_tables'=>35,'physical_tables'=>43,'retired_academic_tables_absent'=>true,'foreign_keys'=>(int)$db->selectOne('SELECT COUNT(*) n FROM information_schema.referential_constraints WHERE CONSTRAINT_SCHEMA=DATABASE()')->n], JSON_PRETTY_PRINT),PHP_EOL;
+if (! User::where('role', 'Admin')->where('status', 'Active')->exists()) {
+    throw new RuntimeException('An Active Admin is required.');
+}
+echo json_encode(['business_tables' => 35, 'physical_tables' => 43, 'retired_academic_tables_absent' => true, 'foreign_keys' => (int) $db->selectOne('SELECT COUNT(*) n FROM information_schema.referential_constraints WHERE CONSTRAINT_SCHEMA=DATABASE()')->n], JSON_PRETTY_PRINT),PHP_EOL;

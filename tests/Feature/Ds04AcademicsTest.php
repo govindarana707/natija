@@ -9,8 +9,10 @@ use App\Models\SchoolProfile;
 use App\Models\Subject;
 use App\Models\TeacherAssignment;
 use App\Models\User;
+use App\Services\Students\EnrollStudent;
 use App\Support\SectionLabel;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use Tests\Support\CombinedTeacherFixtures;
 use Tests\Support\Ds04DatabaseTestCase;
 
@@ -19,7 +21,7 @@ class Ds04AcademicsTest extends Ds04DatabaseTestCase
     public function test_roll_ownership_and_locked_counters_are_class_and_section_scoped(): void
     {
         $c = $this->context();
-        $service = app(\App\Services\Students\EnrollStudent::class);
+        $service = app(EnrollStudent::class);
         $payload = ['session_id' => $c['session']->id, 'class_id' => $c['class']->id, 'section_label' => ' a ', 'roll_mode' => 'Automatic', 'starts_on' => '2026-04-15', 'change_reason' => 'Synthetic entry'];
         $students = array_map(fn ($n) => $this->student('ST'.str_pad((string) $n, 6, '0', STR_PAD_LEFT)), range(1, 5));
         $first = $service->apply($c['admin']->id, 1, $students[0], $payload);
@@ -35,7 +37,7 @@ class Ds04AcademicsTest extends Ds04DatabaseTestCase
         try {
             $service->apply($c['admin']->id, 1, $students[4], array_replace($payload, ['roll_mode' => 'Manual', 'roll_number' => '1']));
             $this->fail('A retained roll owner must not be replaced.');
-        } catch (\Illuminate\Validation\ValidationException $error) {
+        } catch (ValidationException $error) {
             $this->assertStringContainsString('permanently reserved', $error->getMessage());
         }
         $this->assertDatabaseCount('enrollments', 4);

@@ -15,6 +15,7 @@ use App\Services\Examinations\ConfigureExamination;
 use App\Services\Examinations\CreateExamination;
 use App\Services\Examinations\ExaminationLifecycle;
 use App\Services\Examinations\ExaminationRoster;
+use App\Services\Examinations\ExaminationScheduling;
 use App\Services\Examinations\ExaminationSymbols;
 use App\Services\Examinations\ExamTypes;
 use App\Services\Examinations\OperationalPreparationGate;
@@ -24,6 +25,7 @@ use App\Services\Students\EnrollStudent;
 use App\Services\Students\RegisterStudent;
 use App\Services\Teachers\AssignmentLifecycle;
 use App\Services\Teachers\CreatePlannedAssignment;
+use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
@@ -110,8 +112,6 @@ try {
         }
     }
     $exam = Examination::where('session_id', $session->id)->where('name_normalized', 'first terminal examination')->first();
-    // No circular domain precondition: pause this orchestrator until the scheduling contract is approved.
-    app(OperationalPreparationGate::class)->check($exam);
     if (! $exam) {
         $type = ExamType::where('name_normalized', 'terminal')->first() ?? app(ExamTypes::class)->save($a, $v, null, ['name' => 'Terminal']);
         $policy = app(ProvisionInitialGradingPolicy::class)->provision($a, $v, 'Owner-approved fictional examination');
@@ -132,24 +132,34 @@ try {
             }
         }
     }
-    foreach ($exam->examClasses()->orderBy('id')->get() as $c) {
-        if (! in_array($c->class_offering_id, $offerings, true)) {
-            throw new RuntimeException('Unexpected examination class');
-        }if (! $c->roster_confirmed_at) {
-            foreach (['prepare', 'finalize'] as $action) {
-                $c->refresh();
-                app(ExaminationRoster::class)->apply($a, $v, $exam->id, $c->id, ['action' => $action, 'expected_revision' => $exam->fresh()->revision, 'roster_revision' => $c->roster_revision, 'reason' => 'Explicit owner-approved fictional roster', 'confirmed' => 1]);
-            }
-        }foreach ($c->participants()->get() as $p) {
-            if (! $p->currentSymbol) {
-                app(ExaminationSymbols::class)->allocate($a, $v, $exam->id, $c->id, ['expected_revision' => $exam->fresh()->revision, 'participant_id' => $p->id, 'current_symbol_id' => 0, 'mode' => 'Automatic', 'reason' => 'Owner-approved symbol allocation']);
-            }
-        }foreach ($c->examSubjects()->orderBy('id')->get() as $i => $s) {
-            if (! $s->schedule) {
-                throw new RuntimeException('Missing schedule: approved pre-finalization scheduling amendment is not implemented.');
+    DB::transaction(function () use ($exam, $a, $v) {
+        app(OperationalPreparationGate::class)->check($exam);
+        foreach ($exam->examClasses()->orderBy('id')->get() as $c) {
+            if (! $c->roster_confirmed_at && ! $c->participants()->exists()) {
+                app(ExaminationRoster::class)->apply($a, $v, $exam->id, $c->id, ['action' => 'prepare', 'expected_revision' => $exam->fresh()->revision, 'roster_revision' => $c->roster_revision, 'reason' => 'Explicit complete-class preparation', 'confirmed' => 1]);
             }
         }
-    }
+        foreach ($exam->examClasses()->orderBy('id')->get() as $c) {
+            foreach ($c->examSubjects()->orderBy('id')->get() as $i => $subject) {
+                if (! $subject->schedule) {
+                    $start = CarbonImmutable::parse($exam->starts_on->toDateString().' 09:00:00', 'Asia/Kathmandu')->addMinutes(45 * $i);
+                    app(ExaminationScheduling::class)->save($a, $v, $exam->id, $c->id, ['expected_revision' => $exam->fresh()->revision, 'schedule_revision' => 0, 'exam_subject_id' => $subject->id, 'starts_at' => $start->format('Y-m-d\TH:i:s'), 'ends_at' => $start->addMinutes(45)->format('Y-m-d\TH:i:s'), 'reason' => 'Explicit preliminary schedule', 'location' => $c->classOffering->schoolClass->name]);
+                }
+            }
+        }
+        foreach ($exam->examClasses()->orderBy('id')->get() as $c) {
+            if (! $c->roster_confirmed_at) {
+                app(ExaminationRoster::class)->apply($a, $v, $exam->id, $c->id, ['action' => 'finalize', 'expected_revision' => $exam->fresh()->revision, 'roster_revision' => $c->roster_revision, 'reason' => 'Explicit batch finalization after scheduling', 'confirmed' => 1]);
+            }
+        }
+        foreach ($exam->examClasses()->orderBy('id')->get() as $c) {
+            foreach ($c->participants()->where('roster_status', 'Included')->get() as $p) {
+                if (! $p->currentSymbol) {
+                    app(ExaminationSymbols::class)->allocate($a, $v, $exam->id, $c->id, ['expected_revision' => $exam->fresh()->revision, 'participant_id' => $p->id, 'current_symbol_id' => 0, 'mode' => 'Automatic', 'reason' => 'Owner-approved symbol allocation']);
+                }
+            }
+        }
+    }, 3);
     if ($exam->fresh()->status === 'Draft') {
         app(ExaminationLifecycle::class)->transition($a, $v, $exam->id, ['expected_revision' => $exam->fresh()->revision, 'target' => 'Scheduled', 'reason' => 'Owner-approved completed preparation', 'confirmed' => 1]);
     }

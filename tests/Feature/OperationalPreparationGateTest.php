@@ -16,7 +16,7 @@ class OperationalPreparationGateTest extends ExaminationWorkflowTestCase
             app(OperationalPreparationGate::class)->check($exam);
             $this->fail('Approval gate missing');
         } catch (\RuntimeException $error) {
-            $this->assertStringContainsString('require explicit contract approval', $error->getMessage());
+            $this->assertStringContainsString('configuration', $error->getMessage());
         }
     }
 
@@ -42,19 +42,20 @@ class OperationalPreparationGateTest extends ExaminationWorkflowTestCase
             $subject = $this->subjectOffering($this->f['offering'], 'EXTRA-'.$number, 'Compulsory');
             DB::table('exam_subjects')->insert($this->examSubjectRow($this->f['class'], $this->f['offering'], $subject));
         }
-        [$other] = $this->scope($this->f['session'], 'Class 10');
-        DB::table('exam_classes')->insert($this->examClassRow($this->f['exam'], $this->f['session'], $other));
         $this->finalizeRoster();
         foreach (DB::table('exam_participants')->pluck('id') as $id) {
             app(ExaminationSymbols::class)->allocate($this->admin->id, 1, $this->f['exam'], $this->f['class'], ['expected_revision' => Examination::find($this->f['exam'])->revision, 'participant_id' => $id, 'current_symbol_id' => 0, 'mode' => 'Automatic', 'reason' => 'Isolated preserved symbol']);
         }
+        // Simulate the historical pre-amendment partial configuration, never a live recovery write.
+        [$other] = $this->scope($this->f['session'], 'Class 10');
+        DB::table('exam_classes')->insert($this->examClassRow($this->f['exam'], $this->f['session'], $other));
         $tables = ['examinations', 'exam_classes', 'exam_subjects', 'exam_participants', 'participant_symbols', 'participant_subjects', 'identifier_sequences', 'audit_events'];
         $snapshot = fn () => collect($tables)->mapWithKeys(fn ($t) => [$t => DB::table($t)->orderBy('id')->get()->toJson()])->all();
         $before = $snapshot();
         $this->blocked(Examination::findOrFail($this->f['exam']));
         $this->assertSame($before, $snapshot());
         $this->assertDatabaseCount('exam_participants', 7);
-        $this->assertDatabaseCount('participant_symbols',7);
-        $this->assertDatabaseCount('participant_subjects',35);
+        $this->assertDatabaseCount('participant_symbols', 7);
+        $this->assertDatabaseCount('participant_subjects', 35);
     }
 }

@@ -72,14 +72,16 @@ class ExaminationScheduling
     public function finalizationReady(ExamClass $class): void
     {
         $this->configurationComplete($class->examination);
-        foreach ($class->examSubjects()->orderBy('id')->lockForUpdate()->get() as $subject) {
-            if ($this->eligible($subject) === []) {
-                continue;
+        foreach ($class->examination->examClasses()->orderBy('id')->lockForUpdate()->get() as $scope) {
+            foreach ($scope->examSubjects()->orderBy('id')->lockForUpdate()->get() as $subject) {
+                if ($this->eligible($subject) === []) {
+                    continue;
+                }
+                $slot = $subject->schedule()->lockForUpdate()->first();
+                abort_unless($slot, 409, 'Schedule every applicable subject before finalization.');
+                $this->interval($subject, $slot->starts_at, $slot->ends_at);
+                abort_if($this->conflicts($subject, $slot->starts_at, $slot->ends_at), 409, 'Eligible student schedule conflict blocks finalization.');
             }
-            $slot = $subject->schedule()->lockForUpdate()->first();
-            abort_unless($slot, 409, 'Schedule every applicable subject before finalization.');
-            $this->interval($subject, $slot->starts_at, $slot->ends_at);
-            abort_if($this->conflicts($subject, $slot->starts_at, $slot->ends_at), 409, 'Eligible student schedule conflict blocks finalization.');
         }
     }
 

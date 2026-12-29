@@ -3,11 +3,11 @@
 **Document:** 14-PROJECT-STATUS.md\
 **Type:** Living project record\
 **Initial baseline:** 2026-12-13\
-**Current phase:** DS04 - Academic consolidation verified; DS05 not started\
+**Current phase:** DS05 - Enrollment and roll consolidation verified; DS06 not started\
 **Release status:** Owner-approved frontend preview baseline; no production release\
-**Owner acceptance:** DS01.5 reduced contract and final amendments approved; DS04 authorized and executed; DS05 requires separate approval
+**Owner acceptance:** DS01.5 reduced contract and final amendments approved; DS04 and DS05 authorized and executed; DS06 requires separate approval
 
-The F16 record below is historical. Current database direction and phase evidence are recorded in [DS01.5](DS01.5-REDUCED-ACADEMIC-CONTRACT.md), [DS02](DS02-BACKUP-AND-RESTORE-VERIFICATION.md) and [DS03](DS03-TEACHER-USER-CONSOLIDATION.md). The reduced 15-business/19-physical target is approved; DS04 runtime consolidation is verified; DS05 remains unauthorized. Existing runtime behavior governs later phases until their approved migrations are completed.
+The F16 record below is historical. Current database direction and phase evidence are recorded in [DS01.5](DS01.5-REDUCED-ACADEMIC-CONTRACT.md), [DS02](DS02-BACKUP-AND-RESTORE-VERIFICATION.md) and [DS03](DS03-TEACHER-USER-CONSOLIDATION.md). The reduced 15-business/19-physical target is approved; DS04 and [DS05 enrollment consolidation](DS05-ENROLLMENT-CONSOLIDATION.md) are verified. Current local inventory is 33 business / 41 physical tables; DS06 remains unauthorized. Existing runtime behavior governs later phases until their approved migrations are completed.
 
 ## F16 — Current verified checkpoint
 

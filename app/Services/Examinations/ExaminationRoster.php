@@ -55,6 +55,7 @@ class ExaminationRoster
         $subjects = $class->examSubjects()->orderBy('id')->get();
         $this->valid($subjects->isNotEmpty(), 'Configure examination subjects first.');
         $this->valid($subjects->every(fn ($subject) => $subject->requirement_kind === 'Compulsory'), 'Only compulsory subjects are supported.');
+
         return $subjects->mapWithKeys(fn ($subject) => [$subject->id => true])->all();
     }
 

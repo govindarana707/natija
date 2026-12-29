@@ -60,12 +60,12 @@ class LookupIndex
     {
         $keys = $this->keys();
         $exam = $publication->examClass->examination;
-        foreach ($publication->resultRun->studentResults()->with('participant.student', 'participant.currentSymbol')->orderBy('id')->get() as $result) {
+        foreach ($publication->resultRun->studentResults()->with('participant.student')->orderBy('id')->get() as $result) {
             $participant = $result->participant;
             $student = $participant->student;
-            abort_unless($participant->roster_status === 'Included' && $participant->exam_id === $exam->id && $participant->currentSymbol && $result->identity_snapshot['symbol'] === $participant->currentSymbol->symbol, 409, 'Publication source identity mismatch.');
+            abort_unless($participant->roster_status === 'Included' && $participant->exam_id === $exam->id && $participant->symbol && $result->identity_snapshot['symbol'] === $participant->symbol, 409, 'Publication source identity mismatch.');
             foreach ($keys as $version => $key) {
-                ResultLookupKey::forceCreate(['publication_id' => $publication->id, 'student_result_id' => $result->id, 'key_version' => $version, 'lookup_digest' => $this->digest($version, $key, $exam->id, $participant->currentSymbol->symbol, $student->dob->toDateString()), 'identity_revision' => $student->identity_revision]);
+                ResultLookupKey::forceCreate(['publication_id' => $publication->id, 'student_result_id' => $result->id, 'key_version' => $version, 'lookup_digest' => $this->digest($version, $key, $exam->id, $participant->symbol, $student->dob->toDateString()), 'identity_revision' => $student->identity_revision]);
             }
         }
     }

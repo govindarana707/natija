@@ -57,7 +57,7 @@ class ExaminationLifecycle
                 }
                 $included = $class->participants()->where('roster_status', 'Included')->orderBy('id')->lockForUpdate()->get();
                 foreach ($included as $participant) {
-                    $this->valid($participant->currentSymbol()->exists() && $exam->symbol_year_locked_at !== null, 'Every Included participant requires a current symbol and locked BS year.');
+                    $this->valid($participant->symbol !== null && $exam->symbol_year_locked_at !== null, 'Every Included participant requires a current symbol and locked BS year.');
                     foreach ($subjects->where('requirement_kind', 'Compulsory') as $subject) {
                         $this->valid($participant->participantSubjects()->where('exam_subject_id', $subject->id)->where('is_applicable', true)->exists(), 'Compulsory applicability is incomplete.');
                     }
@@ -67,7 +67,7 @@ class ExaminationLifecycle
                     if (! $applicable) {
                         continue;
                     }
-                    $slot = $subject->schedule;
+                    $slot = $subject->starts_at ? $subject : null;
                     $this->valid($slot !== null, 'Schedule every applicable subject first.');
                     $start = $slot->starts_at->setTimezone('Asia/Kathmandu');
                     $end = $slot->ends_at->setTimezone('Asia/Kathmandu');
@@ -81,7 +81,7 @@ class ExaminationLifecycle
             }
             if ($exam->status === 'In Progress') {
                 $this->valid($today >= $exam->ends_on->toDateString(), 'The Kathmandu examination end date has not arrived.');
-                $unfinished = DB::table('exam_schedules')->whereIn('exam_subject_id', ExamSubject::whereIn('exam_class_id', $classes->pluck('id'))->select('id'))->where('ends_at', '>', now('UTC'))->lockForUpdate()->exists();
+                $unfinished = ExamSubject::whereIn('exam_class_id', $classes->pluck('id'))->where('ends_at', '>', now('UTC'))->lockForUpdate()->exists();
                 $this->valid(! $unfinished, 'All scheduled examination intervals must finish before marks entry.');
             }
             $before = $exam->status;

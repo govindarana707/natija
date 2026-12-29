@@ -17,11 +17,11 @@ class ExaminationWorkflowController extends Controller
     public function symbols(Request $request, string $exam, string $class, ExaminationSymbols $service)
     {
         $this->guard();
-        $data = $request->validate(['expected_revision' => ['required', 'integer', 'min:1'], 'participant_id' => ['required', 'integer', 'min:1'], 'current_symbol_id' => ['required', 'integer', 'min:0'], 'mode' => ['required', Rule::in(['Manual', 'Automatic'])], 'symbol' => ['nullable', 'required_if:mode,Manual', 'prohibited_if:mode,Automatic', 'string', 'max:30'], 'reason' => ['required', 'string', 'max:500'], 'confirmed' => ['required', 'accepted']]);
+        $data = $request->validate(['expected_revision' => ['required', 'integer', 'min:1'], 'participant_id' => ['required', 'integer', 'min:1'], 'current_symbol_id' => ['prohibited'], 'mode' => ['required', Rule::in(['Manual', 'Automatic'])], 'symbol' => ['nullable', 'required_if:mode,Manual', 'prohibited_if:mode,Automatic', 'string', 'max:30'], 'reason' => ['required', 'string', 'max:500'], 'confirmed' => ['required', 'accepted']]);
         abort_if(array_diff(array_keys($request->all()), ['_token', ...array_keys($data)]) !== [], 422);
         $service->allocate($request->user()->id, $request->session()->get('staff_auth_version'), (int) $exam, (int) $class, $data);
 
-        return redirect()->route('admin.examinations.workflow', [$exam, $class])->with('workflowSaved', 'Symbol recorded; historical reservations are preserved.');
+        return redirect()->route('admin.examinations.workflow', [$exam, $class])->with('workflowSaved', 'Permanent symbol allocated.');
     }
 
     public function schedule(Request $request, string $exam, string $class, ExaminationScheduling $service)
@@ -46,9 +46,9 @@ class ExaminationWorkflowController extends Controller
         $filters = $request->validate(['page' => ['sometimes', 'integer', 'min:1', 'max:1000000'], 'subjects_page' => ['sometimes', 'integer', 'min:1', 'max:1000000']]);
         $exam = Examination::findOrFail($exam);
         $class = $exam->examClasses()->whereKey($class)->firstOrFail();
-        $participants = $class->participants()->with('currentSymbol:id,participant_id,symbol')->orderBy('student_id')->orderBy('id')->paginate(25)->appends($filters);
+        $participants = $class->participants()->orderBy('student_id')->orderBy('id')->paginate(25)->appends($filters);
         abort_if($participants->currentPage() > $participants->lastPage(), 404);
-        $subjects = $class->examSubjects()->with('schedule')->orderBy('code_snapshot')->orderBy('id')->paginate(25, ['*'], 'subjects_page')->appends($filters);
+        $subjects = $class->examSubjects()->orderBy('code_snapshot')->orderBy('id')->paginate(25, ['*'], 'subjects_page')->appends($filters);
         abort_if($subjects->currentPage() > $subjects->lastPage(), 404);
 
         $symbolsEditable = in_array($exam->status, ['Draft', 'Scheduled', 'In Progress', 'Marks Entry'], true)

@@ -32,7 +32,7 @@ class PublicResultAccess
         }
         $run = $publication->resultRun;
         abort_unless($run->status === 'Complete' && $run->rank_ready && $run->verified_at !== null && $run->verified_source_revision === $run->source_revision && $run->exam_class_id === $class->id, 404, self::ERROR);
-        abort_unless($participant->currentSymbol && $result->identity_snapshot['symbol'] === $participant->currentSymbol->symbol, 404, self::ERROR);
+        abort_unless($participant->symbol && $result->identity_snapshot['symbol'] === $participant->symbol, 404, self::ERROR);
 
         return [$result, $student, $class, $publication];
     }
@@ -54,7 +54,7 @@ class PublicResultAccess
             }
             abort_unless($matches->isNotEmpty() && $matches->pluck('student_result_id')->unique()->count() === 1 && $matches->pluck('publication_id')->unique()->count() === 1, 404, self::ERROR);
             [$result, $student, $class, $publication] = $this->guard($matches->first());
-            abort_unless($class->exam_id === $exam->id && $result->participant->currentSymbol->symbol === $tuple['symbol'] && $student->dob->toDateString() === $tuple['dob'], 404, self::ERROR);
+            abort_unless($class->exam_id === $exam->id && $result->participant->symbol === $tuple['symbol'] && $student->dob->toDateString() === $tuple['dob'], 404, self::ERROR);
             // The database session must already be persisted by Laravel's session handler.
             abort_unless(DB::table('sessions')->where('id', $sessionId)->exists(), 503, 'Result access requires a server-side database session.');
             $token = bin2hex(random_bytes(32));

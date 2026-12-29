@@ -33,11 +33,11 @@ abstract class ResultWorkflowTestCase extends ExaminationWorkflowTestCase
         $this->f = array_replace($this->f, ['offering' => $offering, 'cohort' => $this->resultCohorts[0], 'exam' => $exam, 'class' => $class, 'examSubject' => $this->resultSubjects[0]]);
         $this->finalizeRoster();
         foreach (DB::table('exam_participants')->where('exam_id', $exam)->pluck('id') as $participant) {
-            $this->post($this->workflowUrl('symbols'), ['expected_revision' => $this->examRevision(), 'participant_id' => $participant, 'current_symbol_id' => 0, 'mode' => 'Automatic', 'reason' => 'Isolated symbol', 'confirmed' => 1])->assertRedirect();
+            $this->post($this->workflowUrl('symbols'), ['expected_revision' => $this->examRevision(), 'participant_id' => $participant, 'mode' => 'Automatic', 'reason' => 'Isolated symbol', 'confirmed' => 1])->assertRedirect();
         }
         foreach ($this->resultSubjects as $n => $subject) {
             $hour = 10 + $n;
-            $this->post($this->workflowUrl('schedule'), ['expected_revision' => $this->examRevision(), 'schedule_revision' => (int) DB::table('exam_schedules')->where('exam_subject_id', $subject)->value('revision'), 'exam_subject_id' => $subject, 'starts_at' => '2026-07-15T'.$hour.':00:00', 'ends_at' => '2026-07-15T'.($hour + 1).':00:00', 'reason' => 'Isolated schedule', 'confirmed' => 1])->assertRedirect();
+            $this->post($this->workflowUrl('schedule'), ['expected_revision' => $this->examRevision(), 'schedule_revision' => (int) DB::table('exam_subjects')->where('id', $subject)->value('schedule_revision'), 'exam_subject_id' => $subject, 'starts_at' => '2026-07-15T'.$hour.':00:00', 'ends_at' => '2026-07-15T'.($hour + 1).':00:00', 'reason' => 'Isolated schedule', 'confirmed' => 1])->assertRedirect();
         }
         $this->travelTo(CarbonImmutable::parse('2026-07-15 06:15:00', 'UTC'));
         foreach (['Scheduled', 'In Progress', 'Marks Entry'] as $target) {

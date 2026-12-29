@@ -76,7 +76,7 @@ class ResultProcessingService
             foreach ($prepared as $id => $calculated) {
                 $input = $source['students'][$id];
                 $participant = $input['participant'];
-                $record = StudentResult::forceCreate(array_intersect_key($calculated, array_flip(['applicable_max_total', 'obtained_total', 'percentage_display', 'weighted_grade_sum', 'credit_sum', 'gpa_display', 'result_status', 'comparability_signature', 'comparability_snapshot', 'rank_number'])) + ['result_run_id' => $run->id, 'exam_class_id' => $class->id, 'participant_id' => $id, 'identity_snapshot' => array_replace($participant->identity_snapshot, ['symbol' => $participant->currentSymbol->symbol, 'roll_number' => $participant->roll_snapshot])]);
+                $record = StudentResult::forceCreate(array_intersect_key($calculated, array_flip(['applicable_max_total', 'obtained_total', 'percentage_display', 'weighted_grade_sum', 'credit_sum', 'gpa_display', 'result_status', 'comparability_signature', 'comparability_snapshot', 'rank_number'])) + ['result_run_id' => $run->id, 'exam_class_id' => $class->id, 'participant_id' => $id, 'identity_snapshot' => array_replace($participant->identity_snapshot, ['symbol' => $participant->symbol, 'roll_number' => $participant->roll_snapshot])]);
                 foreach ($input['subjects'] as $psId => $subject) {
                     SubjectResult::forceCreate($calculated['subjects'][$psId] + ['student_result_id' => $record->id, 'participant_id' => $id, 'participant_subject_id' => $psId, 'submitted_mark_id' => $subject['submitted_mark_id'], 'configuration_snapshot' => $subject['configuration'] + ['subject_id' => $subject['subject_id']]]);
                 }

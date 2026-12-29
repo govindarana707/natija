@@ -39,7 +39,7 @@ class VerifiedClassSource
             $this->valid(MarksDecimal::cents($subject->credit_hours) > 0, 'Positive subject credit required.');
             $subjectMeta[] = $subject->only(['id', 'subject_id', 'code_snapshot', 'name_snapshot', 'requirement_kind', 'credit_hours', 'theory_max', 'theory_pass', 'practical_max', 'practical_pass', 'revision']);
         }
-        $all = $class->participants()->with(['currentSymbol', 'student:id,identity_revision'])->orderBy('student_id')->orderBy('id')->lockForUpdate()->get();
+        $all = $class->participants()->with(['student:id,identity_revision'])->orderBy('student_id')->orderBy('id')->lockForUpdate()->get();
         $participants = $all->where('roster_status', 'Included')->keyBy('id');
         $this->valid($participants->isNotEmpty(), 'No Included participants to process.');
         $psRows = ParticipantSubject::where('exam_class_id', $class->id)->whereIn('participant_id', $participants->keys())->where('is_applicable', true)->orderBy('id')->lockForUpdate()->get();
@@ -49,7 +49,7 @@ class VerifiedClassSource
         $students = [];
         $participantMeta = [];
         foreach ($participants as $participant) {
-            $this->valid($participant->currentSymbol !== null && $class->examination->symbol_year_locked_at !== null, 'Current symbols and locked BS year required.');
+            $this->valid($participant->symbol !== null && $class->examination->symbol_year_locked_at !== null, 'Current symbols and locked BS year required.');
             $mine = $byParticipant->get($participant->id, collect());
             $this->valid($mine->isNotEmpty(), 'Participant has no applicable subjects.');
             foreach ($subjects->where('requirement_kind', 'Compulsory') as $subject) {
@@ -62,7 +62,7 @@ class VerifiedClassSource
                 $this->valid($subject->requirement_kind === 'Compulsory', 'Only compulsory subjects are supported.');
                 $required[$subject->id.':'.$ps->section_label][] = $ps->id;
             }
-            $participantMeta[] = ['id' => $participant->id, 'student_id' => $participant->student_id, 'identity_revision' => $participant->student->identity_revision, 'enrollment_id' => $participant->enrollment_id, 'section_label' => $participant->section_label, 'roster_revision' => $participant->roster_revision, 'identity' => $participant->identity_snapshot, 'roll' => $participant->roll_snapshot, 'symbol_id' => $participant->currentSymbol->id, 'symbol' => $participant->currentSymbol->symbol];
+            $participantMeta[] = ['id' => $participant->id, 'student_id' => $participant->student_id, 'identity_revision' => $participant->student->identity_revision, 'enrollment_id' => $participant->enrollment_id, 'section_label' => $participant->section_label, 'roster_revision' => $participant->roster_revision, 'identity' => $participant->identity_snapshot, 'roll' => $participant->roll_snapshot, 'symbol' => $participant->symbol];
         }
         $batches = MarksBatch::where('exam_class_id', $class->id)->orderBy('id')->lockForUpdate()->get();
         $batches->load(['entries' => fn ($q) => $q->orderBy('id')->lockForUpdate(), 'currentSubmission' => fn ($q) => $q->lockForUpdate()->with(['marks' => fn ($m) => $m->orderBy('id')->lockForUpdate()])]);

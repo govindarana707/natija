@@ -20,6 +20,7 @@ class SchoolProfile extends Model
     {
         return [
             'profile_revision' => 'integer',
+            'next_symbol' => 'integer',
             'created_at' => 'immutable_datetime',
             'updated_at' => 'immutable_datetime',
         ];

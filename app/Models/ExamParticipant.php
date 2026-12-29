@@ -16,6 +16,7 @@ class ExamParticipant extends Model
     protected function casts(): array
     {
         return [
+            'allocated_at' => 'immutable_datetime', 'allocation_bs_year' => 'integer', 'allocated_by' => 'integer',
             'exam_class_id' => 'integer',
             'class_id' => 'integer',
             'enrollment_id' => 'integer',
@@ -60,9 +61,10 @@ class ExamParticipant extends Model
         return $this->belongsTo(Student::class, 'student_id');
     }
 
-    public function symbols(): HasMany
+
+    public function allocatedBy(): BelongsTo
     {
-        return $this->hasMany(ParticipantSymbol::class, 'participant_id');
+        return $this->belongsTo(User::class, 'allocated_by');
     }
 
     public function participantSubjects(): HasMany
@@ -70,10 +72,6 @@ class ExamParticipant extends Model
         return $this->hasMany(ParticipantSubject::class, 'participant_id');
     }
 
-    public function currentSymbol(): HasOne
-    {
-        return $this->hasOne(ParticipantSymbol::class, 'participant_id')->where('is_current', true);
-    }
 
     public function studentResults(): HasMany
     {

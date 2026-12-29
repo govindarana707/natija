@@ -23,9 +23,9 @@ class LookupKeyMaintenance
         $participant = $result->participant;
         $student = $participant->student;
         $run = $publication->resultRun;
-        abort_unless($run->status === 'Complete' && $run->rank_ready && $run->verified_at && $run->verified_source_revision === $run->source_revision && $result->result_run_id === $run->id && $result->exam_class_id === $publication->exam_class_id && $participant->roster_status === 'Included' && $participant->currentSymbol && ($result->identity_snapshot['symbol'] ?? null) === $participant->currentSymbol->symbol, 409, 'Published lookup source is inconsistent.');
+        abort_unless($run->status === 'Complete' && $run->rank_ready && $run->verified_at && $run->verified_source_revision === $run->source_revision && $result->result_run_id === $run->id && $result->exam_class_id === $publication->exam_class_id && $participant->roster_status === 'Included' && $participant->symbol && ($result->identity_snapshot['symbol'] ?? null) === $participant->symbol, 409, 'Published lookup source is inconsistent.');
 
-        return ['publication_id' => $publication->id, 'student_result_id' => $result->id, 'key_version' => $version, 'lookup_digest' => $this->index->digest($version, $key, $participant->exam_id, $participant->currentSymbol->symbol, $student->dob->toDateString()), 'identity_revision' => $student->identity_revision];
+        return ['publication_id' => $publication->id, 'student_result_id' => $result->id, 'key_version' => $version, 'lookup_digest' => $this->index->digest($version, $key, $participant->exam_id, $participant->symbol, $student->dob->toDateString()), 'identity_revision' => $student->identity_revision];
     }
 
     // Caller holds school, actor, student and affected class locks in the established order.
@@ -73,7 +73,7 @@ class LookupKeyMaintenance
             $coverage = 0;
             foreach ($classes as $class) {
                 $pub = Publication::whereKey($class->current_publication_id)->where('exam_class_id', $class->id)->lockForUpdate()->firstOrFail();
-                $results = $pub->resultRun->studentResults()->with('participant.student', 'participant.currentSymbol')->orderBy('id')->get();
+                $results = $pub->resultRun->studentResults()->with('participant.student')->orderBy('id')->get();
                 $changed = false;
                 foreach ($keys as $version => $key) {
                     foreach ($results as $result) {

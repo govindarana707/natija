@@ -99,7 +99,7 @@ class ExaminationRosterTest extends ExaminationDatabaseTestCase
         $this->rejected(fn () => DB::table('participant_subjects')->insert($row), 1062, 'uq_participant_subjects_1');
         $this->rejected(fn () => DB::table('participant_subjects')->insert(array_replace($row, ['exam_subject_id' => $foreignSubject])), 1452, 'fk_participant_subjects_2');
         $this->rejected(fn () => DB::table('participant_subjects')->insert(array_replace($row, ['participant_id' => $foreignParticipant])), 1452, 'fk_participant_subjects_1');
-        $this->assertFalse(Schema::hasColumn('participant_subjects','choice_id'));
-        $this->assertSame($f['examSubject'],ParticipantSubject::findOrFail($compulsory)->exam_subject_id);
+        $this->assertFalse(Schema::hasColumn('participant_subjects', 'choice_id'));
+        $this->assertSame($f['examSubject'], ParticipantSubject::findOrFail($compulsory)->exam_subject_id);
     }
 }

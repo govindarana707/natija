@@ -53,8 +53,8 @@ class ExaminationLifecycleTest extends ExaminationWorkflowTestCase
         $this->travelTo(CarbonImmutable::parse('2026-07-15 05:15:00', 'UTC'));
         $this->post($this->url(), $this->target('Marks Entry'))->assertRedirect();
         $this->postJson($this->url(), $this->target('Processing'))->assertUnprocessable();
-        $this->postJson($this->url(), $this->target('Archived'))->assertUnprocessable()->assertJsonValidationErrors(['backup_confirmed','backup_reference']);
-        $this->postJson($this->url(), $this->target('Archived', ['backup_confirmed'=>1,'backup_reference'=>'DS06-TEST']))->assertConflict();
+        $this->postJson($this->url(), $this->target('Archived'))->assertUnprocessable()->assertJsonValidationErrors(['backup_confirmed', 'backup_reference']);
+        $this->postJson($this->url(), $this->target('Archived', ['backup_confirmed' => 1, 'backup_reference' => 'DS06-TEST']))->assertConflict();
         foreach (['Completed', 'Draft'] as $target) {
             $this->postJson($this->url(), $this->target($target))->assertConflict();
         }

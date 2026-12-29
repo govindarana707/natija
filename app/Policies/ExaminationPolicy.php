@@ -7,7 +7,6 @@ use App\Authorization\StaffPermissions;
 use App\Models\AcademicSession;
 use App\Models\Examination;
 use App\Models\ExamSubject;
-use App\Models\ExamType;
 use App\Models\TeacherAssignment;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Model;
@@ -44,8 +43,4 @@ class ExaminationPolicy
         return $this->view($actor, $exam) && $exam->status === 'Draft' && $exam->configuration_locked_at === null;
     }
 
-    public function update(User $actor, Model $record): bool
-    {
-        return $this->view($actor, $record) && $record instanceof ExamType && $record->is_active && ! $record->examinations()->exists();
-    }
 }

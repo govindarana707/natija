@@ -5,7 +5,6 @@ namespace App\Http\Controllers;
 use App\Http\Requests\CreateExaminationRequest;
 use App\Models\AcademicSession;
 use App\Models\Examination;
-use App\Models\ExamType;
 use App\Models\GradingPolicy;
 use App\Models\SchoolClass;
 use App\Models\SchoolProfile;
@@ -48,10 +47,10 @@ class ExaminationController extends Controller
     public function index(Request $request): View
     {
         $this->guard();
-        $filters = $request->validate(['search' => ['nullable', 'string', 'max:150'], 'session_id' => ['nullable', 'integer', 'min:1'], 'class_id' => ['nullable', 'integer', 'min:1'], 'exam_type_id' => ['nullable', 'integer', 'min:1'], 'status' => ['nullable', Rule::in(self::STATUSES)], 'page' => ['sometimes', 'integer', 'min:1', 'max:1000000']]);
-        $query = Examination::select(['id', 'code', 'name', 'session_id', 'exam_type_id', 'starts_on', 'ends_on', 'status']);
+        $filters = $request->validate(['search' => ['nullable', 'string', 'max:150'], 'session_id' => ['nullable', 'integer', 'min:1'], 'class_id' => ['nullable', 'integer', 'min:1'], 'type_code' => ['nullable', 'string', Rule::in(config('examinations.types'))], 'status' => ['nullable', Rule::in(self::STATUSES)], 'page' => ['sometimes', 'integer', 'min:1', 'max:1000000']]);
+        $query = Examination::select(['id', 'code', 'name', 'session_id', 'type_code', 'starts_on', 'ends_on', 'status']);
         $total = (clone $query)->count();
-        foreach (['session_id', 'exam_type_id', 'status'] as $key) {
+        foreach (['session_id', 'type_code', 'status'] as $key) {
             if ($filters[$key] ?? null) {
                 $query->where($key, $filters[$key]);
             }
@@ -62,7 +61,7 @@ class ExaminationController extends Controller
         if ($filters['class_id'] ?? null) {
             $query->whereHas('examClasses.schoolClass', fn ($q) => $q->whereKey($filters['class_id']));
         }
-        $exams = $query->with(['session:id,label', 'examType:id,name'])->withCount('examClasses')->orderByDesc('starts_on')->orderByDesc('id')->paginate(15)->appends($filters);
+        $exams = $query->with(['session:id,label'])->withCount('examClasses')->orderByDesc('starts_on')->orderByDesc('id')->paginate(15)->appends($filters);
         abort_if($exams->currentPage() > $exams->lastPage(), 404);
 
         return view('admin.examinations', compact('exams', 'total', 'filters') + $this->choices() + ['statuses' => self::STATUSES]);
@@ -110,6 +109,6 @@ class ExaminationController extends Controller
 
     private function choices(): array
     {
-        return ['preview' => ['school' => SchoolProfile::find(1)?->name ?? 'NATIJA', 'year' => AcademicSession::where('status', 'Active')->value('label') ?? 'Not set'], 'sessions' => AcademicSession::select(['id', 'label', 'status'])->orderByDesc('starts_on')->limit(100)->get(), 'types' => ExamType::select(['id', 'name', 'is_active'])->orderBy('name')->limit(100)->get(), 'offerings' => SchoolClass::select(['id', 'session_id', 'name', 'section_mode', 'status'])->with('session:id,label')->orderByDesc('session_id')->orderBy('display_order')->limit(500)->get(), 'policies' => GradingPolicy::select(['id', 'name', 'version'])->where('status', 'Active')->whereNotNull('approved_by')->whereNotNull('approved_at')->orderBy('name')->limit(100)->get()];
+        return ['preview' => ['school' => SchoolProfile::find(1)?->name ?? 'NATIJA', 'year' => AcademicSession::where('status', 'Active')->value('label') ?? 'Not set'], 'sessions' => AcademicSession::select(['id', 'label', 'status'])->orderByDesc('starts_on')->limit(100)->get(), 'types' => config('examinations.types'), 'offerings' => SchoolClass::select(['id', 'session_id', 'name', 'section_mode', 'status'])->with('session:id,label')->orderByDesc('session_id')->orderBy('display_order')->limit(500)->get(), 'policies' => GradingPolicy::select(['id', 'name', 'version'])->where('status', 'Active')->whereNotNull('approved_by')->whereNotNull('approved_at')->orderBy('name')->limit(100)->get()];
     }
 }

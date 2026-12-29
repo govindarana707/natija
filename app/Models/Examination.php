@@ -12,13 +12,12 @@ class Examination extends Model
 
     protected $dateFormat = 'Y-m-d H:i:s.u';
 
-    protected $fillable = ['session_id', 'exam_type_id', 'name', 'name_normalized', 'starts_on', 'ends_on', 'symbol_bs_year'];
+    protected $fillable = ['session_id', 'type_code', 'name', 'name_normalized', 'starts_on', 'ends_on', 'symbol_bs_year'];
 
     protected function casts(): array
     {
         return [
             'session_id' => 'integer',
-            'exam_type_id' => 'integer',
             'starts_on' => 'immutable_date',
             'ends_on' => 'immutable_date',
             'symbol_bs_year' => 'integer',
@@ -35,10 +34,6 @@ class Examination extends Model
         return $this->belongsTo(AcademicSession::class, 'session_id');
     }
 
-    public function examType(): BelongsTo
-    {
-        return $this->belongsTo(ExamType::class, 'exam_type_id');
-    }
 
     public function examClasses(): HasMany
     {

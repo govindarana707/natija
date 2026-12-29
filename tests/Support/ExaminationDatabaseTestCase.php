@@ -15,9 +15,8 @@ abstract class ExaminationDatabaseTestCase extends AcademicDatabaseTestCase
 
     protected function examRow(int $session, string $code = 'EXM000001', string $name = 'First Terminal'): array
     {
-        $type = DB::table('exam_types')->value('id') ?? DB::table('exam_types')->insertGetId(['name' => 'Terminal', 'name_normalized' => 'terminal']);
 
-        return ['session_id' => $session, 'exam_type_id' => $type, 'code' => $code, 'name' => $name, 'name_normalized' => strtolower($name), 'starts_on' => '2026-07-01', 'ends_on' => '2026-07-15', 'symbol_bs_year' => 2083];
+        return ['session_id' => $session, 'type_code' => 'Terminal', 'code' => $code, 'name' => $name, 'name_normalized' => strtolower($name), 'starts_on' => '2026-07-01', 'ends_on' => '2026-07-15', 'symbol_bs_year' => 2083];
     }
 
     protected function policy(): int

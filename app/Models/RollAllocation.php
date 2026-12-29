@@ -17,6 +17,7 @@ class RollAllocation extends Model
     protected function casts(): array
     {
         return [
+            'class_id' => 'integer',
             'section_label' => 'string',
             'student_id' => 'integer',
             'allocated_by' => 'integer',
@@ -29,6 +30,11 @@ class RollAllocation extends Model
     public function student(): BelongsTo
     {
         return $this->belongsTo(Student::class, 'student_id');
+    }
+
+    public function schoolClass(): BelongsTo
+    {
+        return $this->belongsTo(SchoolClass::class, 'class_id');
     }
 
     public function allocatedBy(): BelongsTo

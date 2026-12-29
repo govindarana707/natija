@@ -103,7 +103,7 @@ class EnrollStudent
         }
         $number = $data['roll_mode'] === 'Manual' ? (int) $data['roll_number'] : $seq->next_number;
         if ($number < $seq->next_number || $number > 9999 || $number < 1) {
-            $this->fail('Rolls must advance within 1–9999.');
+            $this->fail('Rolls must advance within 1â€“9999.');
         }
         if ($scope()->whereRaw('CAST(roll_number AS UNSIGNED)>=?', [$seq->next_number])->exists()) {
             $this->fail('Roll counter is inconsistent.');

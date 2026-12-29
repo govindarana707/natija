@@ -49,7 +49,10 @@ class AcademicStructureWrites
                 if ($kind === 'class' && mb_strlen($record->name_normalized) > 60) {
                     throw ValidationException::withMessages(['name' => 'Normalized class name must not exceed 60 characters.']);
                 }
-                if ($id && $kind === 'class' && $record->isDirty()) {
+                if ($id && ! $record->isDirty()) {
+                    return $record->refresh();
+                }
+                if ($id && $kind === 'class') {
                     $record->revision++;
                 }
                 $record->save();

@@ -61,7 +61,7 @@ class EnrollmentLifecycle
                 $new = Enrollment::forceCreate(['student_id' => $student->id, 'session_id' => $target->id, 'class_id' => $destination->id, 'section_label' => $sectionLabel, 'previous_enrollment_id' => $entry->id, 'roll_allocation_id' => $roll->id, 'change_kind' => $data['operation'] === 'promotion' ? 'Promotion' : 'Repeat', 'status' => $target->status === 'Active' && $start <= now('Asia/Kathmandu')->toDateString() ? 'Active' : 'Pending', 'starts_on' => $start, 'change_reason' => $data['reason'], 'confirmed_by' => $actor->id, 'confirmed_at' => now()]);
                 $outcome['destination_enrollment_id'] = $new->id;
             }
-            AuditEvent::forceCreate(['actor_id' => $actor->id, 'actor_kind' => 'Staff', 'action' => 'enrollment.lifecycle_applied', 'entity_type' => 'Enrollment', 'entity_id' => $entry->id, 'correlation_id' => $data['request_key'], 'reason' => $data['reason'], 'after_data' => ['fingerprint' => $fingerprint, 'source_class_id' => $class->id, 'operation' => $data['operation'], 'outcome' => [$outcome]]]);
+            AuditEvent::forceCreate(['actor_id' => $actor->id, 'actor_kind' => 'Staff', 'action' => 'enrollment.lifecycle_applied', 'entity_type' => 'Enrollment', 'entity_id' => $entry->id, 'correlation_id' => $data['request_key'], 'reason' => $data['reason'], 'after_data' => ['fingerprint' => $fingerprint, 'source_class_id' => $class->id, 'configuration_used' => $readiness['revisions'] ? 1 : 0, 'operation' => $data['operation'], 'outcome' => [$outcome]]]);
 
             return [$outcome];
         }, 3);

@@ -29,11 +29,6 @@ class Student extends Model
         return $this->hasMany(Enrollment::class, 'student_id');
     }
 
-    public function rollAllocations(): HasMany
-    {
-        return $this->hasMany(RollAllocation::class, 'student_id');
-    }
-
     public function examParticipants(): HasMany
     {
         return $this->hasMany(ExamParticipant::class, 'student_id');

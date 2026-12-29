@@ -23,7 +23,7 @@ class AcademicRecordReads
         SchoolClass::class => ['admin' => ['id', 'session_id', 'name', 'display_order', 'section_mode', 'status', 'revision', 'is_final_class', 'progression_exam_class_id'], 'teacher' => ['id', 'session_id', 'name', 'section_mode']],
         Subject::class => ['admin' => ['id', 'code', 'name', 'is_active'], 'teacher' => ['id', 'code', 'name']],
         Student::class => ['admin' => ['id', 'student_code', 'full_name', 'dob', 'gender', 'admission_date', 'guardian_name', 'guardian_contact', 'student_contact', 'address', 'email', 'status'], 'teacher' => []],
-        Enrollment::class => ['admin' => ['id', 'student_id', 'session_id', 'class_id', 'section_label', 'roll_allocation_id', 'previous_enrollment_id', 'change_kind', 'status', 'starts_on', 'ends_on'], 'teacher' => []],
+        Enrollment::class => ['admin' => ['id', 'student_id', 'session_id', 'class_id', 'section_label', 'roll_number', 'allocation_mode', 'allocated_at', 'previous_enrollment_id', 'change_kind', 'status', 'starts_on', 'ends_on'], 'teacher' => []],
         Teacher::class => ['admin' => self::PROFILE_FIELDS, 'teacher' => self::PROFILE_FIELDS],
     ];
 

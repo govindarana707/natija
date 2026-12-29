@@ -8,7 +8,7 @@ use App\Models\Enrollment;
 use App\Models\SchoolClass;
 use App\Models\Student;
 use App\Services\Academic\SessionWriteGuard;
-use App\Support\ExactArithmetic;
+use App\Services\Results\ExactArithmetic;
 use App\Support\SectionLabel;
 use Illuminate\Support\Facades\DB;
 
@@ -57,8 +57,8 @@ class EnrollmentLifecycle
             }
             $entry->forceFill(['status' => ['promotion' => 'Promoted', 'repetition' => 'Repeated', 'completion' => 'Completed', 'graduation' => 'Graduated'][$data['operation']], 'ends_on' => $source->ends_on, 'revision' => $entry->revision + 1])->save();
             if ($destination) {
-                $roll = app(EnrollStudent::class)->reserve($student, $destination, $sectionLabel, $actor, $input, $data['request_key']);
-                $new = Enrollment::forceCreate(['student_id' => $student->id, 'session_id' => $target->id, 'class_id' => $destination->id, 'section_label' => $sectionLabel, 'previous_enrollment_id' => $entry->id, 'roll_allocation_id' => $roll->id, 'change_kind' => $data['operation'] === 'promotion' ? 'Promotion' : 'Repeat', 'status' => $target->status === 'Active' && $start <= now('Asia/Kathmandu')->toDateString() ? 'Active' : 'Pending', 'starts_on' => $start, 'change_reason' => $data['reason'], 'confirmed_by' => $actor->id, 'confirmed_at' => now()]);
+                $roll = app(EnrollStudent::class)->allocate($destination, $sectionLabel, $actor, $input);
+                $new = Enrollment::forceCreate(['student_id' => $student->id, 'session_id' => $target->id, 'class_id' => $destination->id, 'section_label' => $sectionLabel, 'previous_enrollment_id' => $entry->id, 'change_kind' => $data['operation'] === 'promotion' ? 'Promotion' : 'Repeat', 'status' => $target->status === 'Active' && $start <= now('Asia/Kathmandu')->toDateString() ? 'Active' : 'Pending', 'starts_on' => $start, 'change_reason' => $data['reason'], 'confirmed_by' => $actor->id, 'confirmed_at' => now()] + $roll);
                 $outcome['destination_enrollment_id'] = $new->id;
             }
             AuditEvent::forceCreate(['actor_id' => $actor->id, 'actor_kind' => 'Staff', 'action' => 'enrollment.lifecycle_applied', 'entity_type' => 'Enrollment', 'entity_id' => $entry->id, 'correlation_id' => $data['request_key'], 'reason' => $data['reason'], 'after_data' => ['fingerprint' => $fingerprint, 'source_class_id' => $class->id, 'configuration_used' => $readiness['revisions'] ? 1 : 0, 'operation' => $data['operation'], 'outcome' => [$outcome]]]);

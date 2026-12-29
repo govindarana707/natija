@@ -14,7 +14,7 @@ class TeacherRoster
     {
         $today = now('Asia/Kathmandu')->toDateString();
 
-        return DB::table('enrollments as e')->join('students as s', 's.id', '=', 'e.student_id')->join('classes as c', 'c.id', '=', 'e.class_id')->join('academic_sessions as session', 'session.id', '=', 'e.session_id')->leftJoin('roll_allocations as r', 'r.id', '=', 'e.roll_allocation_id')->where('session.status', 'Active')->where('e.status', 'Active')->where('s.status', 'Active')->where('c.status', 'Active')->whereColumn('e.starts_on', '>=', 's.admission_date')->where('e.starts_on', '<=', $today)->whereNull('e.ends_on');
+        return DB::table('enrollments as e')->join('students as s', 's.id', '=', 'e.student_id')->join('classes as c', 'c.id', '=', 'e.class_id')->join('academic_sessions as session', 'session.id', '=', 'e.session_id')->where('session.status', 'Active')->where('e.status', 'Active')->where('s.status', 'Active')->where('c.status', 'Active')->whereColumn('e.starts_on', '>=', 's.admission_date')->where('e.starts_on', '<=', $today)->whereNull('e.ends_on');
     }
 
     public function assignments(User $actor): Builder
@@ -36,6 +36,6 @@ class TeacherRoster
     {
         $assignment = $this->assignment($actor, $id);
 
-        return $this->entries()->where('e.class_id', $assignment->class_id)->where('e.section_label',$assignment->section_label)->select(['s.student_code as student_id', 's.full_name', 'r.roll_number', 'c.name as class', 'e.section_label as section']);
+        return $this->entries()->where('e.class_id', $assignment->class_id)->where('e.section_label', $assignment->section_label)->select(['s.student_code as student_id', 's.full_name', 'e.roll_number', 'c.name as class', 'e.section_label as section']);
     }
 }

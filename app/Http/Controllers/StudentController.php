@@ -102,7 +102,7 @@ class StudentController extends Controller
         $students = $q->orderBy('full_name')->orderBy('id')->paginate(15)->appends($filters);
         abort_if($students->currentPage() > $students->lastPage(), 404);
         $detail = $student ? AcademicRecordReads::query(Student::class, $request->user())->findOrFail($student) : null;
-        $history = $detail ? AcademicRecordReads::query(Enrollment::class, $request->user())->where('student_id', $detail->id)->with(['session:id,label', 'schoolClass:id,class_id', 'schoolClass:id,session_id,name,section_mode,status', 'rollAllocation:id,roll_number'])->orderByDesc('starts_on')->orderByDesc('id')->paginate(15, ['*'], 'history_page')->appends($filters) : null;
+        $history = $detail ? AcademicRecordReads::query(Enrollment::class, $request->user())->where('student_id', $detail->id)->with(['session:id,label', 'schoolClass:id,session_id,name,section_mode,status'])->orderByDesc('starts_on')->orderByDesc('id')->paginate(15, ['*'], 'history_page')->appends($filters) : null;
         if ($history) {
             abort_if($history->currentPage() > $history->lastPage(), 404);
         }

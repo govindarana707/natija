@@ -60,7 +60,7 @@ class ExaminationWorkflowController extends Controller
     public function roster(Request $request, string $exam, string $class, ExaminationRoster $service)
     {
         $this->guard();
-        $data = $request->validate(['action' => ['required', Rule::in(['prepare', 'exclude', 'restore', 'finalize', 'confirm_zero'])], 'expected_revision' => ['required', 'integer', 'min:1'], 'roster_revision' => ['required', 'integer', 'min:1'], 'reason' => ['required', 'string', 'max:500'], 'confirmed' => ['required', 'accepted'], 'participant_id' => ['required_if:action,exclude,restore,confirm_zero', 'nullable', 'integer', 'min:1']]);
+        $data = $request->validate(['action' => ['required', Rule::in(['prepare', 'exclude', 'restore', 'finalize'])], 'expected_revision' => ['required', 'integer', 'min:1'], 'roster_revision' => ['required', 'integer', 'min:1'], 'reason' => ['required', 'string', 'max:500'], 'confirmed' => ['required', 'accepted'], 'participant_id' => ['required_if:action,exclude,restore', 'nullable', 'integer', 'min:1']]);
         abort_if(array_diff(array_keys($request->all()), ['_token', ...array_keys($data)]) !== [], 422);
         $service->apply($request->user()->id, $request->session()->get('staff_auth_version'), (int) $exam, (int) $class, $data);
 

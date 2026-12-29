@@ -21,9 +21,11 @@ class Enrollment extends Model
             'session_id' => 'integer',
             'class_id' => 'integer',
             'section_label' => 'string',
-            'roll_allocation_id' => 'integer',
+            'roll_number' => 'string',
+            'roll_next_number' => 'integer',
+            'allocated_by' => 'integer',
+            'allocated_at' => 'immutable_datetime',
             'previous_enrollment_id' => 'integer',
-            'active_student_id' => 'integer',
             'confirmed_by' => 'integer',
             'revision' => 'integer',
             'starts_on' => 'immutable_date',
@@ -49,11 +51,6 @@ class Enrollment extends Model
         return $this->belongsTo(SchoolClass::class, 'class_id');
     }
 
-    public function rollAllocation(): BelongsTo
-    {
-        return $this->belongsTo(RollAllocation::class, 'roll_allocation_id');
-    }
-
     public function previousEnrollment(): BelongsTo
     {
         return $this->belongsTo(Enrollment::class, 'previous_enrollment_id');
@@ -67,11 +64,6 @@ class Enrollment extends Model
     public function nextEnrollments(): HasMany
     {
         return $this->hasMany(Enrollment::class, 'previous_enrollment_id');
-    }
-
-    public function subjectChoices(): HasMany
-    {
-        return $this->hasMany(EnrollmentSubjectChoice::class, 'enrollment_id');
     }
 
     public function examParticipants(): HasMany

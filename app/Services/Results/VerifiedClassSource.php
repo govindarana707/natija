@@ -2,7 +2,6 @@
 
 namespace App\Services\Results;
 
-use App\Models\EnrollmentSubjectChoice;
 use App\Models\ExamClass;
 use App\Models\MarksBatch;
 use App\Models\ParticipantSubject;
@@ -46,7 +45,6 @@ class VerifiedClassSource
         $psRows = ParticipantSubject::where('exam_class_id', $class->id)->whereIn('participant_id', $participants->keys())->where('is_applicable', true)->orderBy('id')->lockForUpdate()->get();
         $psById = $psRows->keyBy('id');
         $byParticipant = $psRows->groupBy('participant_id');
-        $choices = EnrollmentSubjectChoice::whereIn('id', $psRows->pluck('choice_id')->filter())->orderBy('id')->lockForUpdate()->get()->keyBy('id');
         $required = [];
         $students = [];
         $participantMeta = [];
@@ -61,12 +59,7 @@ class VerifiedClassSource
             foreach ($mine as $ps) {
                 $subject = $subjects->get($ps->exam_subject_id);
                 $this->valid($subject !== null && $ps->section_label === $participant->section_label && $ps->class_id === $class->class_id, 'Out-of-scope participant applicability.');
-                if ($subject->requirement_kind === 'Optional') {
-                    $choice = $choices->get($ps->choice_id);
-                    $this->valid($choice !== null && $choice->enrollment_id === $participant->enrollment_id && $choice->class_id === $class->class_id && $choice->subject_id === $subject->subject_id, 'Optional choice evidence is out of scope.');
-                } else {
-                    $this->valid($ps->choice_id === null, 'Unexpected optional choice on compulsory subject.');
-                }
+                $this->valid($subject->requirement_kind === 'Compulsory', 'Only compulsory subjects are supported.');
                 $required[$subject->id.':'.$ps->section_label][] = $ps->id;
             }
             $participantMeta[] = ['id' => $participant->id, 'student_id' => $participant->student_id, 'identity_revision' => $participant->student->identity_revision, 'enrollment_id' => $participant->enrollment_id, 'section_label' => $participant->section_label, 'roster_revision' => $participant->roster_revision, 'identity' => $participant->identity_snapshot, 'roll' => $participant->roll_snapshot, 'symbol_id' => $participant->currentSymbol->id, 'symbol' => $participant->currentSymbol->symbol];

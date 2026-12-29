@@ -34,11 +34,6 @@ class SchoolClass extends Model
         return $this->hasMany(Enrollment::class, 'class_id');
     }
 
-    public function rollAllocations(): HasMany
-    {
-        return $this->hasMany(RollAllocation::class, 'class_id');
-    }
-
     public function teacherAssignments(): HasMany
     {
         return $this->hasMany(TeacherAssignment::class, 'class_id');
@@ -51,6 +46,6 @@ class SchoolClass extends Model
 
     public function isUsed(): bool
     {
-        return $this->enrollments()->exists() || $this->teacherAssignments()->exists() || $this->examClasses()->exists() || $this->rollAllocations()->exists();
+        return $this->enrollments()->exists() || $this->teacherAssignments()->exists() || $this->examClasses()->exists();
     }
 }

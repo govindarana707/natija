@@ -50,14 +50,12 @@ class ExaminationRoster
         return $rows;
     }
 
-    public function applicable(ExamClass $class, Enrollment $entry, ?ExamParticipant $participant = null, bool $confirmingZero = false): array
+    public function applicable(ExamClass $class): array
     {
         $subjects = $class->examSubjects()->orderBy('id')->get();
         $this->valid($subjects->isNotEmpty(), 'Configure examination subjects first.');
         $this->valid($subjects->every(fn ($subject) => $subject->requirement_kind === 'Compulsory'), 'Only compulsory subjects are supported.');
-        $out = $subjects->mapWithKeys(fn ($subject) => [$subject->id => null])->all();
-
-        return $out;
+        return $subjects->mapWithKeys(fn ($subject) => [$subject->id => true])->all();
     }
 
     public function apply(int $actorId, int $version, int $examId, int $classId, array $data): void
@@ -78,21 +76,11 @@ class ExaminationRoster
                         ExamParticipant::forceCreate($this->snapshot($entry, $class) + ['exam_id' => $exam->id, 'exam_class_id' => $class->id, 'class_id' => $class->class_id, 'student_id' => $entry->student_id, 'enrollment_id' => $entry->id, 'section_label' => $entry->section_label, 'roster_status' => 'Included', 'reason' => $data['reason'], 'recorded_by' => $actor->id, 'roster_revision' => $class->roster_revision + 1]);
                     }
                 }
-            } elseif ($data['action'] === 'confirm_zero') {
-                $participant = $participants->firstWhere('id', (int) $data['participant_id']);
-                abort_unless($participant && $participant->roster_status === 'Included', 404);
-                $entry = $rows->firstWhere('id', $participant->enrollment_id);
-                $this->valid($entry && $entry->student_id === $participant->student_id && $entry->section_label === $participant->section_label, 'Eligibility changed.');
-                $this->valid($class->examSubjects()->where('requirement_kind', 'Optional')->exists(), 'No optional subjects configured.');
-                $applicable = $this->applicable($class, $entry, $participant, true);
-                $this->valid(count($applicable) === $class->examSubjects()->where('requirement_kind', 'Compulsory')->count(), 'Effective optional choices exist.');
-                abort_if($participant->optional_zero_confirmed_at !== null, 409, 'Already confirmed.');
-                $participant->forceFill(['optional_zero_confirmed_by' => $actor->id, 'optional_zero_confirmed_at' => now()])->save();
             } elseif (in_array($data['action'], ['exclude', 'restore'], true)) {
                 $participant = $participants->firstWhere('id', (int) $data['participant_id']);
                 abort_unless($participant, 404);
                 $this->valid($rows->contains('id', $participant->enrollment_id), 'Admin cannot override enrollment eligibility.');
-                $participant->forceFill(['optional_zero_confirmed_by' => null, 'optional_zero_confirmed_at' => null, 'roster_status' => $data['action'] === 'exclude' ? 'Excluded' : 'Included', 'reason' => $data['reason'], 'recorded_by' => $actor->id, 'roster_revision' => $class->roster_revision + 1])->save();
+                $participant->forceFill(['roster_status' => $data['action'] === 'exclude' ? 'Excluded' : 'Included', 'reason' => $data['reason'], 'recorded_by' => $actor->id, 'roster_revision' => $class->roster_revision + 1])->save();
             } else {
                 $this->valid($participants->isNotEmpty(), 'Prepare a roster before finalization.');
                 $this->valid($rows->count() === $participants->count() && $rows->pluck('id')->sort()->values()->all() === $participants->pluck('enrollment_id')->sort()->values()->all(), 'Roster eligibility changed; reconcile before finalization.');
@@ -101,10 +89,10 @@ class ExaminationRoster
                     $entry = $rows->firstWhere('id', $participant->enrollment_id);
                     $this->valid($entry && $entry->student_id === $participant->student_id && $entry->section_label === $participant->section_label, 'Historical roster scope mismatch.');
                     if ($participant->roster_status === 'Included') {
-                        $applicable = $this->applicable($class, $entry, $participant);
+                        $applicable = $this->applicable($class);
                         $this->valid(! $participant->participantSubjects()->exists(), 'Unexpected pre-finalization applicability history.');
-                        foreach ($applicable as $subject => $choice) {
-                            ParticipantSubject::forceCreate(['participant_id' => $participant->id, 'exam_class_id' => $class->id, 'class_id' => $class->class_id, 'section_label' => $participant->section_label, 'exam_subject_id' => $subject, 'choice_id' => $choice, 'is_applicable' => true]);
+                        foreach (array_keys($applicable) as $subject) {
+                            ParticipantSubject::forceCreate(['participant_id' => $participant->id, 'exam_class_id' => $class->id, 'class_id' => $class->class_id, 'section_label' => $participant->section_label, 'exam_subject_id' => $subject, 'is_applicable' => true]);
                         }
                     }
                     $participant->forceFill($this->snapshot($entry, $class) + ['roster_revision' => $class->roster_revision + 1])->save();
@@ -124,6 +112,6 @@ class ExaminationRoster
     {
         $student = $entry->student;
 
-        return ['identity_snapshot' => ['student_code' => $student->student_code, 'full_name' => $student->full_name, 'dob' => $student->dob->toDateString(), 'class' => $class->schoolClass->name, 'section' => $entry->section_label, 'session' => $class->session->label], 'roll_snapshot' => $entry->rollAllocation?->roll_number];
+        return ['identity_snapshot' => ['student_code' => $student->student_code, 'full_name' => $student->full_name, 'dob' => $student->dob->toDateString(), 'class' => $class->schoolClass->name, 'section' => $entry->section_label, 'session' => $class->session->label], 'roll_snapshot' => $entry->roll_number];
     }
 }

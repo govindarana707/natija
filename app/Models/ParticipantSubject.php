@@ -21,7 +21,6 @@ class ParticipantSubject extends Model
             'class_id' => 'integer',
             'section_label' => 'string',
             'exam_subject_id' => 'integer',
-            'choice_id' => 'integer',
             'is_applicable' => 'boolean',
             'created_at' => 'immutable_datetime',
             'updated_at' => 'immutable_datetime',
@@ -46,11 +45,6 @@ class ParticipantSubject extends Model
     public function examSubject(): BelongsTo
     {
         return $this->belongsTo(ExamSubject::class, 'exam_subject_id');
-    }
-
-    public function choice(): BelongsTo
-    {
-        return $this->belongsTo(EnrollmentSubjectChoice::class, 'choice_id');
     }
 
     public function marksEntry(): HasOne

@@ -1,5 +1,22 @@
 # Operational provisioning — local execution and recovery gate
 
+## Approved A01/A02 recovery — completed locally
+
+Owner approved both amendments. Execution on 2026-12-29 used verified loopback MySQL 8.4.3, database `natija`, UTC connection timestamps. No schema, production, clock, school/account or enrollment changes were made by recovery.
+
+- Preliminary Draft scheduling now uses prepared eligible rosters and applicable subjects. Every examination class must have valid subject configuration before preparation sets the existing lock. Finalization revalidates whole-examination schedule coverage, dates, eligibility and conflicts under locks; Draft → Scheduled retains independent readiness checks.
+- Fixed-target recovery accepts only EXM000001/id 1, base revision 20, the approved scope and exact lock/confirmation timestamps. Admin authorization, current auth_version, singleton serialization, mandatory approval/reason and append-only phase receipts protect execution. No general-purpose lock bypass or recovery route exists.
+- Subjects phase added exactly 20 configurations (revision 40); schedules phase prepared the remaining rosters and added exactly 20 schedules (revision 64); final phase finalized four classes, allocated 30 new symbols and explicitly transitioned to Scheduled (revision 99).
+- Canonical SHA-256 row digests matched before/after every phase for Class 1's class row, five subjects, five schedules, seven participants, seven symbols and 35 applicability records. Its configuration/roster/source tuple remains **6/3/15**. Original lock timestamps and immutable parent identity remained unchanged.
+- Final totals: five examination classes, 25 subjects, 25 schedules, 37 finalized participants, 37 symbols and 185 applicability records. Marks batches, result runs and publications remain zero. Total student identities remain 38, including the preserved unrelated existing student.
+- Identical recovery replay returned all three committed receipts without duplication. `php scripts/verify-operational.php --replay` confirmed academic/account/provisioning reruns leave records and audit counts unchanged (328 audit events).
+
+Focused isolated-MySQL coverage passed: all three PreliminarySchedulingTest cases; both OperationalPreparationGateTest cases after aligning the legacy partial-lock fixture; both OperationalRecoveryTest cases, including identical/conflicting retries, stale revisions, Teacher denial, downstream-history refusal, two-connection contention, immutable row preservation and injected audit rollback. Final affected reruns: recovery success 1/35 assertions, recovery rejection/rollback 1/30, scheduling/legacy gate 2/69, existing result-publication integration 1/69. Pint, PHP syntax, UTF-8 and diff checks passed. No browser or full regression run.
+
+Earliest eligible Marks Entry is **2026-12-30 12:45 Asia/Kathmandu**, after all scheduled intervals finish. The actual execution business date was 2026-12-29; no In Progress/Marks Entry transition or future marks were fabricated. At readiness use explicit authorized lifecycle transitions, Admin-authored draft/submission and separate verification, processing/ranking, separate result verification, then a real backup checkpoint and publication attestation. Manual PDF acceptance remains pending. Recovery can be safely replayed with `php scripts/recover-exm000001.php --execute --confirmed`; it does not perform those future workflows.
+
+The sections below retain the original provisioning/recovery review as historical evidence; their earlier blocked/unapproved statements describe the pre-approval baseline, superseded by this execution record.
+
 Owner-approved fictional identities were provisioned through existing domain services. No demo flags/schema/seeder, server clock changes, direct academic writes, production changes or existing-record deletion. Names, contacts and addresses are fictional; example.test emails and non-routable 0000000000 contacts deliberately avoid claiming real individuals' numbers.
 
 ## Verified local outcome
@@ -20,13 +37,13 @@ Five Teacher profiles and 25 Active assignments, with genuine current activation
 
 Temporary credentials are encrypted with Windows owner-bound DPAPI in `%LOCALAPPDATA%\NATIJA\StaffCredentials\teacher-credentials.json`, with inheritance removed and owner-only ACL. No plaintext credentials in files, console logs, Git or audit. The normal account service generated/hashed/validated passwords. Existing linked accounts are never reset by reruns. `pwsh` provides standard Windows credential cmdlets; no execution-policy setting is changed. The owner can decrypt an individual protected_password locally with ConvertTo-SecureString and the .NET NetworkCredential Password accessor, displaying it only in their private terminal. Never paste decrypted values into this chat. Temporary credentials expire normally; use approved Admin reset if necessary.
 
-## Examination blocker — not complete
+## Historical examination blocker — before approved recovery
 
 EXM000001 / First Terminal Examination / Draft; dates 2026-12-30. First class has 5 subjects, 5 schedules, 7 finalized participants/symbols and 35 applicability records. Other four classes have not been configured/finalized. Marks batches, result runs/student results/publications = 0. No passing/NG/rank examples or public PDF results exist yet. No backup checkpoint or publication attestation was fabricated.
 
 Agent error: first-class roster finalization was invoked before configuring all classes. The existing service locks the entire examination configuration on roster preparation/finalization. It correctly rejected subsequent class configuration. No unlock/delete/backward transition was attempted. The script now stages all class subject configuration before roster operations and explicitly stops on the current partial locked state. Recovery requires owner approval; simply rerunning cannot resolve it.
 
-### Exact recovery and scheduling contract — NOT approved for writes
+### Historical recovery and scheduling proposal — subsequently approved as A01/A02
 
 Root cause: the original provisioning loop configured, prepared/finalized and symbolized one class before visiting the next. `ExaminationRoster::apply` sets the global configuration lock even on prepare, not only finalize. `ExaminationPolicy::configure` requires Draft with NULL configuration_locked_at; `ConfigureExamination::available` additionally rejects any confirmed roster or participant history anywhere in the examination. The rejection on Class 2 was therefore correct. The subsequent subject-staging fix did not solve scheduling order: `ExaminationScheduling::save` explicitly requires roster_confirmed_at. No existing approved API can add the missing locked configurations or save pre-finalization schedules.
 

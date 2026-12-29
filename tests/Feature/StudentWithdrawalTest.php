@@ -10,6 +10,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Tests\Support\AcademicDatabaseTestCase;
+use Tests\Support\CombinedTeacherFixtures;
 
 class StudentWithdrawalTest extends AcademicDatabaseTestCase
 {
@@ -39,7 +40,7 @@ class StudentWithdrawalTest extends AcademicDatabaseTestCase
     public function test_withdrawal_preserves_identity_roll_and_confirmation_history(): void
     {
         [$student,$entry] = $this->fixture();
-        $roll = DB::table('roll_allocations')->first();
+        $roll = $entry->only(['roll_number', 'allocation_mode', 'allocated_by', 'allocated_at', 'roll_next_number']);
         $confirmed = $entry->confirmed_by;
         $url = '/admin/students/'.$student.'/enrollments/'.$entry->id.'/withdraw';
         $this->postJson($url, ['reason' => 'Requested', 'expected_revision' => 1])->assertUnprocessable();
@@ -49,10 +50,10 @@ class StudentWithdrawalTest extends AcademicDatabaseTestCase
         $this->assertSame('2026-07-02', $fresh->ends_on->format('Y-m-d'));
         $this->assertSame(2, $fresh->revision);
         $this->assertSame($confirmed, $fresh->confirmed_by);
-        $this->assertEquals($roll, DB::table('roll_allocations')->first());
+        $this->assertEquals($roll, $fresh->only(array_keys($roll)));
         $this->assertDatabaseHas('students', ['student_code' => 'ST000001', 'status' => 'Active']);
         $this->postJson($url, ['reason' => 'Replay', 'expected_revision' => 1, 'confirmation' => 1])->assertForbidden();
-        $this->assertDatabaseCount('audit_events', 3);
+        $this->assertDatabaseCount('audit_events', 2);
     }
 
     public function test_forgery_ineligible_session_and_teacher_denial(): void
@@ -63,8 +64,8 @@ class StudentWithdrawalTest extends AcademicDatabaseTestCase
         $this->postJson($url, $data + ['ends_on' => '2026-01-01'])->assertUnprocessable();
         DB::table('academic_sessions')->where('id', $entry->session_id)->update(['status' => 'Planned']);
         $this->postJson($url, $data)->assertUnprocessable();
-        $this->admin->role = 'Teacher';
-        $this->admin->save();
+        $teacher = CombinedTeacherFixtures::create(['teacher_code' => 'TCH0001'])->user;
+        $this->actingAs($teacher)->withSession(['staff_auth_version' => 1]);
         $this->postJson($url, $data)->assertForbidden();
         $this->assertSame('Active', $entry->fresh()->status);
     }
@@ -95,6 +96,6 @@ class StudentWithdrawalTest extends AcademicDatabaseTestCase
         }
         $this->assertSame('Active', $entry->fresh()->status);
         $this->assertNull($entry->fresh()->ends_on);
-        $this->assertDatabaseCount('audit_events', 2);
+        $this->assertDatabaseCount('audit_events', 1);
     }
 }

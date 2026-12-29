@@ -119,13 +119,16 @@ abstract class AcademicDatabaseTestCase extends TestCase
         return DB::table('subjects')->insertGetId(['code' => $code, 'name' => 'Synthetic Subject']);
     }
 
-    protected function rollRow(int $class, string $cohort, int $student, int $actor, string $number = '1'): array
-    {
-        return ['class_id' => $class, 'section_label' => $cohort, 'student_id' => $student, 'roll_number' => $number, 'allocation_mode' => 'Manual', 'allocated_by' => $actor, 'allocated_at' => '2026-04-15 01:00:00.123456'];
-    }
-
     protected function enrollmentRow(int $session, int $offering, string $cohort, int $student, int $actor): array
     {
-        return ['student_id' => $student, 'session_id' => $session, 'class_id' => $offering, 'section_label' => $cohort, 'starts_on' => '2026-04-15', 'change_reason' => 'Synthetic confirmed entry', 'confirmed_by' => $actor, 'confirmed_at' => '2026-04-15 01:00:00.123456'];
+        // Synthetic fixtures only: explicit rows bypass the application allocator.
+        $scope = fn () => DB::table('enrollments')->where('class_id', $offering)->where('section_label', $cohort);
+        $anchor = $scope()->whereNotNull('roll_next_number')->first();
+        $number = $anchor ? (int) $anchor->roll_next_number : 1;
+        if ($anchor) {
+            DB::table('enrollments')->where('id', $anchor->id)->update(['roll_next_number' => $number + 1]);
+        }
+
+        return ['roll_number' => (string) $number, 'allocation_mode' => 'Manual', 'allocated_by' => $actor, 'allocated_at' => '2026-04-15 01:00:00.123456', 'roll_next_number' => $anchor ? null : $number + 1, 'student_id' => $student, 'session_id' => $session, 'class_id' => $offering, 'section_label' => $cohort, 'starts_on' => '2026-04-15', 'change_reason' => 'Synthetic confirmed entry', 'confirmed_by' => $actor, 'confirmed_at' => '2026-04-15 01:00:00.123456'];
     }
 }

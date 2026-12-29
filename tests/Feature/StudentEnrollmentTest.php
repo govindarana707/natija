@@ -3,7 +3,6 @@
 namespace Tests\Feature;
 
 use App\Models\Enrollment;
-use App\Models\RollAllocation;
 use App\Models\SchoolProfile;
 use App\Models\Student;
 use App\Models\User;
@@ -12,6 +11,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Tests\Support\AcademicDatabaseTestCase;
+use Tests\Support\CombinedTeacherFixtures;
 
 class StudentEnrollmentTest extends AcademicDatabaseTestCase
 {
@@ -44,7 +44,7 @@ class StudentEnrollmentTest extends AcademicDatabaseTestCase
         $this->post('/admin/students/'.$id.'/enrollments', $data)->assertRedirect();
         $entry = Enrollment::sole();
         $this->assertSame('Pending', $entry->status);
-        $this->assertDatabaseHas('roll_allocations', ['roll_number' => '1', 'student_id' => $id]);
+        $this->assertDatabaseHas('enrollments', ['roll_number' => '1', 'student_id' => $id]);
         $this->postJson('/admin/students/'.$id.'/enrollments', $data)->assertUnprocessable();
         $url = '/admin/students/'.$id.'/enrollments/'.$entry->id.'/activate';
         $this->postJson($url, [])->assertUnprocessable();
@@ -53,8 +53,8 @@ class StudentEnrollmentTest extends AcademicDatabaseTestCase
         $this->assertSame('Pending', $entry->fresh()->status);
         $this->post($url, ['confirmation' => 1])->assertRedirect();
         $this->assertSame('Active', $entry->fresh()->status);
-        $this->assertDatabaseCount('audit_events', 4);
-        $this->assertDatabaseCount('roll_allocations', 1);
+        $this->assertDatabaseCount('audit_events', 3);
+        $this->assertDatabaseCount('enrollments', 1);
         $this->get('/admin/students/'.$id)->assertOk()->assertSee('Sectionless');
     }
 
@@ -69,14 +69,14 @@ class StudentEnrollmentTest extends AcademicDatabaseTestCase
         $this->postJson('/admin/students/'.$other.'/enrollments', array_replace($data, ['roll_mode' => 'Manual', 'roll_number' => '9']))->assertUnprocessable();
         $this->postJson('/admin/students/'.$other.'/enrollments', array_replace($data, ['roll_mode' => 'Manual', 'roll_number' => '8']))->assertUnprocessable();
         $this->post('/admin/students/'.$other.'/enrollments', array_replace($data, ['starts_on' => '2026-07-03']))->assertRedirect();
-        $this->assertDatabaseHas('roll_allocations', ['student_id' => $other, 'roll_number' => '10']);
+        $this->assertDatabaseHas('enrollments', ['student_id' => $other, 'roll_number' => '10']);
         $this->assertDatabaseHas('enrollments', ['student_id' => $other, 'status' => 'Pending']);
         $this->assertSame('ST000001', Student::find($id)->student_code);
         $third = $this->student('ST000003');
         $this->post('/admin/students/'.$third.'/enrollments', array_replace($data, ['roll_mode' => 'Manual', 'roll_number' => '9999']))->assertRedirect();
         $fourth = $this->student('ST000004');
         $this->postJson('/admin/students/'.$fourth.'/enrollments', $data)->assertUnprocessable();
-        $this->assertDatabaseHas('identifier_sequences', ['kind' => 'Roll', 'next_number' => 10000]);
+        $this->assertDatabaseHas('enrollments', ['student_id' => $id, 'roll_next_number' => 10000]);
     }
 
     public function test_forged_scope_dates_status_and_teacher_are_denied(): void
@@ -87,11 +87,10 @@ class StudentEnrollmentTest extends AcademicDatabaseTestCase
         foreach ([['starts_on' => '2026-02-30'], ['starts_on' => '2026-04-13'], ['starts_on' => '2027-04-14'], ['status' => 'Active'], ['student_id' => 99], ['roll_number' => '3']] as $change) {
             $this->postJson('/admin/students/'.$id.'/enrollments', array_replace($data, $change))->assertUnprocessable();
         }
-        $this->admin->role = 'Teacher';
-        $this->admin->save();
+        $teacher = CombinedTeacherFixtures::create(['teacher_code' => 'TCH0001'])->user;
+        $this->actingAs($teacher)->withSession(['staff_auth_version' => 1]);
         $this->postJson('/admin/students/'.$id.'/enrollments', $data)->assertForbidden();
         $this->assertDatabaseCount('enrollments', 0);
-        $this->assertDatabaseCount('roll_allocations', 0);
     }
 
     public function test_audit_failure_rolls_back_entry_roll_and_counter(): void
@@ -105,7 +104,6 @@ class StudentEnrollmentTest extends AcademicDatabaseTestCase
             $this->assertStringContainsString('Synthetic enrollment failure', $e->getMessage());
         }
         $this->assertDatabaseCount('enrollments', 0);
-        $this->assertDatabaseCount('roll_allocations', 0);
         $this->assertDatabaseCount('identifier_sequences', 0);
         $this->assertDatabaseCount('audit_events', 0);
     }
@@ -113,11 +111,8 @@ class StudentEnrollmentTest extends AcademicDatabaseTestCase
     public function test_sectioned_alignment_admission_and_future_activation_guards(): void
     {
         [$id,$data] = $this->setupScope('Active');
-        $section = DB::table('sections')->insertGetId(['name' => 'A', 'name_normalized' => 'a']);
-        $class = DB::table('classes')->insertGetId(['name' => 'Class 10', 'name_normalized' => 'class 10']);
-        $offering = DB::table('class_offerings')->insertGetId(['session_id' => $data['session_id'], 'class_id' => $class, 'section_mode' => 'Sectioned']);
-        $cohort = DB::table('cohorts')->insertGetId(['class_id' => $offering, 'section_id' => $section]);
-        $this->postJson('/admin/students/'.$id.'/enrollments', array_replace($data, ['section_label' => $cohort]))->assertNotFound();
+        [$offering, $cohort] = $this->scope($data['session_id'], 'Class 10', 'Sectioned');
+        $this->postJson('/admin/students/'.$id.'/enrollments', array_replace($data, ['class_id' => $offering, 'section_label' => '']))->assertUnprocessable();
         $data = array_replace($data, ['class_id' => $offering, 'section_label' => $cohort, 'starts_on' => '2026-07-03']);
         $this->post('/admin/students/'.$id.'/enrollments', $data)->assertRedirect();
         $entry = Enrollment::sole();
@@ -144,10 +139,10 @@ class StudentEnrollmentTest extends AcademicDatabaseTestCase
         } finally {
             $pdo->rollBack();
         }
-        $this->assertDatabaseCount('roll_allocations', 0);
+        $this->assertDatabaseCount('enrollments', 0);
         $this->post('/admin/students/'.$id.'/enrollments', $data)->assertRedirect();
         $other = $this->student('ST000002');
         $this->post('/admin/students/'.$other.'/enrollments', $data)->assertRedirect();
-        $this->assertSame(['1', '2'], RollAllocation::orderBy('id')->pluck('roll_number')->all());
+        $this->assertSame(['1', '2'], Enrollment::orderBy('id')->pluck('roll_number')->all());
     }
 }

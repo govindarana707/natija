@@ -29,10 +29,10 @@ class Ds04AcademicsTest extends Ds04DatabaseTestCase
         $manual = $service->apply($c['admin']->id, 1, $students[2], array_replace($payload, ['roll_mode' => 'Manual', 'roll_number' => '10']));
         $next = $service->apply($c['admin']->id, 1, $students[3], $payload);
         $this->assertSame('A', $first->section_label);
-        $this->assertSame('1', $first->rollAllocation->roll_number);
-        $this->assertSame('1', $second->rollAllocation->roll_number);
-        $this->assertSame('10', $manual->rollAllocation->roll_number);
-        $this->assertSame('11', $next->rollAllocation->roll_number);
+        $this->assertSame('1', $first->roll_number);
+        $this->assertSame('1', $second->roll_number);
+        $this->assertSame('10', $manual->roll_number);
+        $this->assertSame('11', $next->roll_number);
         DB::table('enrollments')->where('id', $first->id)->update(['status' => 'Cancelled', 'ends_on' => '2026-04-15']);
         try {
             $service->apply($c['admin']->id, 1, $students[4], array_replace($payload, ['roll_mode' => 'Manual', 'roll_number' => '1']));
@@ -41,10 +41,10 @@ class Ds04AcademicsTest extends Ds04DatabaseTestCase
             $this->assertStringContainsString('permanently reserved', $error->getMessage());
         }
         $this->assertDatabaseCount('enrollments', 4);
-        $this->assertSame(12, (int) DB::table('identifier_sequences')->where('kind', 'Roll')->where('scope_key', 'class:'.$c['class']->id.':section:A')->value('next_number'));
+        $this->assertSame(12, (int) DB::table('enrollments')->where('id', $first->id)->value('roll_next_number'));
         $sectionless = SchoolClass::create(['session_id' => $c['session']->id, 'name' => 'Class 10', 'name_normalized' => 'class 10', 'section_mode' => 'Sectionless']);
         $entry = $service->apply($c['admin']->id, 1, $students[4], array_replace($payload, ['class_id' => $sectionless->id, 'section_label' => '']));
-        $this->assertSame('1', $entry->rollAllocation->roll_number);
+        $this->assertSame('1', $entry->roll_number);
         $this->assertSame('', $entry->section_label);
     }
 
@@ -82,7 +82,7 @@ class Ds04AcademicsTest extends Ds04DatabaseTestCase
     {
         $c = $this->context();
         $schema = DB::getSchemaBuilder();
-        $this->assertCount(43, $schema->getTableListing(DB::connection()->getDatabaseName()));
+        $this->assertCount(41, $schema->getTableListing(DB::connection()->getDatabaseName()));
         foreach (['sections', 'class_offerings', 'cohorts', 'subject_offerings', 'progression_policies', 'class_progression_rules', 'teachers'] as $table) {
             $this->assertFalse($schema->hasTable($table));
         }

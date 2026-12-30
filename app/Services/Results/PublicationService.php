@@ -2,9 +2,8 @@
 
 namespace App\Services\Results;
 
-use App\Models\Publication;
 use App\Models\ResultAccessGrant;
-use App\Models\ResultLookupKey;
+use App\Models\StudentResult;
 use App\Services\Examinations\ExaminationMutation;
 use Illuminate\Support\Facades\Gate;
 
@@ -24,30 +23,34 @@ class PublicationService
                 abort_unless(in_array($data['withdrawal_category'] ?? null, ['incorrect', 'unauthorized', 'privacy'], true), 422, 'Exceptional archival withdrawal requires its exposure category.');
             }
             $class = $exam->examClasses()->whereKey($classId)->lockForUpdate()->firstOrFail();
-            $run = $class->resultRuns()->whereKey($data['run_id'])->lockForUpdate()->firstOrFail();
-            Gate::forUser($actor)->authorize('publish', $run);
-            abort_unless($class->source_revision === (int) $data['source_revision'] && $class->configuration_revision === (int) $data['configuration_revision'] && $class->roster_revision === (int) $data['roster_revision'] && ($class->current_publication_id ?? 0) === (int) $data['current_publication_id'] && $class->grant_epoch === (int) $data['grant_epoch'], 409, 'Publication/source changed.');
-            $old = $class->current_publication_id;
-            if ($data['action'] === 'withdraw') {
-                abort_unless($old && Publication::whereKey($old)->where('result_run_id', $run->id)->where('exam_class_id', $class->id)->exists(), 409, 'Select the current published revision.');
-                $next = null;
+            Gate::forUser($actor)->authorize('publish', [StudentResult::class, $class]);
+            abort_unless($class->source_revision === (int) $data['source_revision'] && $class->configuration_revision === (int) $data['configuration_revision']
+              && $class->roster_revision === (int) $data['roster_revision'] && $class->result_generation === (int) $data['result_generation']
+              && $class->grant_epoch === (int) $data['grant_epoch'] && $class->revision === (int) $data['class_revision'], 409, 'Refresh class publication status.');
+            $publish = $data['action'] === 'publish';
+            $category = $data['withdrawal_category'] ?? null;
+            $reason = trim($data['reason']);
+            $values = ['grant_epoch' => $class->grant_epoch + 1, 'revision' => $class->revision + 1];
+            if ($publish) {
+                abort_unless($class->result_state === 'Verified' && ! $class->published_at && $class->verified_source_revision === $class->source_revision, 409, 'Separate current verification required.');
+                $this->results->assertCurrentOutput($class);
+                $values += ['result_state' => 'Published', 'published_by' => $actor->id, 'published_at' => now(), 'publication_reason' => $reason,
+                    'template_version' => 'NATIJA-A4-v1', 'backup_reference' => $data['backup_reference']];
             } else {
-                abort_unless($run->verified_at !== null && $run->verified_by !== null && $run->verified_source_revision === $class->source_revision, 409, 'Separate current verification is required.');
-                $this->results->assertCurrentOutput($class, $run);
-                abort_if($class->publications()->where('result_run_id', $run->id)->exists(), 409, 'This immutable run was already published.');
-                $this->index->keys();
-                $publication = Publication::forceCreate(['exam_class_id' => $class->id, 'result_run_id' => $run->id, 'supersedes_publication_id' => $old, 'published_by' => $actor->id, 'published_at' => now(), 'reason' => $data['reason'], 'template_version' => 'NATIJA-A4-v1']);
-                $next = $publication->id;
+                abort_unless($class->isPublished(), 409, 'Only a current publication can be withdrawn.');
+                abort_unless(in_array($category, ['incorrect', 'unauthorized', 'privacy'], true), 422, 'Withdrawal category required.');
+                $values += ['result_state' => 'Withdrawn', 'withdrawn_by' => $actor->id, 'withdrawn_at' => now(), 'withdrawal_reason' => $reason, 'withdrawal_category' => $category];
+                $class->studentResults()->update(LookupIndex::CLEARED);
+                ResultAccessGrant::where('exam_class_id', $class->id)->whereNull('revoked_at')->update(['revoked_at' => now(), 'revoke_reason' => 'publication_withdrawn']);
             }
-            // Delete only derived current indexes; academic publication/result history is append-only.
-            $ids = $class->publications()->pluck('id');
-            ResultLookupKey::whereIn('publication_id', $ids)->delete();
-            ResultAccessGrant::whereIn('publication_id', $ids)->whereNull('revoked_at')->update(['revoked_at' => now(), 'revoke_reason' => $next ? 'publication_replaced' : 'publication_withdrawn']);
-            if ($next) {
-                $this->index->populate($publication);
+            $class->forceFill($values)->save();
+            if ($publish) {
+                $this->index->populate($class);
             }
-            $class->forceFill(['current_publication_id' => $next, 'grant_epoch' => $class->grant_epoch + 1])->save();
-            $this->mutation->audit($actor, $next ? 'results.published' : 'results.withdrawn', 'ExamClass', $class->id, ['withdrawal_category' => $data['withdrawal_category'] ?? null, 'previous_publication_id' => $old, 'publication_id' => $next, 'result_run_id' => $run->id, 'source_revision' => $run->source_revision, 'reason' => $data['reason'], 'manual_backup_attestation' => $next ? ['reference' => $data['backup_reference'], 'actor_id' => $actor->id, 'attested_at' => now()->toISOString(), 'result_run_id' => $run->id] : null]);
+            $this->mutation->audit($actor, $publish ? 'results.published' : 'results.withdrawn', 'ExamClass', $class->id, [
+                'state' => $class->result_state, 'generation' => $class->result_generation, 'grant_epoch' => $class->grant_epoch,
+                'withdrawal_category' => $category, 'source_revision' => $class->source_revision, 'reason' => $reason,
+                'manual_backup_attestation' => $publish ? ['reference' => $data['backup_reference'], 'actor_id' => $actor->id, 'attested_at' => now()->toISOString(), 'exam_class_id' => $classId, 'result_generation' => $class->result_generation] : null]);
         }, $data['action'] === 'withdraw');
     }
 }

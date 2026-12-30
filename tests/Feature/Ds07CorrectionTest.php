@@ -3,7 +3,6 @@
 namespace Tests\Feature;
 
 use App\Models\Mark;
-use App\Models\ResultRun;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Tests\Support\PublishedResultTestCase;
@@ -19,7 +18,7 @@ class Ds07CorrectionTest extends PublishedResultTestCase
 
     public function test_atomic_correction_seals_previous_ranks_and_requires_fresh_class_review(): void
     {
-        $run = $this->verifiedRun();
+        $class = $this->verifiedRun();
         $url = '/admin/marks-entry';
         $request = $this->action('correct');
         $this->assertCount(2, $request['rows']);
@@ -28,17 +27,17 @@ class Ds07CorrectionTest extends PublishedResultTestCase
         $stale['rows'][1]['expected_revision']++;
         $this->postJson($url, $stale)->assertConflict();
         $this->assertSame(8, Mark::where('status', 'Verified')->count());
-        $this->assertNotNull($run->fresh()->verified_at);
+        $this->assertNotNull($class->fresh()->verified_at);
         DB::unprepared("CREATE TRIGGER refuse_correction BEFORE UPDATE ON marks FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Synthetic failure after invalidation'");
         $this->postJson($url, $request)->assertStatus(500);
         DB::unprepared('DROP TRIGGER refuse_correction');
         $this->assertDatabaseMissing('audit_events', ['action' => 'results.invalidated']);
-        $this->assertSame('Complete', $run->fresh()->status);
+        $this->assertSame('Verified', $class->fresh()->result_state);
         $this->post($url, $request)->assertRedirect()->assertSessionHasNoErrors();
         $this->postJson($url, $request)->assertConflict();
-        $this->assertSame('Invalidated', $run->fresh()->status);
-        $this->assertFalse((bool) $run->fresh()->rank_ready);
-        $this->assertNull($run->fresh()->verified_at);
+        $this->assertSame('Pending', $class->fresh()->result_state);
+        $this->assertDatabaseCount('student_results', 0);
+        $this->assertNull($class->fresh()->verified_at);
         $this->assertDatabaseHas('audit_events', ['action' => 'results.invalidated', 'reason' => $request['reason']]);
         $this->assertSame(2, Mark::where('status', 'Returned')->where('correction_authorized_by', $this->admin->id)->count());
         $this->postJson($url, $this->action('submit'))->assertConflict();
@@ -52,20 +51,20 @@ class Ds07CorrectionTest extends PublishedResultTestCase
         $this->post($url, $this->action('verify'))->assertRedirect()->assertSessionHasNoErrors();
         $this->assertSame(8, Mark::where('status', 'Verified')->whereNull('correction_authorized_by')->count());
         $this->post('/admin/results/process', $this->resultPayload(['request_key' => (string) Str::uuid()]))->assertRedirect()->assertSessionHasNoErrors();
-        $next = ResultRun::where('status', 'Complete')->sole();
-        $this->assertGreaterThan($run->source_revision, $next->source_revision);
+        $next = $class->fresh();
+        $this->assertGreaterThan($class->source_revision, $next->source_revision);
         $this->assertNull($next->verified_at);
         $this->assertSame(4, $next->studentResults()->count());
     }
 
     public function test_publication_and_withdrawal_permanently_block_correction(): void
     {
-        $run = $this->verifiedRun();
-        $this->post('/admin/results/publication', $this->publicationPayload($run))->assertRedirect()->assertSessionHasNoErrors();
+        $class = $this->verifiedRun();
+        $this->post('/admin/results/publication', $this->publicationPayload($class))->assertRedirect()->assertSessionHasNoErrors();
         $this->postJson('/admin/marks-entry', $this->action('correct'))->assertConflict();
-        $this->post('/admin/results/publication', $this->publicationPayload($run, ['action' => 'withdraw']))->assertRedirect()->assertSessionHasNoErrors();
+        $this->post('/admin/results/publication', $this->publicationPayload($class, ['action' => 'withdraw', 'withdrawal_category' => 'incorrect']))->assertRedirect()->assertSessionHasNoErrors();
         $this->postJson('/admin/marks-entry', $this->action('correct'))->assertConflict();
-        $this->assertSame(8, Mark::where('status','Verified')->count());
-        $this->assertDatabaseMissing('audit_events',['action' => 'marks.correction_authorized']);
+        $this->assertSame(8, Mark::where('status', 'Verified')->count());
+        $this->assertDatabaseMissing('audit_events', ['action' => 'marks.correction_authorized']);
     }
 }

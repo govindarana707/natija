@@ -18,7 +18,7 @@ class ResultAccessGrant extends Model
     protected function casts(): array
     {
         return [
-            'publication_id' => 'integer',
+            'exam_class_id' => 'integer',
             'student_result_id' => 'integer',
             'student_id' => 'integer',
             'identity_revision' => 'integer',
@@ -36,9 +36,9 @@ class ResultAccessGrant extends Model
         return $this->belongsTo(Session::class, 'session_id');
     }
 
-    public function publication(): BelongsTo
+    public function examClass(): BelongsTo
     {
-        return $this->belongsTo(Publication::class, 'publication_id');
+        return $this->belongsTo(ExamClass::class, 'exam_class_id');
     }
 
     public function studentResult(): BelongsTo

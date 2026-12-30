@@ -2,7 +2,7 @@
 
 namespace Tests\Feature;
 
-use App\Models\Publication;
+use App\Models\ExamClass;
 use App\Models\ResultAccessGrant;
 use App\Services\Results\LookupIndex;
 use App\Services\Results\PublicResultAccess;
@@ -25,14 +25,14 @@ class SecureResultLookupTest extends PublishedResultTestCase
 
     public function test_versioned_hmac_binary_index_session_expiry_identity_and_withdrawal_guards(): void
     {
-        $run = $this->verifiedRun();
-        $this->post('/admin/results/publication', $this->publicationPayload($run))->assertRedirect();
-        $result = $run->studentResults()->first();
+        $class = $this->verifiedRun();
+        $this->post('/admin/results/publication', $this->publicationPayload($class))->assertRedirect();
+        $result = $class->studentResults()->where('result_status', 'Pass')->orderBy('participant_id')->firstOrFail();
         $index = app(LookupIndex::class);
-        $tuple = $index->canonical(' exm000002 ', strtolower($result->identity_snapshot['symbol']), '2010-01-01');
+        $tuple = $index->canonical(' exm000002 ', strtolower($result->document()['identity']['symbol']), '2010-01-01');
         $this->assertNotNull($tuple);
-        $row = DB::table('result_lookup_keys')->where('student_result_id', $result->id)->where('key_version', 'v1')->sole();
-        $expected = hash_hmac('sha256', json_encode(['NATIJA-result-lookup-v1', 'v1', (string) $this->f['exam'], $tuple['symbol'], '2010-01-01']), str_repeat('a', 32), true);
+        $row = DB::table('student_results')->where('id', $result->id)->where('lookup_version', 'v2')->sole();
+        $expected = hash_hmac('sha256', json_encode(['NATIJA-result-lookup-v1', 'v2', (string) $this->f['exam'], $tuple['symbol'], '2010-01-01']), str_repeat('b', 32), true);
         $this->assertSame($expected, $row->lookup_digest);
         $this->assertSame(32, strlen($row->lookup_digest));
         foreach (['session-one', 'session-two'] as $id) {
@@ -44,7 +44,7 @@ class SecureResultLookupTest extends PublishedResultTestCase
         $this->assertEquals(900, $grant->issued_at->diffInSeconds($grant->expires_at));
         $this->assertNotSame($token, $grant->getRawOriginal('token_digest'));
         $sheet = $access->view('session-one', $token);
-        $this->assertSame($result->identity_snapshot['full_name'], $sheet['identity']['full_name']);
+        $this->assertSame($result->document()['identity']['full_name'], $sheet['identity']['full_name']);
         $this->assertArrayNotHasKey('guardian_name', $sheet['identity']);
         $this->assertArrayNotHasKey('logo_path', $sheet['school']);
         $this->unavailable(fn () => $access->view('session-two', $token));
@@ -55,17 +55,17 @@ class SecureResultLookupTest extends PublishedResultTestCase
         DB::table('students')->where('id', $grant->student_id)->increment('identity_revision');
         $this->unavailable(fn () => $access->view('session-one', $token));
         $this->unavailable(fn () => $access->issue('session-one', $tuple));
-        $this->post('/admin/results/publication', $this->publicationPayload($run, ['action' => 'withdraw']))->assertRedirect();
+        $this->post('/admin/results/publication', $this->publicationPayload($class, ['action' => 'withdraw', 'withdrawal_category' => 'incorrect']))->assertRedirect();
         $this->assertNotNull($grant->fresh()->revoked_at);
         $this->unavailable(fn () => $access->issue('session-one', $tuple));
-        $this->assertDatabaseCount('publications', 1);
+        $this->assertSame(1, ExamClass::whereNotNull('published_at')->count());
     }
 
     public function test_public_routes_generic_errors_server_session_and_rate_limit(): void
     {
-        $run = $this->verifiedRun();
-        $this->post('/admin/results/publication', $this->publicationPayload($run))->assertRedirect();
-        $result = $run->studentResults()->first();
+        $class = $this->verifiedRun();
+        $this->post('/admin/results/publication', $this->publicationPayload($class))->assertRedirect();
+        $result = $class->studentResults()->where('result_status', 'Pass')->orderBy('participant_id')->firstOrFail();
         foreach (['/', '/results'] as $url) {
             $this->get($url)->assertOk()->assertSee('Synthetic School')->assertSee('Staff Login')->assertDontSee('data-student-portal', false)->assertDontSee('guardian');
         }
@@ -74,7 +74,7 @@ class SecureResultLookupTest extends PublishedResultTestCase
         app()->forgetInstance('session.store');
         $this->get('/results')->assertOk();
         $this->withCookie(config('session.cookie'), app('session.store')->getId());
-        $payload = ['examination' => 'EXM000002', 'symbol' => $result->identity_snapshot['symbol'], 'dob' => '2010-01-01'];
+        $payload = ['examination' => 'EXM000002', 'symbol' => $result->document()['identity']['symbol'], 'dob' => '2010-01-01'];
         $this->post('/results', $payload)->assertRedirect('/results/view');
         $this->withCookie(config('session.cookie'), app('session.store')->getId());
         $this->get('/results/view')->assertOk()->assertSee('Published A4 marksheet')->assertSee('170.00')->assertDontSee('MOCK PREVIEW')->assertHeader('Cache-Control', 'no-store, private');
@@ -84,6 +84,6 @@ class SecureResultLookupTest extends PublishedResultTestCase
             $response = $this->post('/results', []);
         }
         $response->assertStatus(429);
-        $this->assertSame(1, Publication::count());
+        $this->assertSame(1, ExamClass::whereNotNull('published_at')->count());
     }
 }

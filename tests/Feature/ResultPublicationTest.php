@@ -3,7 +3,6 @@
 namespace Tests\Feature;
 
 use App\Models\ExamClass;
-use App\Models\Publication;
 use App\Services\Results\PublicationService;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
@@ -14,46 +13,46 @@ class ResultPublicationTest extends PublishedResultTestCase
 {
     public function test_publication_attestation_keys_snapshot_history_and_explicit_withdrawal(): void
     {
-        $run = $this->verifiedRun();
+        $class = $this->verifiedRun();
         foreach (['backup_confirmed' => 0, 'backup_reference' => '', 'confirmed' => 0] as $field => $value) {
-            $this->postJson('/admin/results/publication', $this->publicationPayload($run, [$field => $value]))->assertUnprocessable();
+            $this->postJson('/admin/results/publication', $this->publicationPayload($class, [$field => $value]))->assertUnprocessable();
         }
-        $snapshot = $run->studentResults()->first()->identity_snapshot;
-        $payload = $this->publicationPayload($run);
+        $snapshot = $class->studentResults()->first()->document()['identity'];
+        $payload = $this->publicationPayload($class);
         $this->post('/admin/results/publication', $payload)->assertRedirect();
-        $publication = Publication::sole();
-        $this->assertSame($publication->id, ExamClass::find($this->f['class'])->current_publication_id);
-        $this->assertDatabaseCount('result_lookup_keys', 8);
+        $publication = $class->fresh();
+        $this->assertSame('Published', $publication->fresh()->result_state);
+        $this->assertSame(4, DB::table('student_results')->whereNotNull('lookup_digest')->count());
         $audit = DB::table('audit_events')->where('action', 'results.published')->sole();
         $evidence = json_decode($audit->after_data, true)['manual_backup_attestation'];
         $this->assertSame('TEST-BACKUP-001', $evidence['reference']);
         $this->assertSame($this->admin->id, $evidence['actor_id']);
-        $this->assertSame($run->id, $evidence['result_run_id']);
+        $this->assertSame($class->result_generation, $evidence['result_generation']);
         $this->assertNotEmpty($evidence['attested_at']);
         $this->postJson('/admin/results/publication', $payload)->assertConflict();
-        $this->postJson('/admin/results/publication', $this->publicationPayload($run))->assertConflict();
-        $this->assertSame($publication->id, ExamClass::find($this->f['class'])->current_publication_id);
+        $this->postJson('/admin/results/publication', $this->publicationPayload($class))->assertConflict();
+        $this->assertSame('Published', $publication->fresh()->result_state);
         DB::unprepared("CREATE TRIGGER reject_withdrawal_audit BEFORE INSERT ON audit_events FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Synthetic withdrawal failure'");
-        $this->postJson('/admin/results/publication', $this->publicationPayload($run, ['action' => 'withdraw']))->assertStatus(500);
-        $this->assertSame($publication->id, ExamClass::find($this->f['class'])->current_publication_id);
-        $this->assertDatabaseCount('result_lookup_keys', 8);
+        $this->postJson('/admin/results/publication', $this->publicationPayload($class, ['action' => 'withdraw', 'withdrawal_category' => 'incorrect']))->assertStatus(500);
+        $this->assertSame('Published', $publication->fresh()->result_state);
+        $this->assertSame(4, DB::table('student_results')->whereNotNull('lookup_digest')->count());
         DB::unprepared('DROP TRIGGER reject_withdrawal_audit');
-        $this->post('/admin/results/publication', $this->publicationPayload($run, ['action' => 'withdraw']))->assertRedirect();
-        $this->assertNull(ExamClass::find($this->f['class'])->current_publication_id);
-        $this->assertDatabaseCount('publications', 1);
-        $this->assertDatabaseCount('result_lookup_keys', 0);
-        $this->assertSame($snapshot, $run->studentResults()->first()->identity_snapshot);
+        $this->post('/admin/results/publication', $this->publicationPayload($class, ['action' => 'withdraw', 'withdrawal_category' => 'incorrect']))->assertRedirect();
+        $this->assertFalse(ExamClass::find($this->f['class'])->isPublished());
+        $this->assertSame(1, ExamClass::whereNotNull('published_at')->count());
+        $this->assertSame(0, DB::table('student_results')->whereNotNull('lookup_digest')->count());
+        $this->assertSame($snapshot, $class->studentResults()->first()->document()['identity']);
     }
 
     public function test_readiness_role_revision_and_audit_failure_block_atomic_publication(): void
     {
-        $run = $this->verifiedRun();
-        $this->postJson('/admin/results/publication', $this->publicationPayload($run, ['source_revision' => 999]))->assertConflict();
+        $class = $this->verifiedRun();
+        $this->postJson('/admin/results/publication', $this->publicationPayload($class, ['source_revision' => 999]))->assertConflict();
         DB::unprepared("CREATE TRIGGER reject_publication_audit BEFORE INSERT ON audit_events FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Synthetic publication failure'");
-        $this->postJson('/admin/results/publication', $this->publicationPayload($run))->assertStatus(500);
-        $this->assertDatabaseCount('publications', 0);
-        $this->assertDatabaseCount('result_lookup_keys', 0);
-        $this->assertNull(ExamClass::find($this->f['class'])->current_publication_id);
+        $this->postJson('/admin/results/publication', $this->publicationPayload($class))->assertStatus(500);
+        $this->assertSame(0, ExamClass::whereNotNull('published_at')->count());
+        $this->assertSame(0, DB::table('student_results')->whereNotNull('lookup_digest')->count());
+        $this->assertFalse(ExamClass::find($this->f['class'])->isPublished());
         DB::unprepared('DROP TRIGGER reject_publication_audit');
         $c = config('database.connections.academic_testing');
         $pdo = new \PDO('mysql:host='.$c['host'].';port='.$c['port'].';dbname='.$c['database'], $c['username'], $c['password']);
@@ -61,17 +60,17 @@ class ResultPublicationTest extends PublishedResultTestCase
         $pdo->query('SELECT id FROM examinations WHERE id='.(int) $this->f['exam'].' FOR UPDATE');
         DB::statement('SET SESSION innodb_lock_wait_timeout=1');
         try {
-            app(PublicationService::class)->apply($this->admin->id, 1, $this->f['exam'], $this->f['class'], $this->publicationPayload($run));
+            app(PublicationService::class)->apply($this->admin->id, 1, $this->f['exam'], $this->f['class'], $this->publicationPayload($class));
             $this->fail('Expected publication lock contention');
         } catch (QueryException $e) {
             $this->assertSame(1205, $e->errorInfo[1]);
         } finally {
             $pdo->rollBack();
         }
-        $this->assertDatabaseCount('publications', 0);
-        DB::table('exam_classes')->where('id', $this->f['class'])->increment('source_revision');
-        $this->postJson('/admin/results/publication', $this->publicationPayload($run))->assertConflict();
+        $this->assertSame(0, ExamClass::whereNotNull('published_at')->count());
+        $this->rejected(fn () => DB::table('exam_classes')->where('id', $this->f['class'])->increment('source_revision'), 1644, 'Frozen class source');
+        $this->postJson('/admin/results/publication', $this->publicationPayload($class, ['source_revision' => 999]))->assertConflict();
         CombinedTeacherFixtures::asTeacher($this->admin);
-        $this->postJson('/admin/results/publication', $this->publicationPayload($run))->assertForbidden();
+        $this->postJson('/admin/results/publication', $this->publicationPayload($class))->assertForbidden();
     }
 }

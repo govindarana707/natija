@@ -8,6 +8,7 @@ use App\Models\ExamClass;
 use App\Models\Mark;
 use App\Models\SchoolProfile;
 use App\Models\Student;
+use App\Models\StudentResult;
 use App\Models\User;
 use App\Services\Examinations\ExaminationMutation;
 use App\Services\Spreadsheets\SafeWorkbook;
@@ -25,7 +26,7 @@ class SpreadsheetExportController extends Controller
         abort_unless(app()->environment(['local', 'testing']), 404);
         $rules = ['page' => ['sometimes', 'integer', 'min:1', 'max:1000000']];
         $fields = match ($kind) {
-            'students' => $request->user()->role === 'Teacher' ? ['assignment_id'] : ['session_id', 'class_id', 'section_label'], 'marks' => ['exam_subject_id', 'section_label'], 'results','merit' => ['exam_class_id', 'run_id', 'section_label'],default => abort(404)
+            'students' => $request->user()->role === 'Teacher' ? ['assignment_id'] : ['session_id', 'class_id', 'section_label'], 'marks' => ['exam_subject_id', 'section_label'], 'results','merit' => ['exam_class_id', 'result_generation', 'section_label'],default => abort(404)
         };
         foreach ($fields as $field) {
             $rules[$field] = $field === 'section_label' ? ['nullable', 'string', 'max:40'] : [in_array($field, ['assignment_id', 'exam_subject_id', 'exam_class_id']) ? 'required' : 'nullable', 'integer', 'min:1'];
@@ -72,12 +73,11 @@ class SpreadsheetExportController extends Controller
                 $source = 'UNPUBLISHED / source '.$subject->examClass->source_revision;
                 $query = MarksAccess::roster($actor, $subject, $sectionLabel);
 
-                $published = $subject->examClass->currentPublication;
-                if ($published) {
-                    $query = DB::table('subject_results as r')->join('student_results as sr', 'sr.id', '=', 'r.student_result_id')->join('marks as ps', 'ps.id', '=', 'r.mark_id')->join('exam_participants as p', 'p.id', '=', 'ps.participant_id')->whereColumn('ps.revision', 'r.mark_revision')->where('sr.result_run_id', $published->result_run_id)->where('ps.exam_subject_id', $subject->id)->where('ps.section_label', $sectionLabel)->select(['ps.theory_mark', 'ps.practical_mark', 'ps.theory_absent', 'ps.practical_absent'])->selectRaw("JSON_UNQUOTE(JSON_EXTRACT(sr.identity_snapshot,'$.student_code')) AS student_code,JSON_UNQUOTE(JSON_EXTRACT(sr.identity_snapshot,'$.full_name')) AS full_name,JSON_UNQUOTE(JSON_EXTRACT(sr.identity_snapshot,'$.roll_number')) AS roll_snapshot");
-                    $source = 'PUBLISHED '.$published->id.' / run '.$published->result_run_id;
+                $class = $subject->examClass;
+                if ($class->published_at) {
+                    $query = $class->studentResults()->whereHas('participant', fn ($q) => $q->where('section_label', $sectionLabel));
+                    $source = strtoupper($class->result_state).' / generation '.$class->result_generation;
                 }
-
                 $source .= ' / '.$subject->examClass->examination->code.' / '.$subject->code_snapshot.' / cohort '.$sectionLabel;
                 $parts = array_values(array_filter(['theory', 'practical'], fn ($part) => $subject->{$part.'_max'} !== null));
                 $headers = ['Student ID', 'Name', 'Roll'];
@@ -86,7 +86,17 @@ class SpreadsheetExportController extends Controller
                     $headers[] = ucfirst($part).' Absent';
                 }
                 $headers[] = 'Source';
-                $rows = $query->orderBy('p.student_id')->offset((($data['page'] ?? 1) - 1) * 1000)->limit(1000)->get()->map(function ($r) use ($source, $parts) {
+                if ($class->published_at) {
+                    $query = $query->orderBy('participant_id')->offset((($data['page'] ?? 1) - 1) * 1000)->limit(1000)->get()->map(function ($record) use ($subject) {
+                        $document = $record->document();
+                        $line = collect($document['subjects'])->where('exam_subject_id', $subject->id)->sole();
+
+                        return (object) ($line['marks'] + ['student_code' => $document['identity']['student_code'], 'full_name' => $document['identity']['full_name'], 'roll_snapshot' => $document['identity']['roll_number']]);
+                    });
+                } else {
+                    $query = $query->orderBy('p.student_id')->offset((($data['page'] ?? 1) - 1) * 1000)->limit(1000)->get();
+                }
+                $rows = $query->map(function ($r) use ($source, $parts) {
                     $values = [$r->student_code, $r->full_name, $r->roll_snapshot];
                     foreach ($parts as $part) {
                         $values[] = $r->{$part.'_mark'};
@@ -99,13 +109,10 @@ class SpreadsheetExportController extends Controller
             } else {
                 abort_unless($actor->role === 'Admin', 403);
                 $class = ExamClass::findOrFail($data['exam_class_id']);
-                $publication = $class->currentPublication;
-                $run = ($data['run_id'] ?? null) ? $class->resultRuns()->whereKey($data['run_id'])->firstOrFail() : $publication?->resultRun;
-                abort_unless($run && $run->status === 'Complete', 409, 'Select a complete immutable result run.');
-                Gate::forUser($actor)->authorize('view', $run);
-                $label = $publication?->result_run_id === $run->id ? 'PUBLISHED '.$publication->id : 'UNPUBLISHED';
-                $label .= ' / run '.$run->run_no.' / source '.$run->source_revision;
-                $query = $run->studentResults();
+                abort_unless($class->hasOutput() && (! isset($data['result_generation']) || $class->result_generation === (int) $data['result_generation']), 409, 'Select the current class output.');
+                Gate::forUser($actor)->authorize('view', [StudentResult::class, $class]);
+                $label = strtoupper($class->result_state).' / generation '.$class->result_generation.' / source '.$class->processed_source_revision;
+                $query = $class->studentResults();
                 if ($data['section_label'] ?? null) {
                     abort_unless($class->participants()->where('section_label', $data['section_label'])->exists(), 404);
                     $query->whereHas('participant', fn ($p) => $p->where('section_label', $data['section_label']));
@@ -113,7 +120,7 @@ class SpreadsheetExportController extends Controller
                 if ($kind === 'merit') {
                     $query->where('result_status', 'Pass')->orderBy('comparability_signature')->orderBy('rank_number');
                 }
-                $rows = $query->orderBy('participant_id')->offset((($data['page'] ?? 1) - 1) * 1000)->limit(1000)->get()->map(fn ($r) => [$r->identity_snapshot['student_code'], $r->identity_snapshot['full_name'], $r->identity_snapshot['symbol'], $r->identity_snapshot['class'], $r->identity_snapshot['section'] ?? 'Sectionless', $r->obtained_total, $r->percentage_display, $r->gpa_display, $r->result_status, $r->rank_number, bin2hex($r->comparability_signature), $label])->all();
+                $rows = $query->orderBy('participant_id')->offset((($data['page'] ?? 1) - 1) * 1000)->limit(1000)->get()->map(fn ($r) => [$r->document()['identity']['student_code'], $r->document()['identity']['full_name'], $r->document()['identity']['symbol'], $r->document()['identity']['class'], $r->document()['identity']['section'] ?? 'Sectionless', $r->obtained_total, $r->percentage_display, $r->gpa_display, $r->result_status, $r->rank_number, bin2hex($r->comparability_signature), $label])->all();
                 $headers = ['Student ID', 'Name', 'Symbol', 'Class', 'Section', 'Total', 'Percentage', 'GPA', 'Result', 'Rank', 'Comparable Cohort', 'Source'];
             }
             app(ExaminationMutation::class)->audit($actor, 'export.'.$kind, 'User', $actor->id, ['rows' => count($rows), 'scope' => array_diff_key($data, ['search' => true])]);

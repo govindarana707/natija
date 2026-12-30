@@ -28,13 +28,13 @@ class SpreadsheetExportTest extends PublishedResultTestCase
 
     public function test_authorized_student_marks_result_and_merit_exports_pin_sources_and_escape_formulas(): void
     {
-        $run = $this->verifiedRun();
-        $this->post('/admin/results/publication', $this->publicationPayload($run))->assertRedirect();
-        $class = $this->f['class'];
-        $results = $this->rows($this->get('/admin/exports/results?exam_class_id='.$class));
+        $class = $this->verifiedRun();
+        $this->post('/admin/results/publication', $this->publicationPayload($class))->assertRedirect();
+        $classId = $this->f['class'];
+        $results = $this->rows($this->get('/admin/exports/results?exam_class_id='.$classId));
         $this->assertCount(5, $results);
         $this->assertStringContainsString('PUBLISHED', $results[1][11]);
-        $merit = $this->rows($this->get('/admin/exports/merit?exam_class_id='.$class.'&run_id='.$run->id));
+        $merit = $this->rows($this->get('/admin/exports/merit?exam_class_id='.$classId.'&result_generation='.$class->result_generation));
         $this->assertSame(['1', '1', '3'], array_column(array_slice($merit, 1), 9));
         $marks = $this->rows($this->get('/admin/exports/marks?exam_subject_id='.$this->resultSubjects[0].'&section_label='.$this->resultCohorts[0]));
         $this->assertSame('90.00', $marks[1][3]);
@@ -44,12 +44,12 @@ class SpreadsheetExportTest extends PublishedResultTestCase
         $students = $this->rows($this->get('/admin/exports/students?search=ST000001'));
         $this->assertSame('=1+1', $students[1][1]);
         $this->assertDatabaseHas('audit_events', ['action' => 'export.students']);
-        $this->post('/admin/results/publication', $this->publicationPayload($run, ['action' => 'withdraw']))->assertRedirect();
-        $historical = $this->rows($this->get('/admin/exports/results?exam_class_id='.$class.'&run_id='.$run->id));
-        $this->assertStringStartsWith('UNPUBLISHED', $historical[1][11]);
+        $this->post('/admin/results/publication', $this->publicationPayload($class, ['action' => 'withdraw', 'withdrawal_category' => 'incorrect']))->assertRedirect();
+        $historical = $this->rows($this->get('/admin/exports/results?exam_class_id='.$classId.'&result_generation='.$class->result_generation));
+        $this->assertStringStartsWith('WITHDRAWN', $historical[1][11]);
         CombinedTeacherFixtures::asTeacher($this->admin);
         $this->get('/admin/exports/students')->assertForbidden();
-        $this->get('/teacher/exports/results?exam_class_id='.$class)->assertNotFound();
+        $this->get('/teacher/exports/results?exam_class_id='.$classId)->assertNotFound();
         $this->get('/teacher/exports/students?assignment_id=999')->assertForbidden();
     }
 }

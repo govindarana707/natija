@@ -12,8 +12,8 @@ class MarksheetPdfTest extends PublishedResultTestCase
 {
     public function test_real_pdf_uses_sealed_snapshots_and_public_grants_recheck_withdrawal(): void
     {
-        $run = $this->verifiedRun();
-        $result = $run->studentResults()->first();
+        $class = $this->verifiedRun();
+        $result = $class->studentResults()->where('result_status', 'Pass')->orderBy('participant_id')->firstOrFail();
         $pdf = $this->get('/admin/marksheets/'.$result->id.'/pdf')->assertOk()->assertHeader('Content-Type', 'application/pdf')->assertHeader('Cache-Control', 'no-store, private');
         $this->assertStringStartsWith('%PDF-', $pdf->getContent());
         $sheet = app(ResultDocument::class)->project($result, 'UNPUBLISHED');
@@ -23,7 +23,7 @@ class MarksheetPdfTest extends PublishedResultTestCase
         $this->assertStringContainsString('UNPUBLISHED', $html);
         $this->assertStringNotContainsString('guardian', $html);
         $this->get('/results/pdf')->assertNotFound();
-        $this->post('/admin/results/publication', $this->publicationPayload($run))->assertRedirect();
+        $this->post('/admin/results/publication', $this->publicationPayload($class))->assertRedirect();
         DB::table('students')->where('id', $result->participant->student_id)->update(['full_name' => 'Changed current identity']);
         $this->assertSame($sheet['identity'], app(ResultDocument::class)->project($result)['identity']);
         config(['session.driver' => 'database', 'session.connection' => 'academic_testing']);
@@ -31,7 +31,7 @@ class MarksheetPdfTest extends PublishedResultTestCase
         app()->forgetInstance('session.store');
         $this->get('/results')->assertOk();
         $this->withCookie(config('session.cookie'), app('session.store')->getId());
-        $this->post('/results', ['examination' => 'EXM000002', 'symbol' => $result->identity_snapshot['symbol'], 'dob' => '2010-01-01'])->assertRedirect('/results/view');
+        $this->post('/results', ['examination' => 'EXM000002', 'symbol' => $result->document()['identity']['symbol'], 'dob' => '2010-01-01'])->assertRedirect('/results/view');
         $public = $this->get('/results/pdf')->assertOk()->assertHeader('Content-Type', 'application/pdf');
         $this->assertStringStartsWith('%PDF-', $public->getContent());
         $this->get('/results/view')->assertOk()->assertSee('Download PDF');
@@ -40,7 +40,7 @@ class MarksheetPdfTest extends PublishedResultTestCase
         $this->get('/results/pdf')->assertNotFound();
         $this->travelTo($grant->issued_at);
         $this->withSession(['staff_auth_version' => 1]);
-        $this->post('/admin/results/publication', $this->publicationPayload($run, ['action' => 'withdraw']))->assertRedirect();
+        $this->post('/admin/results/publication', $this->publicationPayload($class, ['action' => 'withdraw', 'withdrawal_category' => 'incorrect']))->assertRedirect();
         $this->get('/results/pdf')->assertNotFound();
         CombinedTeacherFixtures::asTeacher($this->admin);
         $this->get('/admin/marksheets/'.$result->id.'/pdf')->assertForbidden();

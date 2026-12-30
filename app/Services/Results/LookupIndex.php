@@ -2,12 +2,14 @@
 
 namespace App\Services\Results;
 
-use App\Models\Publication;
-use App\Models\ResultLookupKey;
+use App\Models\ExamClass;
+use App\Models\StudentResult;
 use Carbon\CarbonImmutable;
 
 class LookupIndex
 {
+    public const CLEARED = ['lookup_version' => null, 'lookup_digest' => null, 'lookup_identity_revision' => null];
+
     public function keys(): array
     {
         $configured = config('result_lookup.keys');
@@ -24,7 +26,7 @@ class LookupIndex
 
         $active = config('result_lookup.active_version');
 
-        return [$active => $keys[$active]] + $keys;
+        return [$active => $keys[$active]];
     }
 
     public function canonical(mixed $code, mixed $symbol, mixed $dob): ?array
@@ -56,17 +58,24 @@ class LookupIndex
         return hash_hmac('sha256', json_encode(['NATIJA-result-lookup-v1', $version, (string) $examId, $symbol, $dob], JSON_THROW_ON_ERROR), $key, true);
     }
 
-    public function populate(Publication $publication): void
+    public function fields(StudentResult $result): array
     {
         $keys = $this->keys();
-        $exam = $publication->examClass->examination;
-        foreach ($publication->resultRun->studentResults()->with('participant.student')->orderBy('id')->get() as $result) {
-            $participant = $result->participant;
-            $student = $participant->student;
-            abort_unless($participant->roster_status === 'Included' && $participant->exam_id === $exam->id && $participant->symbol && $result->identity_snapshot['symbol'] === $participant->symbol, 409, 'Publication source identity mismatch.');
-            foreach ($keys as $version => $key) {
-                ResultLookupKey::forceCreate(['publication_id' => $publication->id, 'student_result_id' => $result->id, 'key_version' => $version, 'lookup_digest' => $this->digest($version, $key, $exam->id, $participant->symbol, $student->dob->toDateString()), 'identity_revision' => $student->identity_revision]);
-            }
+        $version = array_key_first($keys);
+        $participant = $result->participant;
+        $student = $participant->student;
+        abort_unless($participant->roster_status === 'Included' && $student->id === $result->student_id && $participant->symbol &&
+           $participant->exam_class_id === $result->exam_class_id && $participant->symbol === $result->document()['identity']['symbol'], 409, 'Published identity mismatch.');
+
+        return ['lookup_version' => $version, 'lookup_digest' => $this->digest($version, $keys[$version], $participant->exam_id, $participant->symbol, $student->dob->toDateString()),
+            'lookup_identity_revision' => $student->identity_revision];
+    }
+
+    public function populate(ExamClass $class): void
+    {
+        $this->keys();
+        foreach ($class->studentResults()->with('participant.student')->orderBy('id')->lockForUpdate()->get() as $result) {
+            $result->forceFill($this->fields($result))->save();
         }
     }
 }

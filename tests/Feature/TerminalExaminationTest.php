@@ -18,7 +18,7 @@ class TerminalExaminationTest extends PublishedResultTestCase
         $transition('Completed')->assertConflict();
         $this->post('/admin/results/publication', $this->publicationPayload($run))->assertRedirect();
         $result = $run->studentResults()->with('participant.student')->firstOrFail();
-        $tuple = ['code' => 'EXM000002', 'symbol' => $result->identity_snapshot['symbol'], 'dob' => $result->participant->student->dob->toDateString()];
+        $tuple = ['code' => 'EXM000002', 'symbol' => $result->document()['identity']['symbol'], 'dob' => $result->participant->student->dob->toDateString()];
         DB::table('sessions')->insert(['id' => 'terminal-session', 'payload' => '', 'last_activity' => time()]);
         $token = app(PublicResultAccess::class)->issue('terminal-session', $tuple);
         $transition('Completed')->assertRedirect();
@@ -28,7 +28,7 @@ class TerminalExaminationTest extends PublishedResultTestCase
         $transition('Archived')->assertSessionHasErrors('backup_confirmed');
         $transition('Archived', ['backup_confirmed' => 1, 'backup_reference' => 'TEST-ARCHIVE-1'])->assertRedirect();
         $this->assertSame('Archived', Examination::find($this->f['exam'])->status);
-        $this->get('/admin/results?exam_id='.$this->f['exam'].'&exam_class_id='.$this->f['class'].'&run_id='.$run->id)->assertOk()->assertSee('Exceptional withdrawal category');
+        $this->get('/admin/results?exam_id='.$this->f['exam'].'&exam_class_id='.$this->f['class'].'&result_generation='.$run->result_generation)->assertOk()->assertSee('Withdrawal category');
         $this->assertNotEmpty(app(PublicResultAccess::class)->view('terminal-session', $token));
         $data = $this->publicationPayload($run, ['action' => 'withdraw']);
         unset($data['backup_confirmed'],$data['backup_reference']);
@@ -37,8 +37,8 @@ class TerminalExaminationTest extends PublishedResultTestCase
         $this->post('/admin/results/publication', $data)->assertRedirect();
         $this->assertNotNull(ResultAccessGrant::sole()->revoked_at);
         $this->assertSame('Archived', Examination::find($this->f['exam'])->status);
-        $this->assertDatabaseCount('publications', 1);
-        $this->assertDatabaseCount('result_runs', 1);
+        $this->assertSame(1, DB::table('exam_classes')->whereNotNull('published_at')->count());
+        $this->assertSame(1, (int) DB::table('exam_classes')->sum('result_generation'));
         $this->post('/admin/results/publication', $this->publicationPayload($run))->assertConflict();
     }
 
@@ -48,9 +48,8 @@ class TerminalExaminationTest extends PublishedResultTestCase
         $this->post('/admin/results/publication', $this->publicationPayload($run))->assertRedirect();
         $url = '/admin/examinations/'.$this->f['exam'].'/transition';
         $data = ['target' => 'Completed', 'expected_revision' => $this->examRevision(), 'confirmed' => 1, 'reason' => 'Explicit completion'];
-        DB::table('exam_classes')->where('id', $this->f['class'])->increment('source_revision');
-        $this->post($url, $data)->assertConflict();
-        DB::table('exam_classes')->where('id', $this->f['class'])->decrement('source_revision');
+        $this->rejected(fn () => DB::table('exam_classes')->where('id', $this->f['class'])->increment('source_revision'), 1644, 'Frozen class source');
+        $this->postJson($url, array_replace($data, ['expected_revision' => 999]))->assertConflict();
         DB::unprepared("CREATE TRIGGER test_terminal_audit_failure BEFORE INSERT ON audit_events FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='terminal rollback'");
         $this->post($url, $data)->assertServerError();
         $this->assertSame('Processing', Examination::find($this->f['exam'])->status);

@@ -39,12 +39,12 @@ class MarksheetPdfController extends Controller
             $actor = User::whereKey($request->user()->id)->lockForUpdate()->firstOrFail();
             abort_unless($actor->auth_version === $request->session()->get('staff_auth_version'), 403);
             $record = StudentResult::findOrFail($result);
-            $run = $record->resultRun;
-            Gate::forUser($actor)->authorize('view', $run);
-            abort_unless($run->status === 'Complete', 409, 'Only sealed results have a printable revision.');
-            $current = $run->examClass->currentPublication;
+            $class = $record->examClass;
+            Gate::forUser($actor)->authorize('view', [StudentResult::class, $class]);
+            abort_unless($class->hasOutput(), 409, 'Processed output required.');
 
-            return $documents->project($record, $current?->result_run_id === $run->id ? 'Published' : 'UNPUBLISHED / HISTORICAL');
+            return $documents->project($record, strtoupper($class->result_state));
+
         });
 
         return $this->response($pdf->render($sheet));

@@ -22,8 +22,8 @@ class SaveMarksRequest extends FormRequest
             $versions = $this->input('versions');
             if (is_array($ids) && is_array($versions) && count($ids) <= 1000 && ! $this->exists('rows') && $this->input('action') !== 'save') {
                 $this->merge(['rows' => array_map(fn ($id) => ['mark_id' => $id, 'expected_revision' => is_scalar($id) ? ($versions[$id] ?? null) : null], $ids)]);
-                $this->request->remove('selected');
-                $this->request->remove('versions');
+                $this->getInputSource()->remove('selected');
+                $this->getInputSource()->remove('versions');
             }
         }
         if ($this->exists('section_label')) {

@@ -78,7 +78,7 @@ class ResultProcessingService
                 $participant = $input['participant'];
                 $record = StudentResult::forceCreate(array_intersect_key($calculated, array_flip(['applicable_max_total', 'obtained_total', 'percentage_display', 'weighted_grade_sum', 'credit_sum', 'gpa_display', 'result_status', 'comparability_signature', 'comparability_snapshot', 'rank_number'])) + ['result_run_id' => $run->id, 'exam_class_id' => $class->id, 'participant_id' => $id, 'identity_snapshot' => array_replace($participant->identity_snapshot, ['symbol' => $participant->symbol, 'roll_number' => $participant->roll_snapshot])]);
                 foreach ($input['subjects'] as $psId => $subject) {
-                    SubjectResult::forceCreate($calculated['subjects'][$psId] + ['student_result_id' => $record->id, 'participant_id' => $id, 'participant_subject_id' => $psId, 'submitted_mark_id' => $subject['submitted_mark_id'], 'configuration_snapshot' => $subject['configuration'] + ['subject_id' => $subject['subject_id']]]);
+                    SubjectResult::forceCreate($calculated['subjects'][$psId] + ['student_result_id' => $record->id, 'participant_id' => $id, 'mark_id' => $psId, 'mark_revision' => $subject['mark_revision'], 'configuration_snapshot' => $subject['configuration'] + ['subject_id' => $subject['subject_id']]]);
                 }
             }
             $run->forceFill(['status' => 'Complete', 'processed_at' => now(), 'rank_ready' => true])->save();
@@ -118,10 +118,10 @@ class ResultProcessingService
             $record = $records->get($id);
             $this->valid($record !== null && in_array($record->result_status, ['Pass', 'NG'], true), 'Invalid/incomplete student output.');
             $this->valid($record->subjectResults->count() === count($input['subjects']), 'Incomplete subject output.');
-            $actual = $record->subjectResults->keyBy('participant_subject_id');
+            $actual = $record->subjectResults->keyBy('mark_id');
             foreach ($input['subjects'] as $psId => $subject) {
                 $output = $actual->get($psId);
-                $this->valid($output !== null && $output->submitted_mark_id === $subject['submitted_mark_id'], 'Subject output has the wrong verified source.');
+                $this->valid($output !== null && $output->mark_revision === $subject['mark_revision'], 'Subject output has the wrong verified source.');
             }
             $this->valid($record->result_status === 'Pass' ? ($record->rank_number !== null && $record->gpa_display !== null) : ($record->rank_number === null && $record->gpa_display === null), 'Invalid merit/GPA eligibility.');
         }

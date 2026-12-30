@@ -98,13 +98,13 @@ class ResultController extends Controller
             if ($filters['section_label'] ?? null) {
                 abort_unless($sectionLabels->contains($filters['section_label']), 404);
             }
-            $runs = $class->resultRuns()->orderByDesc('run_no')->limit(100)->get();
-            $run = isset($filters['run_id']) ? $class->resultRuns()->whereKey($filters['run_id'])->firstOrFail() : $runs->first();
+            $runs = $class->resultRuns()->where('status', '<>', 'Invalidated')->orderByDesc('run_no')->limit(100)->get();
+            $run = isset($filters['run_id']) ? $class->resultRuns()->where('status', '<>', 'Invalidated')->whereKey($filters['run_id'])->firstOrFail() : $runs->first();
             $scope = ['exam_id' => $exam->id, 'exam_class_id' => $class->id, 'expected_exam_revision' => $exam->revision, 'source_revision' => $class->source_revision, 'configuration_revision' => $class->configuration_revision, 'roster_revision' => $class->roster_revision];
             if ($run) {
                 Gate::authorize('view', $run);
                 $query = $run->studentResults()->when($filters['section_label'] ?? null, fn ($q, $id) => $q->whereHas('participant', fn ($p) => $p->where('section_label', $id)));
-                $records = (clone $query)->with(['subjectResults.submittedMark'])->orderBy('participant_id')->paginate(25)->appends($filters);
+                $records = (clone $query)->with(['subjectResults.mark'])->orderBy('participant_id')->paginate(25)->appends($filters);
                 $merit = (clone $query)->where('result_status', 'Pass')->orderBy('rank_number')->orderByRaw("JSON_UNQUOTE(JSON_EXTRACT(identity_snapshot,'$.student_code'))")->paginate(25, ['*'], 'merit_page')->appends($filters);
                 abort_if($records->currentPage() > $records->lastPage() || $merit->currentPage() > $merit->lastPage(), 404);
             }

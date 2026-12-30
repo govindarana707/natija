@@ -3,8 +3,7 @@
 namespace App\Services\Results;
 
 use App\Models\ExamClass;
-use App\Models\MarksBatch;
-use App\Models\ParticipantSubject;
+use App\Models\Mark;
 use App\Services\Examinations\ProvisionInitialGradingPolicy;
 use App\Services\Marks\MarksEntryService;
 use App\Support\MarksDecimal;
@@ -42,10 +41,9 @@ class VerifiedClassSource
         $all = $class->participants()->with(['student:id,identity_revision'])->orderBy('student_id')->orderBy('id')->lockForUpdate()->get();
         $participants = $all->where('roster_status', 'Included')->keyBy('id');
         $this->valid($participants->isNotEmpty(), 'No Included participants to process.');
-        $psRows = ParticipantSubject::where('exam_class_id', $class->id)->whereIn('participant_id', $participants->keys())->where('is_applicable', true)->orderBy('id')->lockForUpdate()->get();
-        $psById = $psRows->keyBy('id');
-        $byParticipant = $psRows->groupBy('participant_id');
-        $required = [];
+        $marks = Mark::where('exam_class_id', $class->id)->orderBy('id')->lockForUpdate()->get();
+        $byParticipant = $marks->groupBy('participant_id');
+        $sourceMeta = [];
         $students = [];
         $participantMeta = [];
         foreach ($participants as $participant) {
@@ -56,55 +54,23 @@ class VerifiedClassSource
                 $this->valid($mine->where('exam_subject_id', $subject->id)->count() === 1, 'Compulsory subject coverage is incomplete.');
             }
             $students[$participant->id] = ['participant' => $participant, 'subjects' => []];
-            foreach ($mine as $ps) {
-                $subject = $subjects->get($ps->exam_subject_id);
-                $this->valid($subject !== null && $ps->section_label === $participant->section_label && $ps->class_id === $class->class_id, 'Out-of-scope participant applicability.');
+            foreach ($mine as $mark) {
+                $subject = $subjects->get($mark->exam_subject_id);
+                $this->valid($subject !== null && $mark->section_label === $participant->section_label && $mark->class_id === $class->class_id, 'Out-of-scope participant applicability.');
                 $this->valid($subject->requirement_kind === 'Compulsory', 'Only compulsory subjects are supported.');
-                $required[$subject->id.':'.$ps->section_label][] = $ps->id;
-            }
-            $participantMeta[] = ['id' => $participant->id, 'student_id' => $participant->student_id, 'identity_revision' => $participant->student->identity_revision, 'enrollment_id' => $participant->enrollment_id, 'section_label' => $participant->section_label, 'roster_revision' => $participant->roster_revision, 'identity' => $participant->identity_snapshot, 'roll' => $participant->roll_snapshot, 'symbol' => $participant->symbol];
-        }
-        $batches = MarksBatch::where('exam_class_id', $class->id)->orderBy('id')->lockForUpdate()->get();
-        $batches->load(['entries' => fn ($q) => $q->orderBy('id')->lockForUpdate(), 'currentSubmission' => fn ($q) => $q->lockForUpdate()->with(['marks' => fn ($m) => $m->orderBy('id')->lockForUpdate()])]);
-        $covered = [];
-        $sourceMeta = [];
-        foreach ($batches as $batch) {
-            $key = $batch->exam_subject_id.':'.$batch->section_label;
-            if (! isset($required[$key])) {
-                $this->valid($batch->entries->isEmpty() && $batch->current_submission_id === null, 'Out-of-scope marks batch contains data.');
-
-                continue;
-            }
-            $header = $batch->currentSubmission;
-            $this->valid($batch->status === 'Verified' && $header !== null && $header->status === 'Verified' && $header->reviewed_by !== null && $header->reviewed_at !== null && trim($header->review_reason ?? '') !== '', 'Every required batch needs its current explicitly Verified submission.');
-            $this->valid($batch->class_id === $class->class_id && $header->draft_revision === $batch->draft_revision && $header->submission_no === $batch->last_submission_no, 'Submission revisions or scope are stale.');
-            $expected = $required[$key];
-            sort($expected, SORT_NUMERIC);
-            $actual = $header->marks->pluck('participant_subject_id')->sort()->values()->all();
-            $entryIds = $batch->entries->pluck('participant_subject_id')->sort()->values()->all();
-            $this->valid($actual === $expected && $entryIds === $expected, 'Verified snapshots must exactly cover the applicable scope.');
-            $entries = $batch->entries->keyBy('participant_subject_id');
-            $valuesMeta = [];
-            foreach ($header->marks as $mark) {
-                $ps = $psById->get($mark->participant_subject_id);
-                $subject = $subjects->get($ps->exam_subject_id);
-                $entry = $entries->get($ps->id);
+                $this->valid($mark->status === 'Verified' && $mark->correction_authorized_by === null && $mark->reviewed_by && $mark->reviewed_at && trim($mark->review_reason ?? '') !== '' && $mark->submitted_by && $mark->submitted_at && $mark->author_id && $mark->last_editor_id, 'Every included participant needs explicit current verification for each subject.');
                 $config = $configs[$subject->id];
                 $values = $this->marks->values($mark->only(['theory_mark', 'practical_mark', 'theory_absent', 'practical_absent']), null, $config);
                 foreach (['theory', 'practical'] as $part) {
                     $this->valid($config[$part]['max'] === null || $values[$part.'_mark'] !== null || $values[$part.'_absent'], 'Verified required component remains missing.');
                 }
-                $this->valid($mark->marks_entry_id === $entry->id && $mark->author_id === $entry->created_by && $mark->last_editor_id === $entry->last_modified_by && $values == $this->marks->values([], $entry, $config), 'Current draft identity/authorship does not match the verified snapshot.');
-                $this->valid(! isset($covered[$ps->id]), 'Duplicate verified subject coverage.');
-                $covered[$ps->id] = true;
                 $configuration = $subject->only(['code_snapshot', 'name_snapshot', 'requirement_kind', 'credit_hours', 'theory_max', 'theory_pass', 'practical_max', 'practical_pass']);
-                $students[$ps->participant_id]['subjects'][$ps->id] = ['subject_id' => $subject->subject_id, 'exam_subject_id' => $subject->id, 'participant_subject_id' => $ps->id, 'submitted_mark_id' => $mark->id, 'configuration' => $configuration, 'marks' => $values];
-                $valuesMeta[] = ['id' => $mark->id, 'participant_subject_id' => $ps->id, 'entry_id' => $entry->id, 'entry_revision' => $entry->revision, 'author_id' => $mark->author_id, 'last_editor_id' => $mark->last_editor_id, 'values' => $values];
+                $students[$mark->participant_id]['subjects'][$mark->id] = ['subject_id' => $subject->subject_id, 'exam_subject_id' => $subject->id, 'mark_id' => $mark->id, 'mark_revision' => $mark->revision, 'configuration' => $configuration, 'marks' => $values];
+                $sourceMeta[] = $mark->only(['id', 'revision', 'participant_id', 'exam_subject_id', 'author_id', 'original_assignment_id', 'last_editor_id', 'submitted_by', 'reviewed_by', 'review_reason', 'audit_id']) + ['submitted_at' => $mark->submitted_at->format('Y-m-d H:i:s.u'), 'reviewed_at' => $mark->reviewed_at->format('Y-m-d H:i:s.u'), 'values' => $values];
             }
-            $sourceMeta[] = ['batch_id' => $batch->id, 'draft_revision' => $batch->draft_revision, 'submission_id' => $header->id, 'submission_no' => $header->submission_no, 'reviewed_by' => $header->reviewed_by, 'reviewed_at' => $header->reviewed_at->format('Y-m-d H:i:s.u'), 'review_reason' => $header->review_reason, 'marks' => $valuesMeta];
-            unset($required[$key]);
+            $participantMeta[] = ['id' => $participant->id, 'student_id' => $participant->student_id, 'identity_revision' => $participant->student->identity_revision, 'enrollment_id' => $participant->enrollment_id, 'section_label' => $participant->section_label, 'roster_revision' => $participant->roster_revision, 'identity' => $participant->identity_snapshot, 'roll' => $participant->roll_snapshot, 'symbol' => $participant->symbol];
         }
-        $this->valid($required === [] && count($covered) === $psRows->count(), 'Required Pending/Draft/Submitted/Returned or missing batches block processing.');
+        $this->valid(count($sourceMeta) === $participants->count() * $subjects->count() && $marks->count() === count($sourceMeta), 'The verified class source must exactly match the Included roster.');
         $manifest = ['calculation_version' => ResultCalculator::VERSION, 'exam_id' => $class->exam_id, 'bs_year' => $class->examination->symbol_bs_year, 'class' => ['id' => $class->id, 'source_revision' => $class->source_revision, 'configuration_revision' => $class->configuration_revision, 'roster_revision' => $class->roster_revision], 'participants' => $participantMeta, 'subjects' => $subjectMeta, 'verified_sources' => $sourceMeta, 'policy' => $policyData];
 
         return ['students' => $students, 'policy' => $policyData, 'manifest' => $manifest];

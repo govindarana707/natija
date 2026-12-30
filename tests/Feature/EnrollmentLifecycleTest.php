@@ -9,6 +9,7 @@ use App\Services\Students\EnrollmentLifecycle;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 use Symfony\Component\Process\Process;
 use Tests\Support\CombinedTeacherFixtures;
@@ -178,6 +179,28 @@ class EnrollmentLifecycleTest extends PublishedResultTestCase
         $this->assertSame(2, Enrollment::whereIn('id', array_column($data['entries'], 'enrollment_id'))->where('status', 'Active')->count());
         CombinedTeacherFixtures::asTeacher($this->admin);
         $this->post('/admin/enrollment-lifecycle/preview', $data)->assertForbidden();
+    }
+
+    public function test_repeat_and_completion_make_no_pass_claim_or_configuration_dependency(): void
+    {
+        [$run] = $this->prepare();
+        DB::table('classes')->where('id', $run->class_id)->update(['progression_exam_class_id' => null, 'revision' => 3]);
+        $next = DB::table('academic_sessions')->insertGetId(['label' => '2084', 'starts_on' => '2027-04-14', 'ends_on' => '2028-04-13']);
+        [$destination, $section] = $this->scope($next, 'Class 10', 'Sectioned');
+        $results = StudentResult::where('exam_class_id', $run->id)->with('participant')->orderBy('participant_id')->get();
+        foreach (['completion', 'repetition'] as $index => $operation) {
+            $source = $results[$index]->participant->enrollment_id;
+            $data = ['operation' => $operation, 'request_key' => (string) Str::uuid(),
+                'reason' => 'Explicit next-session decision', 'entries' => [['enrollment_id' => $source, 'expected_revision' => 1, 'roll_mode' => 'Automatic']]];
+            if ($operation === 'repetition') {
+                $data += ['class_id' => $destination, 'section_label' => $section, 'starts_on' => '2027-04-14'];
+            }
+            app(EnrollmentLifecycle::class)->execute($this->admin->id, 1, $this->confirmed($data));
+            $this->assertSame($index, Enrollment::where('previous_enrollment_id', $source)->count());
+            $this->assertDatabaseHas('enrollments', ['id' => $source, 'status' => $index ? 'Repeated' : 'Completed']);
+        }
+        $this->assertSame([0, 0], DB::table('audit_events')->where('action', 'enrollment.lifecycle_applied')
+            ->pluck('after_data')->map(fn ($json) => json_decode($json, true)['configuration_used'])->all());
     }
 
     public function test_repetition_completion_and_final_class_graduation_preserve_master_identity(): void

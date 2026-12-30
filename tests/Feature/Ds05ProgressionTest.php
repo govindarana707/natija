@@ -17,8 +17,10 @@ class Ds05ProgressionTest extends PublishedResultTestCase
         $result = StudentResult::where('exam_class_id', $run->id)->where('result_status', 'Pass')->firstOrFail();
         $source = Enrollment::findOrFail($result->participant->enrollment_id);
         DB::table('academic_sessions')->where('id', $source->session_id)->update(['status' => 'Active']);
-        DB::table('classes')->where('id', $source->class_id)->update(['progression_exam_class_id' => $this->f['class'], 'revision' => 2]);
-        // Both source-class and other session examinations must be resolved first.
+        $config = ['class_id' => $source->class_id, 'expected_revision' => 1, 'confirmed' => 1,
+            'is_final_class' => 0, 'progression_exam_class_id' => $run->id, 'reason' => 'Select published evidence'];
+        $this->post('/admin/lifecycle-configuration', $config)->assertRedirect()->assertSessionHasNoErrors();
+        // Resolve the source-class examination before progression.
         $this->post('/admin/examinations/'.$this->f['exam'].'/transition', ['expected_revision' => $this->examRevision(), 'target' => 'Completed', 'reason' => 'Published source complete', 'confirmed' => 1])->assertRedirect();
         $target = DB::table('academic_sessions')->insertGetId(['label' => '2084', 'starts_on' => '2027-04-14', 'ends_on' => '2028-04-13']);
         [$class, $section] = $this->scope($target, 'Class 11', 'Sectioned');
@@ -41,6 +43,7 @@ class Ds05ProgressionTest extends PublishedResultTestCase
         $this->assertSame('Pending', $destination->status);
         $this->post('/admin/enrollment-lifecycle/apply', ['preview_token' => $token, 'confirmed' => 1])->assertRedirect();
         $this->assertSame(1, Enrollment::where('previous_enrollment_id', $source->id)->count());
+        $this->post('/admin/lifecycle-configuration', array_replace($config, ['expected_revision' => 2, 'is_final_class' => 1]))->assertConflict();
         $failing = StudentResult::where('exam_class_id', $run->id)->where('result_status', '<>', 'Pass')->firstOrFail();
         $data['request_key'] = '12345678-0000-4000-8000-000000000010';
         $data['entries'][0]['enrollment_id'] = $failing->participant->enrollment_id;

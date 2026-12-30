@@ -18,7 +18,7 @@ class EnrollmentReadiness
         $sourceId = $entry->schoolClass->progression_exam_class_id;
         $result = null;
         $revisions = [];
-        if ($sourceId) {
+        if ($requirePass && $sourceId) {
             $class = ExamClass::whereKey($sourceId)->where('class_id', $entry->class_id)->where('session_id', $entry->session_id)->lockForUpdate()->firstOrFail();
             app(PublishedReadiness::class)->classResult($class);
             $participant = $class->participants()->where('student_id', $entry->student_id)->where('roster_status', 'Included')->lockForUpdate()->first();

@@ -1,5 +1,4 @@
 <?php
-
 // DS07 clean development baseline: schema only; no operational records or credentials.
 return [
     'tables' => [
@@ -138,14 +137,26 @@ CREATE TABLE `exam_classes` (
   `exam_id` bigint unsigned NOT NULL,
   `session_id` bigint unsigned NOT NULL,
   `class_id` bigint unsigned NOT NULL,
-  `grading_policy_id` bigint unsigned NOT NULL,
+  grading_version varchar(40) NOT NULL DEFAULT 'D06-A04-v1',
   `configuration_revision` bigint unsigned NOT NULL DEFAULT '1',
   `roster_revision` bigint unsigned NOT NULL DEFAULT '1',
   `source_revision` bigint unsigned NOT NULL DEFAULT '1',
   `roster_confirmed_by` bigint unsigned DEFAULT NULL,
   `roster_confirmed_at` datetime(6) DEFAULT NULL,
-  `last_run_number` bigint unsigned NOT NULL DEFAULT '0',
-  `current_publication_id` bigint unsigned DEFAULT NULL,
+  revision bigint unsigned NOT NULL DEFAULT 1,
+  result_state varchar(12) COLLATE utf8mb4_0900_bin NOT NULL DEFAULT 'Pending',
+  result_generation bigint unsigned NOT NULL DEFAULT 0,
+  processing_request_key char(36) CHARACTER SET ascii COLLATE ascii_bin NULL UNIQUE,
+  input_digest binary(32) NULL,
+  processed_source_revision bigint unsigned NULL,
+  processed_by bigint unsigned NULL, processed_at datetime(6) NULL,
+  verified_source_revision bigint unsigned NULL,
+  verified_by bigint unsigned NULL, verified_at datetime(6) NULL,
+  published_by bigint unsigned NULL, published_at datetime(6) NULL,
+  publication_reason varchar(1000) NULL, backup_reference varchar(100) NULL UNIQUE, template_version varchar(40) NULL,
+  withdrawn_by bigint unsigned NULL, withdrawn_at datetime(6) NULL,
+  withdrawal_reason varchar(1000) NULL, withdrawal_category varchar(30) NULL,
+  correction_event_id bigint unsigned NULL,
   `grant_epoch` bigint unsigned NOT NULL DEFAULT '1',
   `created_at` datetime(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
   `updated_at` datetime(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
@@ -154,7 +165,18 @@ CREATE TABLE `exam_classes` (
   UNIQUE KEY `uq_exam_classes_2` (`id`,`class_id`),
   UNIQUE KEY `uq_exam_classes_3` (`id`,`exam_id`,`class_id`),
   KEY `exam_classes_class_offering_id_index` (`class_id`),
-  KEY `exam_classes_current_publication_id_index` (`current_publication_id`),
+  KEY ix_result_state(result_state,id),
+  CONSTRAINT ck_class_grading CHECK (grading_version='D06-A04-v1'),
+  CONSTRAINT ck_class_result CHECK (result_state IN ('Pending','Processed','Verified','Published','Withdrawn')
+    AND revision>0 AND grant_epoch>0
+    AND IF(result_state='Pending',processing_request_key IS NULL AND input_digest IS NULL AND processed_by IS NULL AND processed_at IS NULL AND processed_source_revision IS NULL,
+      result_generation>0 AND processing_request_key IS NOT NULL AND input_digest IS NOT NULL AND processed_by IS NOT NULL AND processed_at IS NOT NULL AND processed_source_revision IS NOT NULL AND processed_source_revision=source_revision)
+    AND IF(result_state IN ('Verified','Published','Withdrawn'),verified_by IS NOT NULL AND verified_at IS NOT NULL AND verified_source_revision IS NOT NULL AND verified_source_revision=source_revision AND verified_at>=processed_at,
+      verified_by IS NULL AND verified_at IS NULL AND verified_source_revision IS NULL)
+    AND IF(result_state IN ('Published','Withdrawn'),published_by IS NOT NULL AND published_at IS NOT NULL AND published_at>=verified_at AND publication_reason IS NOT NULL AND LENGTH(TRIM(publication_reason))>0 AND template_version IS NOT NULL AND backup_reference IS NOT NULL,
+      published_by IS NULL AND published_at IS NULL AND publication_reason IS NULL AND template_version IS NULL AND backup_reference IS NULL)
+    AND IF(result_state='Withdrawn',withdrawn_by IS NOT NULL AND withdrawn_at IS NOT NULL AND withdrawn_at>=published_at AND withdrawal_reason IS NOT NULL AND LENGTH(TRIM(withdrawal_reason))>0 AND withdrawal_category IS NOT NULL,
+      withdrawn_by IS NULL AND withdrawn_at IS NULL AND withdrawal_reason IS NULL AND withdrawal_category IS NULL)),
   CONSTRAINT `ck_exam_classes_confirmation_pair` CHECK (((`roster_confirmed_by` is null) = (`roster_confirmed_at` is null))),
   CONSTRAINT `ck_exam_classes_versions` CHECK (((`configuration_revision` >= 1) and (`roster_revision` >= 1) and (`source_revision` >= 1) and (`grant_epoch` >= 1))),
   UNIQUE KEY `uq_exam_classes_class_session` (`id`,`class_id`,`session_id`)
@@ -192,6 +214,7 @@ CREATE TABLE `exam_participants` (
           AND REGEXP_LIKE(symbol,'^[0-9]{10}$','c') AND LEFT(symbol,4)=CAST(allocation_bs_year AS CHAR) AND RIGHT(symbol,6)<>'000000')))),
   PRIMARY KEY (`id`),
   UNIQUE KEY `uq_exam_participants_1` (`exam_id`,`student_id`),
+  UNIQUE KEY uq_result_owner(id,student_id,exam_class_id),
   UNIQUE KEY `uq_exam_participants_2` (`id`,`exam_class_id`,`class_id`,`section_label`),
   UNIQUE KEY `uq_exam_participants_3` (`id`,`exam_class_id`),
   KEY `exam_participants_enrollment_id_index` (`enrollment_id`),
@@ -279,49 +302,6 @@ CREATE TABLE `failed_jobs` (
   PRIMARY KEY (`id`),
   UNIQUE KEY `failed_jobs_uuid_unique` (`uuid`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
-SQL,
-        'grading_bands' => <<<'SQL'
-CREATE TABLE `grading_bands` (
-  `id` bigint unsigned NOT NULL AUTO_INCREMENT,
-  `grading_policy_id` bigint unsigned NOT NULL,
-  `lower_percent` decimal(5,2) NOT NULL,
-  `upper_percent` decimal(5,2) NOT NULL,
-  `upper_inclusive` tinyint(1) NOT NULL DEFAULT '0',
-  `grade_code` varchar(8) NOT NULL,
-  `grade_point` decimal(6,2) DEFAULT NULL,
-  `is_ng` tinyint(1) NOT NULL DEFAULT '0',
-  `created_at` datetime(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
-  `updated_at` datetime(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `uq_grading_bands_1` (`grading_policy_id`,`lower_percent`),
-  UNIQUE KEY `uq_grading_bands_2` (`grading_policy_id`,`grade_code`),
-  CONSTRAINT `ck_grading_bands_bounds` CHECK (((`lower_percent` >= 0) and (`lower_percent` < `upper_percent`) and (`upper_percent` <= 100))),
-  CONSTRAINT `ck_grading_bands_is_ng` CHECK ((`is_ng` in (0,1))),
-  CONSTRAINT `ck_grading_bands_ng_code` CHECK ((`is_ng` = (`grade_code` = _utf8mb4'NG'))),
-  CONSTRAINT `ck_grading_bands_points` CHECK ((((`is_ng` = 1) and (`grade_point` is null)) or ((`is_ng` = 0) and (`grade_point` is not null) and (`grade_point` >= 0)))),
-  CONSTRAINT `ck_grading_bands_top` CHECK ((((`upper_inclusive` = 1) and (`upper_percent` = 100)) or ((`upper_inclusive` = 0) and (`upper_percent` < 100)))),
-  CONSTRAINT `ck_grading_bands_upper_inclusive` CHECK ((`upper_inclusive` in (0,1)))
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci
-SQL,
-        'grading_policies' => <<<'SQL'
-CREATE TABLE `grading_policies` (
-  `id` bigint unsigned NOT NULL AUTO_INCREMENT,
-  `name` varchar(80) NOT NULL,
-  `version` int unsigned NOT NULL,
-  `status` varchar(10) NOT NULL DEFAULT 'Draft',
-  `rounding_mode` varchar(20) NOT NULL DEFAULT 'HALF_UP',
-  `display_places` tinyint unsigned NOT NULL DEFAULT '2',
-  `policy_contract` json NOT NULL,
-  `approved_by` bigint unsigned DEFAULT NULL,
-  `approved_at` datetime(6) DEFAULT NULL,
-  `created_at` datetime(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
-  `updated_at` datetime(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `uq_grading_policies_1` (`name`,`version`),
-  KEY `grading_policies_status_index` (`status`),
-  CONSTRAINT `ck_grading_policies_contract` CHECK (((`version` >= 1) and (`rounding_mode` = _utf8mb4'HALF_UP') and (`display_places` = 2))),
-  CONSTRAINT `ck_grading_policies_status` CHECK ((`status` in (_utf8mb4'Draft',_utf8mb4'Active',_utf8mb4'Retired')))
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci
 SQL,
         'identifier_sequences' => <<<'SQL'
 CREATE TABLE `identifier_sequences` (
@@ -470,31 +450,12 @@ CREATE TABLE `password_reset_tokens` (
   PRIMARY KEY (`email`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
 SQL,
-        'publications' => <<<'SQL'
-CREATE TABLE `publications` (
-  `id` bigint unsigned NOT NULL AUTO_INCREMENT,
-  `exam_class_id` bigint unsigned NOT NULL,
-  `result_run_id` bigint unsigned NOT NULL,
-  `supersedes_publication_id` bigint unsigned DEFAULT NULL,
-  `published_by` bigint unsigned NOT NULL,
-  `published_at` datetime(6) NOT NULL,
-  `reason` varchar(1000) NOT NULL,
-  `template_version` varchar(40) NOT NULL,
-  `created_at` datetime(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
-  `updated_at` datetime(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `uq_publications_2` (`id`,`exam_class_id`),
-  UNIQUE KEY `uq_publications_1` (`result_run_id`),
-  KEY `publications_exam_class_id_published_at_index` (`exam_class_id`,`published_at`),
-  CONSTRAINT `ck_publications_reason` CHECK ((char_length(trim(`reason`)) > 0))
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci
-SQL,
         'result_access_grants' => <<<'SQL'
 CREATE TABLE `result_access_grants` (
   `id` bigint unsigned NOT NULL AUTO_INCREMENT,
   `session_id` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
   `token_digest` binary(32) NOT NULL,
-  `publication_id` bigint unsigned NOT NULL,
+  `exam_class_id` bigint unsigned NOT NULL,
   `student_result_id` bigint unsigned NOT NULL,
   `student_id` bigint unsigned NOT NULL,
   `identity_revision` bigint unsigned NOT NULL,
@@ -510,66 +471,8 @@ CREATE TABLE `result_access_grants` (
   KEY `result_access_grants_session_id_expires_at_index` (`session_id`,`expires_at`),
   KEY `result_access_grants_expires_at_index` (`expires_at`),
   KEY `result_access_grants_student_id_identity_revision_index` (`student_id`,`identity_revision`),
-  KEY `result_access_grants_publication_id_index` (`publication_id`),
+  KEY `result_access_grants_exam_class_id_index` (`exam_class_id`),
   CONSTRAINT `ck_result_access_grants_time` CHECK (((`expires_at` = (`issued_at` + interval 15 minute)) and (`identity_revision` >= 1) and (`grant_epoch` >= 1)))
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci
-SQL,
-        'result_lookup_keys' => <<<'SQL'
-CREATE TABLE `result_lookup_keys` (
-  `id` bigint unsigned NOT NULL AUTO_INCREMENT,
-  `publication_id` bigint unsigned NOT NULL,
-  `student_result_id` bigint unsigned NOT NULL,
-  `key_version` varchar(40) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
-  `lookup_digest` binary(32) NOT NULL,
-  `identity_revision` bigint unsigned NOT NULL,
-  `created_at` datetime(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
-  `updated_at` datetime(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `uq_result_lookup_keys_1` (`key_version`,`lookup_digest`),
-  UNIQUE KEY `uq_result_lookup_keys_2` (`publication_id`,`student_result_id`,`key_version`),
-  KEY `result_lookup_keys_publication_id_index` (`publication_id`),
-  KEY `result_lookup_keys_student_result_id_index` (`student_result_id`),
-  CONSTRAINT `ck_result_lookup_keys_revision` CHECK ((`identity_revision` >= 1))
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci
-SQL,
-        'result_runs' => <<<'SQL'
-CREATE TABLE `result_runs` (
-  `id` bigint unsigned NOT NULL AUTO_INCREMENT,
-  `exam_class_id` bigint unsigned NOT NULL,
-  `run_no` bigint unsigned NOT NULL,
-  `source_revision` bigint unsigned NOT NULL,
-  `configuration_revision` bigint unsigned NOT NULL,
-  `roster_revision` bigint unsigned NOT NULL,
-  `grading_policy_id` bigint unsigned NOT NULL,
-  `calculation_version` varchar(40) NOT NULL,
-  `request_key` char(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
-  `status` varchar(12) NOT NULL DEFAULT 'Running',
-  `school_snapshot` json NOT NULL,
-  `policy_snapshot` json NOT NULL,
-  `input_manifest` json NOT NULL,
-  `processed_by` bigint unsigned NOT NULL,
-  `processed_at` datetime(6) DEFAULT NULL,
-  `rank_ready` tinyint(1) NOT NULL DEFAULT '0',
-  `verified_by` bigint unsigned DEFAULT NULL,
-  `verified_at` datetime(6) DEFAULT NULL,
-  `verified_source_revision` bigint unsigned DEFAULT NULL,
-  `failure_code` varchar(100) DEFAULT NULL,
-  `created_at` datetime(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
-  `updated_at` datetime(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `uq_result_runs_1` (`exam_class_id`,`run_no`),
-  UNIQUE KEY `uq_result_runs_2` (`exam_class_id`,`source_revision`,`grading_policy_id`,`calculation_version`),
-  UNIQUE KEY `uq_result_runs_4` (`id`,`exam_class_id`),
-  UNIQUE KEY `uq_result_runs_3` (`request_key`),
-  KEY `result_runs_exam_class_id_status_index` (`exam_class_id`,`status`),
-  CONSTRAINT `ck_result_runs_rank_ready` CHECK ((`rank_ready` in (0,1))),
-  invalidation_event_id bigint unsigned NULL,
-  CONSTRAINT ck_invalidation_event CHECK ((status='Invalidated')=(invalidation_event_id IS NOT NULL)),
-  CONSTRAINT `ck_result_runs_status` CHECK ((`status` in (_utf8mb4'Running',_utf8mb4'Complete',_utf8mb4'Failed',_utf8mb4'Invalidated'))),
-  CONSTRAINT `ck_result_runs_verification` CHECK ((((`verified_at` is null) and (`verified_source_revision` is null)) or ((`verified_at` is not null) and (`verified_source_revision` is not null) and (`status` = _utf8mb4'Complete')))),
-  CONSTRAINT `ck_result_runs_verification_actor` CHECK (((`verified_by` is null) = (`verified_at` is null))),
-  CONSTRAINT `ck_result_runs_verified_source` CHECK (((`verified_source_revision` is null) or (`verified_source_revision` = `source_revision`))),
-  CONSTRAINT `ck_result_runs_versions` CHECK (((`run_no` >= 1) and (`source_revision` >= 1) and (`configuration_revision` >= 1) and (`roster_revision` >= 1)))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci
 SQL,
         'school_profile' => <<<'SQL'
@@ -608,10 +511,14 @@ SQL,
         'student_results' => <<<'SQL'
 CREATE TABLE `student_results` (
   `id` bigint unsigned NOT NULL AUTO_INCREMENT,
-  `result_run_id` bigint unsigned NOT NULL,
+  student_id bigint unsigned NOT NULL,
   `exam_class_id` bigint unsigned NOT NULL,
   `participant_id` bigint unsigned NOT NULL,
-  `identity_snapshot` json NOT NULL,
+  document_snapshot JSON NOT NULL,
+  document_digest BINARY(32) NOT NULL,
+  lookup_version varchar(40) CHARACTER SET ascii COLLATE ascii_bin NULL,
+  lookup_digest binary(32) NULL,
+  lookup_identity_revision bigint unsigned NULL,
   `applicable_max_total` decimal(14,2) DEFAULT NULL,
   `obtained_total` decimal(14,2) DEFAULT NULL,
   `percentage_display` decimal(5,2) DEFAULT NULL,
@@ -621,14 +528,17 @@ CREATE TABLE `student_results` (
   `result_status` varchar(12) NOT NULL DEFAULT 'Incomplete',
   `comparability_signature` binary(32) DEFAULT NULL,
   `rank_number` int unsigned DEFAULT NULL,
-  `comparability_snapshot` json DEFAULT NULL,
   `created_at` datetime(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
   `updated_at` datetime(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
   PRIMARY KEY (`id`),
-  UNIQUE KEY `uq_student_results_1` (`result_run_id`,`participant_id`),
+  UNIQUE KEY uq_student_results_1 (participant_id),
   UNIQUE KEY `uq_student_results_2` (`id`,`participant_id`),
-  UNIQUE KEY `uq_student_results_3` (`id`,`result_run_id`),
-  KEY `student_results_merit_index` (`result_run_id`,`comparability_signature`,`rank_number`),
+  UNIQUE KEY uq_lookup(lookup_version,lookup_digest),
+  UNIQUE KEY uq_grant_scope(id,exam_class_id,student_id),
+  KEY ix_class_rank(exam_class_id,result_status,rank_number),
+  CONSTRAINT ck_lookup CHECK (IF(lookup_digest IS NULL,lookup_version IS NULL AND lookup_identity_revision IS NULL,lookup_version IS NOT NULL AND lookup_identity_revision IS NOT NULL AND lookup_identity_revision>0)=1),
+  CONSTRAINT ck_result_complete CHECK (result_status IN ('Pass','NG') AND ((result_status='Pass')=(rank_number IS NOT NULL)) AND JSON_TYPE(document_snapshot)='OBJECT'),
+  KEY `student_results_merit_index` (`exam_class_id`,`comparability_signature`,`rank_number`),
   CONSTRAINT `ck_student_results_complete` CHECK (((`result_status` not in (_utf8mb4'Pass',_utf8mb4'NG')) or ((`applicable_max_total` is not null) and (`obtained_total` is not null) and (`percentage_display` is not null)))),
   CONSTRAINT `ck_student_results_gpa` CHECK ((((`weighted_grade_sum` is null) or (`weighted_grade_sum` >= 0)) and ((`credit_sum` is null) or (`credit_sum` > 0)) and ((`gpa_display` is null) or (`gpa_display` >= 0)))),
   CONSTRAINT `ck_student_results_ng_gpa` CHECK (((`result_status` <> _utf8mb4'NG') or (`gpa_display` is null))),
@@ -666,34 +576,6 @@ CREATE TABLE `students` (
   CONSTRAINT `ck_students_dates` CHECK ((`dob` <= `admission_date`)),
   CONSTRAINT `ck_students_revision` CHECK ((`identity_revision` >= 1)),
   CONSTRAINT `ck_students_status` CHECK ((`status` in (_utf8mb4'Active',_utf8mb4'Archived')))
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci
-SQL,
-        'subject_results' => <<<'SQL'
-CREATE TABLE `subject_results` (
-  `id` bigint unsigned NOT NULL AUTO_INCREMENT,
-  `student_result_id` bigint unsigned NOT NULL,
-  `participant_id` bigint unsigned NOT NULL,
-  `mark_id` bigint unsigned NOT NULL,
-  mark_revision bigint unsigned NOT NULL,
-  `configuration_snapshot` json NOT NULL,
-  `subject_obtained` decimal(9,2) DEFAULT NULL,
-  `subject_max` decimal(9,2) NOT NULL,
-  `component_passed` tinyint(1) NOT NULL DEFAULT '0',
-  `result_status` varchar(12) NOT NULL DEFAULT 'Incomplete',
-  `threshold_band_id` bigint unsigned DEFAULT NULL,
-  `grade_code` varchar(8) DEFAULT NULL,
-  `grade_point` decimal(6,2) DEFAULT NULL,
-  `failure_reason` varchar(255) DEFAULT NULL,
-  `created_at` datetime(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
-  `updated_at` datetime(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `uq_subject_results_1` (`student_result_id`,`mark_id`),
-  KEY `ix_subject_result_mark` (`mark_id`,`participant_id`),
-  CONSTRAINT `ck_subject_results_complete_grade` CHECK (((`result_status` not in (_utf8mb4'Pass',_utf8mb4'NG')) or ((`subject_obtained` is not null) and (`grade_code` is not null) and (((`result_status` = _utf8mb4'NG') and (`grade_code` = _utf8mb4'NG') and (`grade_point` is null)) or ((`result_status` = _utf8mb4'Pass') and (`grade_code` <> _utf8mb4'NG') and (`grade_point` is not null) and (`component_passed` = 1)))))),
-  CONSTRAINT `ck_subject_results_component_passed` CHECK ((`component_passed` in (0,1))),
-  CONSTRAINT `ck_subject_results_ng_points` CHECK (((`result_status` <> _utf8mb4'NG') or (`grade_point` is null))),
-  CONSTRAINT `ck_subject_results_result_status` CHECK ((`result_status` in (_utf8mb4'Pass',_utf8mb4'NG',_utf8mb4'Incomplete',_utf8mb4'Invalid'))),
-  CONSTRAINT `ck_subject_results_totals` CHECK (((`subject_max` > 0) and ((`subject_obtained` is null) or (`subject_obtained` between 0 and `subject_max`))))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci
 SQL,
         'subjects' => <<<'SQL'
@@ -786,39 +668,23 @@ CREATE TABLE `users` (
   CONSTRAINT `ck_users_username_format` CHECK ((regexp_like(`username`,_utf8mb4'^[!-?A-~]{3,50}$',_utf8mb4'c') and (`username` = (lower(`username`) collate utf8mb4_bin))))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
 SQL,
-        'year_end_plan_exams' => <<<'SQL'
-CREATE TABLE `year_end_plan_exams` (
-  `id` bigint unsigned NOT NULL AUTO_INCREMENT,
-  `year_end_plan_id` bigint unsigned NOT NULL,
-  `class_id` bigint unsigned NOT NULL,
-  `exam_class_id` bigint unsigned NOT NULL,
-  `is_final` tinyint unsigned NOT NULL,
-  `final_plan_id` bigint unsigned GENERATED ALWAYS AS ((case when (`is_final` = 1) then `year_end_plan_id` else NULL end)) STORED,
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `uq_year_end_plan_exams_member` (`year_end_plan_id`,`exam_class_id`),
-  UNIQUE KEY `uq_year_end_plan_exams_final` (`final_plan_id`),
-  KEY `ix_year_end_plan_exams_plan` (`year_end_plan_id`,`class_id`),
-  KEY `ix_year_end_plan_exams_scope` (`exam_class_id`,`class_id`),
-  CONSTRAINT `ck_year_end_plan_exams_final` CHECK ((`is_final` in (0,1)))
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci
-SQL,
-        'year_end_plans' => <<<'SQL'
-CREATE TABLE `year_end_plans` (
-  `id` bigint unsigned NOT NULL AUTO_INCREMENT,
-  `class_id` bigint unsigned NOT NULL,
-  `approved_by` bigint unsigned DEFAULT NULL,
-  `approved_at` datetime(6) DEFAULT NULL,
-  `created_at` datetime(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `uq_year_end_plans_scope` (`id`,`class_id`),
-  KEY `ix_year_end_plans_offering` (`class_id`),
-  KEY `ix_year_end_plans_approver` (`approved_by`),
-  CONSTRAINT `ck_year_end_plans_approval` CHECK (((`approved_by` is null) = (`approved_at` is null))),
-  CONSTRAINT `ck_year_end_plans_time` CHECK (((`approved_at` is null) or (`approved_at` >= `created_at`)))
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci
-SQL,
     ],
     'foreign_keys' => [
+        <<<'SQL'
+ALTER TABLE exam_classes ADD FOREIGN KEY (processed_by) REFERENCES users(id)
+SQL,
+        <<<'SQL'
+ALTER TABLE exam_classes ADD FOREIGN KEY (verified_by) REFERENCES users(id)
+SQL,
+        <<<'SQL'
+ALTER TABLE exam_classes ADD FOREIGN KEY (published_by) REFERENCES users(id)
+SQL,
+        <<<'SQL'
+ALTER TABLE exam_classes ADD FOREIGN KEY (withdrawn_by) REFERENCES users(id)
+SQL,
+        <<<'SQL'
+ALTER TABLE exam_classes ADD FOREIGN KEY (correction_event_id) REFERENCES audit_events(id)
+SQL,
         <<<'SQL'
 ALTER TABLE marks
  ADD CONSTRAINT fk_mark_owner FOREIGN KEY (participant_id,exam_class_id,class_id,section_label) REFERENCES exam_participants(id,exam_class_id,class_id,section_label),
@@ -833,12 +699,6 @@ ALTER TABLE marks
 SQL,
         <<<'SQL'
 ALTER TABLE marks_imports ADD CONSTRAINT fk_import_subject FOREIGN KEY (exam_subject_id) REFERENCES exam_subjects(id)
-SQL,
-        <<<'SQL'
-ALTER TABLE subject_results ADD CONSTRAINT fk_output_mark FOREIGN KEY (mark_id,participant_id) REFERENCES marks(id,participant_id)
-SQL,
-        <<<'SQL'
-ALTER TABLE result_runs ADD CONSTRAINT fk_run_invalidation FOREIGN KEY (invalidation_event_id) REFERENCES audit_events(id)
 SQL,
         <<<'SQL'
 ALTER TABLE exam_participants ADD CONSTRAINT fk_participant_allocator FOREIGN KEY (allocated_by) REFERENCES users(id) ON DELETE RESTRICT ON UPDATE RESTRICT
@@ -877,13 +737,7 @@ SQL,
 ALTER TABLE `exam_classes` ADD CONSTRAINT `fk_exam_classes_2` FOREIGN KEY (`class_id`,`session_id`) REFERENCES `classes` (`id`,`session_id`) ON DELETE RESTRICT ON UPDATE RESTRICT
 SQL,
         <<<'SQL'
-ALTER TABLE `exam_classes` ADD CONSTRAINT `fk_exam_classes_3` FOREIGN KEY (`grading_policy_id`) REFERENCES `grading_policies` (`id`) ON DELETE RESTRICT ON UPDATE RESTRICT
-SQL,
-        <<<'SQL'
 ALTER TABLE `exam_classes` ADD CONSTRAINT `fk_exam_classes_4` FOREIGN KEY (`roster_confirmed_by`) REFERENCES `users` (`id`) ON DELETE RESTRICT ON UPDATE RESTRICT
-SQL,
-        <<<'SQL'
-ALTER TABLE `exam_classes` ADD CONSTRAINT `fk_exam_classes_5` FOREIGN KEY (`current_publication_id`,`id`) REFERENCES `publications` (`id`,`exam_class_id`) ON DELETE RESTRICT ON UPDATE RESTRICT
 SQL,
         <<<'SQL'
 ALTER TABLE `exam_participants` ADD CONSTRAINT `fk_exam_participants_1` FOREIGN KEY (`recorded_by`) REFERENCES `users` (`id`) ON DELETE RESTRICT ON UPDATE RESTRICT
@@ -904,70 +758,25 @@ SQL,
 ALTER TABLE `examinations` ADD CONSTRAINT `fk_examinations_1` FOREIGN KEY (`session_id`) REFERENCES `academic_sessions` (`id`) ON DELETE RESTRICT ON UPDATE RESTRICT
 SQL,
         <<<'SQL'
-ALTER TABLE `grading_bands` ADD CONSTRAINT `fk_grading_bands_1` FOREIGN KEY (`grading_policy_id`) REFERENCES `grading_policies` (`id`) ON DELETE RESTRICT ON UPDATE RESTRICT
-SQL,
-        <<<'SQL'
-ALTER TABLE `grading_policies` ADD CONSTRAINT `fk_grading_policies_1` FOREIGN KEY (`approved_by`) REFERENCES `users` (`id`) ON DELETE RESTRICT ON UPDATE RESTRICT
-SQL,
-        <<<'SQL'
 ALTER TABLE `marks_imports` ADD CONSTRAINT `fk_marks_imports_2` FOREIGN KEY (`requested_by`) REFERENCES `users` (`id`) ON DELETE RESTRICT ON UPDATE RESTRICT
 SQL,
         <<<'SQL'
 ALTER TABLE `marks_imports` ADD CONSTRAINT `fk_marks_imports_3` FOREIGN KEY (`cancelled_by`) REFERENCES `users` (`id`) ON DELETE RESTRICT ON UPDATE RESTRICT
 SQL,
         <<<'SQL'
-ALTER TABLE `publications` ADD CONSTRAINT `fk_publications_1` FOREIGN KEY (`result_run_id`,`exam_class_id`) REFERENCES `result_runs` (`id`,`exam_class_id`) ON DELETE RESTRICT ON UPDATE RESTRICT
-SQL,
-        <<<'SQL'
-ALTER TABLE `publications` ADD CONSTRAINT `fk_publications_2` FOREIGN KEY (`supersedes_publication_id`,`exam_class_id`) REFERENCES `publications` (`id`,`exam_class_id`) ON DELETE RESTRICT ON UPDATE RESTRICT
-SQL,
-        <<<'SQL'
-ALTER TABLE `publications` ADD CONSTRAINT `fk_publications_3` FOREIGN KEY (`published_by`) REFERENCES `users` (`id`) ON DELETE RESTRICT ON UPDATE RESTRICT
-SQL,
-        <<<'SQL'
 ALTER TABLE `result_access_grants` ADD CONSTRAINT `fk_result_access_grants_1` FOREIGN KEY (`session_id`) REFERENCES `sessions` (`id`) ON DELETE CASCADE ON UPDATE RESTRICT
 SQL,
         <<<'SQL'
-ALTER TABLE `result_access_grants` ADD CONSTRAINT `fk_result_access_grants_2` FOREIGN KEY (`publication_id`) REFERENCES `publications` (`id`) ON DELETE RESTRICT ON UPDATE RESTRICT
-SQL,
-        <<<'SQL'
-ALTER TABLE `result_access_grants` ADD CONSTRAINT `fk_result_access_grants_3` FOREIGN KEY (`student_result_id`) REFERENCES `student_results` (`id`) ON DELETE RESTRICT ON UPDATE RESTRICT
+ALTER TABLE result_access_grants ADD CONSTRAINT fk_grant_owner FOREIGN KEY (student_result_id,exam_class_id,student_id) REFERENCES student_results(id,exam_class_id,student_id) ON DELETE RESTRICT
 SQL,
         <<<'SQL'
 ALTER TABLE `result_access_grants` ADD CONSTRAINT `fk_result_access_grants_4` FOREIGN KEY (`student_id`) REFERENCES `students` (`id`) ON DELETE RESTRICT ON UPDATE RESTRICT
 SQL,
         <<<'SQL'
-ALTER TABLE `result_lookup_keys` ADD CONSTRAINT `fk_result_lookup_keys_1` FOREIGN KEY (`publication_id`) REFERENCES `publications` (`id`) ON DELETE RESTRICT ON UPDATE RESTRICT
-SQL,
-        <<<'SQL'
-ALTER TABLE `result_lookup_keys` ADD CONSTRAINT `fk_result_lookup_keys_2` FOREIGN KEY (`student_result_id`) REFERENCES `student_results` (`id`) ON DELETE RESTRICT ON UPDATE RESTRICT
-SQL,
-        <<<'SQL'
-ALTER TABLE `result_runs` ADD CONSTRAINT `fk_result_runs_1` FOREIGN KEY (`exam_class_id`) REFERENCES `exam_classes` (`id`) ON DELETE RESTRICT ON UPDATE RESTRICT
-SQL,
-        <<<'SQL'
-ALTER TABLE `result_runs` ADD CONSTRAINT `fk_result_runs_2` FOREIGN KEY (`grading_policy_id`) REFERENCES `grading_policies` (`id`) ON DELETE RESTRICT ON UPDATE RESTRICT
-SQL,
-        <<<'SQL'
-ALTER TABLE `result_runs` ADD CONSTRAINT `fk_result_runs_3` FOREIGN KEY (`processed_by`) REFERENCES `users` (`id`) ON DELETE RESTRICT ON UPDATE RESTRICT
-SQL,
-        <<<'SQL'
-ALTER TABLE `result_runs` ADD CONSTRAINT `fk_result_runs_4` FOREIGN KEY (`verified_by`) REFERENCES `users` (`id`) ON DELETE RESTRICT ON UPDATE RESTRICT
-SQL,
-        <<<'SQL'
 ALTER TABLE `sessions` ADD CONSTRAINT `fk_sessions_1` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE ON UPDATE RESTRICT
 SQL,
         <<<'SQL'
-ALTER TABLE `student_results` ADD CONSTRAINT `fk_student_results_1` FOREIGN KEY (`result_run_id`,`exam_class_id`) REFERENCES `result_runs` (`id`,`exam_class_id`) ON DELETE RESTRICT ON UPDATE RESTRICT
-SQL,
-        <<<'SQL'
-ALTER TABLE `student_results` ADD CONSTRAINT `fk_student_results_2` FOREIGN KEY (`participant_id`,`exam_class_id`) REFERENCES `exam_participants` (`id`,`exam_class_id`) ON DELETE RESTRICT ON UPDATE RESTRICT
-SQL,
-        <<<'SQL'
-ALTER TABLE `subject_results` ADD CONSTRAINT `fk_subject_results_1` FOREIGN KEY (`student_result_id`,`participant_id`) REFERENCES `student_results` (`id`,`participant_id`) ON DELETE RESTRICT ON UPDATE RESTRICT
-SQL,
-        <<<'SQL'
-ALTER TABLE `subject_results` ADD CONSTRAINT `fk_subject_results_4` FOREIGN KEY (`threshold_band_id`) REFERENCES `grading_bands` (`id`) ON DELETE RESTRICT ON UPDATE RESTRICT
+ALTER TABLE student_results ADD CONSTRAINT fk_result_owner FOREIGN KEY (participant_id,student_id,exam_class_id) REFERENCES exam_participants(id,student_id,exam_class_id)
 SQL,
         <<<'SQL'
 ALTER TABLE `teacher_assignments` ADD CONSTRAINT `fk_teacher_assignments_2` FOREIGN KEY (`class_id`) REFERENCES `classes` (`id`) ON DELETE RESTRICT ON UPDATE RESTRICT
@@ -981,20 +790,64 @@ SQL,
         <<<'SQL'
 ALTER TABLE `teacher_assignments` ADD CONSTRAINT `fk_teacher_assignments_user` FOREIGN KEY (`teacher_user_id`,`teacher_role`) REFERENCES `users` (`id`,`role`) ON DELETE RESTRICT ON UPDATE RESTRICT
 SQL,
-        <<<'SQL'
-ALTER TABLE `year_end_plan_exams` ADD CONSTRAINT `fk_year_end_plan_exams_plan` FOREIGN KEY (`year_end_plan_id`,`class_id`) REFERENCES `year_end_plans` (`id`,`class_id`) ON DELETE RESTRICT ON UPDATE RESTRICT
-SQL,
-        <<<'SQL'
-ALTER TABLE `year_end_plan_exams` ADD CONSTRAINT `fk_year_end_plan_exams_scope` FOREIGN KEY (`exam_class_id`,`class_id`) REFERENCES `exam_classes` (`id`,`class_id`) ON DELETE RESTRICT ON UPDATE RESTRICT
-SQL,
-        <<<'SQL'
-ALTER TABLE `year_end_plans` ADD CONSTRAINT `fk_year_end_plans_approver` FOREIGN KEY (`approved_by`) REFERENCES `users` (`id`) ON DELETE RESTRICT ON UPDATE RESTRICT
-SQL,
-        <<<'SQL'
-ALTER TABLE `year_end_plans` ADD CONSTRAINT `fk_year_end_plans_offering` FOREIGN KEY (`class_id`) REFERENCES `classes` (`id`) ON DELETE RESTRICT ON UPDATE RESTRICT
-SQL,
     ],
     'triggers' => [
+        <<<'SQL'
+CREATE TRIGGER trg_class_pending BEFORE INSERT ON exam_classes FOR EACH ROW BEGIN
+ IF NEW.result_state<>'Pending' OR NEW.result_generation<>0 OR NEW.revision<>1 OR NEW.correction_event_id IS NOT NULL THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Class results start pending'; END IF;
+END
+SQL,
+        <<<'SQL'
+CREATE TRIGGER trg_class_workflow BEFORE UPDATE ON exam_classes FOR EACH ROW BEGIN
+ IF NEW.grant_epoch<OLD.grant_epoch OR NEW.revision<OLD.revision OR NEW.result_generation<OLD.result_generation THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Result counters cannot regress'; END IF;
+ IF OLD.result_state<>'Pending' AND (NOT (OLD.exam_id <=> NEW.exam_id) OR NOT (OLD.session_id <=> NEW.session_id) OR NOT (OLD.class_id <=> NEW.class_id) OR NOT (OLD.source_revision <=> NEW.source_revision) OR NOT (OLD.configuration_revision <=> NEW.configuration_revision) OR NOT (OLD.roster_revision <=> NEW.roster_revision) OR NOT (OLD.roster_confirmed_by <=> NEW.roster_confirmed_by) OR NOT (OLD.roster_confirmed_at <=> NEW.roster_confirmed_at) OR NOT (OLD.grading_version <=> NEW.grading_version)) THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Frozen class source requires controlled invalidation'; END IF;
+ IF OLD.result_state IN ('Published','Withdrawn') AND (NOT (OLD.published_at <=> NEW.published_at) OR NOT (OLD.published_by <=> NEW.published_by) OR NOT (OLD.publication_reason <=> NEW.publication_reason) OR NOT (OLD.backup_reference <=> NEW.backup_reference) OR NOT (OLD.template_version <=> NEW.template_version) OR NEW.result_state NOT IN ('Published','Withdrawn')) THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Published class remains sealed'; END IF;
+ IF OLD.result_state='Withdrawn' AND (NOT (OLD.withdrawn_at <=> NEW.withdrawn_at) OR NOT (OLD.withdrawn_by <=> NEW.withdrawn_by) OR NOT (OLD.withdrawal_reason <=> NEW.withdrawal_reason) OR NOT (OLD.withdrawal_category <=> NEW.withdrawal_category) OR NEW.result_state<>'Withdrawn') THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Withdrawal is terminal'; END IF;
+ IF OLD.result_state=NEW.result_state AND (NOT (OLD.processing_request_key <=> NEW.processing_request_key) OR NOT (OLD.input_digest <=> NEW.input_digest) OR NOT (OLD.processed_by <=> NEW.processed_by) OR NOT (OLD.processed_at <=> NEW.processed_at) OR NOT (OLD.processed_source_revision <=> NEW.processed_source_revision) OR NOT (OLD.result_generation <=> NEW.result_generation) OR NOT (OLD.verified_by <=> NEW.verified_by) OR NOT (OLD.verified_at <=> NEW.verified_at) OR NOT (OLD.verified_source_revision <=> NEW.verified_source_revision) OR NOT (OLD.correction_event_id <=> NEW.correction_event_id)) THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Result provenance is immutable'; END IF;
+ IF NEW.result_state<>OLD.result_state THEN
+ IF NEW.revision<>OLD.revision+1 THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Result revision required'; END IF;
+ CASE
+ WHEN OLD.result_state='Pending' AND NEW.result_state='Processed' THEN
+ IF NEW.result_generation<>OLD.result_generation+1 OR OLD.roster_confirmed_at IS NULL
+ OR NOT EXISTS(SELECT 1 FROM examinations WHERE id=OLD.exam_id AND status='Processing')
+ OR NOT EXISTS(SELECT 1 FROM student_results WHERE exam_class_id=OLD.id)
+ OR (SELECT COUNT(*) FROM student_results WHERE exam_class_id=OLD.id)<>(SELECT COUNT(*) FROM exam_participants WHERE exam_class_id=OLD.id AND roster_status='Included')
+ OR EXISTS(SELECT 1 FROM marks WHERE exam_class_id=OLD.id AND status<>'Verified')
+ OR NOT EXISTS(SELECT 1 FROM exam_subjects WHERE exam_class_id=OLD.id)
+ OR (SELECT COUNT(*) FROM marks WHERE exam_class_id=OLD.id)<>(SELECT COUNT(*) FROM student_results WHERE exam_class_id=OLD.id)*(SELECT COUNT(*) FROM exam_subjects WHERE exam_class_id=OLD.id) THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Complete class of verified marks required'; END IF;
+ WHEN NEW.result_state='Pending' AND OLD.result_state IN ('Processed','Verified') THEN
+ IF NEW.result_generation<>OLD.result_generation OR NEW.correction_event_id IS NULL OR NEW.correction_event_id<=>OLD.correction_event_id
+ OR NOT EXISTS(SELECT 1 FROM audit_events a JOIN marks m ON m.id=a.entity_id JOIN users u ON u.id=a.actor_id JOIN examinations e ON e.id=OLD.exam_id
+ WHERE a.id=NEW.correction_event_id AND a.action='marks.correction_authorized' AND a.entity_type='Mark'
+ AND m.exam_class_id=OLD.id AND m.status='Verified' AND e.status='Processing' AND u.status='Active' AND u.role='Admin'
+ AND LENGTH(TRIM(a.reason))>0 AND JSON_EXTRACT(a.before_data,'$.revision')=m.revision AND JSON_EXTRACT(a.before_data,'$.source_revision')=OLD.source_revision) THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Audited unpublished correction required'; END IF;
+ WHEN OLD.result_state='Processed' AND NEW.result_state='Verified' THEN
+ IF NOT (OLD.processing_request_key <=> NEW.processing_request_key) OR NOT (OLD.input_digest <=> NEW.input_digest) OR NOT (OLD.processed_by <=> NEW.processed_by) OR NOT (OLD.processed_at <=> NEW.processed_at) OR NOT (OLD.processed_source_revision <=> NEW.processed_source_revision) OR NOT (OLD.result_generation <=> NEW.result_generation) THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Processed header changed'; END IF;
+ WHEN OLD.result_state='Verified' AND NEW.result_state='Published' THEN
+ IF NOT (OLD.processing_request_key <=> NEW.processing_request_key) OR NOT (OLD.input_digest <=> NEW.input_digest) OR NOT (OLD.processed_by <=> NEW.processed_by) OR NOT (OLD.processed_at <=> NEW.processed_at) OR NOT (OLD.processed_source_revision <=> NEW.processed_source_revision) OR NOT (OLD.result_generation <=> NEW.result_generation) OR NOT (OLD.verified_by <=> NEW.verified_by) OR NOT (OLD.verified_at <=> NEW.verified_at) OR NOT (OLD.verified_source_revision <=> NEW.verified_source_revision) OR NEW.grant_epoch<>OLD.grant_epoch+1 THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Verified header changed'; END IF;
+ WHEN OLD.result_state='Published' AND NEW.result_state='Withdrawn' THEN
+ IF NOT (OLD.processing_request_key <=> NEW.processing_request_key) OR NOT (OLD.input_digest <=> NEW.input_digest) OR NOT (OLD.processed_by <=> NEW.processed_by) OR NOT (OLD.processed_at <=> NEW.processed_at) OR NOT (OLD.processed_source_revision <=> NEW.processed_source_revision) OR NOT (OLD.result_generation <=> NEW.result_generation) OR NOT (OLD.verified_by <=> NEW.verified_by) OR NOT (OLD.verified_at <=> NEW.verified_at) OR NOT (OLD.verified_source_revision <=> NEW.verified_source_revision) OR NEW.grant_epoch<>OLD.grant_epoch+1 OR EXISTS(SELECT 1 FROM student_results WHERE exam_class_id=OLD.id AND lookup_digest IS NOT NULL) THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Clear all class indexes before withdrawal'; END IF;
+ ELSE SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Invalid class result transition'; END CASE;
+ END IF;
+END
+SQL,
+        <<<'SQL'
+CREATE TRIGGER trg_result_insert BEFORE INSERT ON student_results FOR EACH ROW BEGIN
+ IF NEW.lookup_digest IS NOT NULL OR NOT EXISTS(SELECT 1 FROM exam_classes c JOIN exam_participants p ON p.exam_class_id=c.id
+ WHERE c.id=NEW.exam_class_id AND c.result_state='Pending' AND c.roster_confirmed_at IS NOT NULL AND p.id=NEW.participant_id AND p.roster_status='Included' FOR SHARE) THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Only included students in a pending class can receive results'; END IF;
+END
+SQL,
+        <<<'SQL'
+CREATE TRIGGER trg_result_delete BEFORE DELETE ON student_results FOR EACH ROW BEGIN
+ IF NOT EXISTS(SELECT 1 FROM exam_classes WHERE id=OLD.exam_class_id AND result_state='Pending' FOR SHARE) THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Sealed results cannot be deleted'; END IF;
+END
+SQL,
+        <<<'SQL'
+CREATE TRIGGER trg_result_seal BEFORE UPDATE ON student_results FOR EACH ROW BEGIN
+ IF NOT (OLD.id <=> NEW.id) OR NOT (OLD.exam_class_id <=> NEW.exam_class_id) OR NOT (OLD.student_id <=> NEW.student_id) OR NOT (OLD.participant_id <=> NEW.participant_id) OR NOT (OLD.applicable_max_total <=> NEW.applicable_max_total) OR NOT (OLD.obtained_total <=> NEW.obtained_total) OR NOT (OLD.percentage_display <=> NEW.percentage_display) OR NOT (OLD.weighted_grade_sum <=> NEW.weighted_grade_sum) OR NOT (OLD.credit_sum <=> NEW.credit_sum) OR NOT (OLD.gpa_display <=> NEW.gpa_display) OR NOT (OLD.result_status <=> NEW.result_status) OR NOT (OLD.comparability_signature <=> NEW.comparability_signature) OR NOT (OLD.rank_number <=> NEW.rank_number) OR NOT (OLD.document_digest <=> NEW.document_digest) OR NOT (OLD.created_at <=> NEW.created_at) OR NOT (CAST(NEW.document_snapshot AS BINARY)<=>CAST(OLD.document_snapshot AS BINARY)) THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Sealed academic output is immutable'; END IF;
+ IF NOT EXISTS(SELECT 1 FROM exam_classes WHERE id=OLD.exam_class_id AND result_state='Published' FOR SHARE) THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Lookup changes require a published class'; END IF;
+END
+SQL,
         <<<'SQL'
 CREATE TRIGGER trg_marks_freeze BEFORE DELETE ON marks FOR EACH ROW
  SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Frozen marks cannot be deleted'
@@ -1024,8 +877,8 @@ CREATE TRIGGER trg_marks_transition BEFORE UPDATE ON marks FOR EACH ROW BEGIN
  JOIN exam_classes c ON c.id=s.exam_class_id JOIN examinations e ON e.id=c.exam_id
  JOIN exam_participants p ON p.exam_class_id=c.id
  WHERE s.id=OLD.exam_subject_id AND p.id=OLD.participant_id AND p.roster_status='Included'
- AND c.roster_confirmed_at IS NOT NULL AND e.configuration_locked_at IS NOT NULL AND c.current_publication_id IS NULL FOR SHARE;
- IF phase_name IS NULL OR phase_name NOT IN ('Marks Entry','Processing') OR EXISTS(SELECT 1 FROM publications WHERE exam_class_id=OLD.exam_class_id)
+ AND c.roster_confirmed_at IS NOT NULL AND e.configuration_locked_at IS NOT NULL AND c.published_at IS NULL FOR SHARE;
+ IF phase_name IS NULL OR phase_name NOT IN ('Marks Entry','Processing')
     OR (phase_name='Processing' AND OLD.status<>'Verified' AND OLD.correction_authorized_by IS NULL) THEN
  SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Locked or published marks cannot change'; END IF;
  SELECT a.actor_id,a.action,u.role INTO event_actor,event_action,event_role FROM audit_events a JOIN users u ON u.id=a.actor_id
@@ -1042,7 +895,7 @@ CREATE TRIGGER trg_marks_transition BEFORE UPDATE ON marks FOR EACH ROW BEGIN
     OR (NEW.status='Returned' AND OLD.status='Submitted' AND event_action='marks.returned' AND NEW.reviewed_by=event_actor)
     OR (NEW.status='Returned' AND OLD.status='Verified' AND event_action='marks.correction_authorized'
         AND NEW.correction_authorized_by=event_actor AND NEW.reviewed_by=event_actor AND NEW.correction_authorized_at IS NOT NULL
-        AND NOT EXISTS(SELECT 1 FROM result_runs WHERE exam_class_id=OLD.exam_class_id AND status='Complete'))
+        AND EXISTS(SELECT 1 FROM exam_classes WHERE id=OLD.exam_class_id AND result_state='Pending'))
  ) THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Invalid or unaudited mark transition'; END IF;
  IF NEW.status<>'Draft' AND (NOT (NEW.theory_mark <=> OLD.theory_mark) OR NOT (NEW.practical_mark <=> OLD.practical_mark)
     OR NEW.theory_absent<>OLD.theory_absent OR NEW.practical_absent<>OLD.practical_absent OR NOT (NEW.last_editor_id <=> OLD.last_editor_id)) THEN
@@ -1087,7 +940,6 @@ SQL,
         <<<'SQL'
 CREATE TRIGGER trg_enrollments_no_delete BEFORE DELETE ON enrollments FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Permanent enrollment roll ownership cannot be deleted'
 SQL,
-
         <<<'SQL'
 CREATE TRIGGER trg_enrollments_section_insert BEFORE INSERT ON enrollments FOR EACH ROW BEGIN DECLARE mode_value VARCHAR(12); SELECT section_mode INTO mode_value FROM classes WHERE id=NEW.class_id FOR SHARE; IF mode_value IS NULL OR (mode_value='Sectionless' AND NEW.section_label<>'') OR (mode_value='Sectioned' AND NEW.section_label='') THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Section label must match the class mode'; END IF; END
 SQL,
@@ -1124,38 +976,6 @@ CREATE TRIGGER trg_examinations_identity BEFORE UPDATE ON examinations FOR EACH 
             END
 SQL,
         <<<'SQL'
-CREATE TRIGGER trg_grading_bands_insert BEFORE INSERT ON grading_bands FOR EACH ROW BEGIN
-                IF EXISTS (SELECT 1 FROM exam_classes WHERE grading_policy_id=NEW.grading_policy_id) THEN
-                    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Referenced grading bands are immutable';
-                END IF;
-            END
-SQL,
-        <<<'SQL'
-CREATE TRIGGER trg_grading_bands_update BEFORE UPDATE ON grading_bands FOR EACH ROW BEGIN
-                IF EXISTS (SELECT 1 FROM exam_classes WHERE grading_policy_id IN (OLD.grading_policy_id,NEW.grading_policy_id)) THEN
-                    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Referenced grading bands are immutable';
-                END IF;
-            END
-SQL,
-        <<<'SQL'
-CREATE TRIGGER trg_grading_bands_delete BEFORE DELETE ON grading_bands FOR EACH ROW BEGIN
-                IF EXISTS (SELECT 1 FROM exam_classes WHERE grading_policy_id=OLD.grading_policy_id) THEN
-                    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Referenced grading bands are immutable';
-                END IF;
-            END
-SQL,
-        <<<'SQL'
-CREATE TRIGGER trg_grading_policies_referenced BEFORE UPDATE ON grading_policies FOR EACH ROW BEGIN
-                IF EXISTS (SELECT 1 FROM exam_classes WHERE grading_policy_id=OLD.id) AND
-                    (NOT (NEW.id <=> OLD.id) OR NOT (CAST(NEW.name AS BINARY) <=> CAST(OLD.name AS BINARY)) OR NEW.version <> OLD.version
-                    OR NOT (NEW.policy_contract <=> OLD.policy_contract) OR NOT (CAST(NEW.rounding_mode AS BINARY) <=> CAST(OLD.rounding_mode AS BINARY))
-                    OR NEW.display_places <> OLD.display_places OR NOT (NEW.approved_by <=> OLD.approved_by)
-                    OR NOT (NEW.approved_at <=> OLD.approved_at)) THEN
-                    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Referenced grading policy content is immutable';
-                END IF;
-            END
-SQL,
-        <<<'SQL'
 CREATE TRIGGER trg_marks_imports_history BEFORE UPDATE ON marks_imports FOR EACH ROW BEGIN
                 IF NEW.id<>OLD.id OR NEW.exam_subject_id<>OLD.exam_subject_id OR BINARY NEW.section_label<>BINARY OLD.section_label OR NEW.requested_by<>OLD.requested_by
                     OR NOT (NEW.request_key <=> OLD.request_key) OR NOT (CAST(NEW.template_version AS BINARY) <=> CAST(OLD.template_version AS BINARY))
@@ -1181,136 +1001,12 @@ CREATE TRIGGER trg_marks_imports_history BEFORE UPDATE ON marks_imports FOR EACH
             END
 SQL,
         <<<'SQL'
-CREATE TRIGGER trg_publications_reference BEFORE INSERT ON publications FOR EACH ROW BEGIN
-                IF NOT EXISTS (SELECT 1 FROM result_runs WHERE id=NEW.result_run_id AND status='Complete'
-                    AND verified_by IS NOT NULL AND verified_at IS NOT NULL AND verified_source_revision IS NOT NULL AND rank_ready=1) THEN
-                    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Publication requires stored Complete verified rank-ready run flags';
-                END IF;
-                IF NEW.supersedes_publication_id IS NOT NULL AND NOT EXISTS
-                    (SELECT 1 FROM publications WHERE id=NEW.supersedes_publication_id) THEN
-                    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Superseded publication must already exist';
-                END IF;
-            END
-SQL,
-        <<<'SQL'
-CREATE TRIGGER trg_publications_no_update BEFORE UPDATE ON publications FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Publication history is immutable'
-SQL,
-        <<<'SQL'
-CREATE TRIGGER trg_publications_no_delete BEFORE DELETE ON publications FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Publication history is immutable'
-SQL,
-        <<<'SQL'
-CREATE TRIGGER trg_result_runs_history BEFORE UPDATE ON result_runs FOR EACH ROW BEGIN
-                IF NEW.id <> OLD.id OR NEW.exam_class_id <> OLD.exam_class_id OR NEW.run_no <> OLD.run_no
-                    OR NEW.source_revision <> OLD.source_revision OR NEW.configuration_revision <> OLD.configuration_revision
-                    OR NEW.roster_revision <> OLD.roster_revision OR NEW.grading_policy_id <> OLD.grading_policy_id
-                    OR NOT (CAST(NEW.calculation_version AS BINARY) <=> CAST(OLD.calculation_version AS BINARY))
-                    OR NOT (NEW.request_key <=> OLD.request_key) THEN
-                    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Result run revision identity is immutable';
-                END IF;
-                IF OLD.status='Invalidated' THEN
-                    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Invalidated result runs remain sealed';
-                END IF;
-                IF NEW.status='Invalidated' AND (
-                    OLD.status<>'Complete' OR NEW.verified_by IS NOT NULL OR NEW.verified_at IS NOT NULL
-                    OR NEW.verified_source_revision IS NOT NULL OR NEW.rank_ready<>0
-                    OR EXISTS(SELECT 1 FROM publications WHERE exam_class_id=OLD.exam_class_id)
-                    OR NOT EXISTS(SELECT 1 FROM audit_events a JOIN marks m ON m.id=a.entity_id
-                       JOIN exam_classes c ON c.id=m.exam_class_id JOIN examinations e ON e.id=c.exam_id
-                       JOIN users u ON u.id=a.actor_id
-                       WHERE a.id=NEW.invalidation_event_id AND a.action='marks.correction_authorized' AND a.entity_type='Mark'
-                         AND u.role='Admin' AND u.status='Active' AND a.reason IS NOT NULL AND LENGTH(TRIM(a.reason))>0
-                         AND m.status='Verified' AND m.exam_class_id=OLD.exam_class_id AND c.source_revision=OLD.source_revision
-                         AND e.status='Processing' AND c.current_publication_id IS NULL
-                         AND JSON_EXTRACT(a.before_data,'$.revision')=m.revision
-                         AND JSON_EXTRACT(a.before_data,'$.source_revision')=c.source_revision)
-                    ) THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Audited unpublished correction required'; END IF;
-                IF OLD.status='Complete' AND ((NEW.status<>'Invalidated' AND (NEW.status<>OLD.status OR NEW.rank_ready<>OLD.rank_ready))
-                    OR NOT (NEW.school_snapshot <=> OLD.school_snapshot) OR NOT (NEW.policy_snapshot <=> OLD.policy_snapshot)
-                    OR NOT (NEW.input_manifest <=> OLD.input_manifest) OR NEW.processed_by <> OLD.processed_by
-                    OR NOT (NEW.processed_at <=> OLD.processed_at)
-                    OR NOT (CAST(NEW.failure_code AS BINARY) <=> CAST(OLD.failure_code AS BINARY)) OR NEW.created_at <> OLD.created_at) THEN
-                    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Complete result run content is immutable';
-                END IF;
-                IF OLD.verified_at IS NOT NULL AND NEW.status<>'Invalidated' AND (NOT (NEW.verified_by <=> OLD.verified_by)
-                    OR NOT (NEW.verified_at <=> OLD.verified_at) OR NOT (NEW.verified_source_revision <=> OLD.verified_source_revision)) THEN
-                    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Result verification can only be recorded once';
-                END IF;
-            END
-SQL,
-        <<<'SQL'
-CREATE TRIGGER trg_result_runs_no_delete BEFORE DELETE ON result_runs FOR EACH ROW BEGIN
-                IF OLD.status IN ('Complete','Invalidated') OR OLD.verified_at IS NOT NULL THEN
-                    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Sealed result runs cannot be deleted';
-                END IF;
-            END
-SQL,
-        <<<'SQL'
-CREATE TRIGGER trg_student_results_insert BEFORE INSERT ON student_results FOR EACH ROW BEGIN
-                IF EXISTS (SELECT 1 FROM result_runs WHERE id=NEW.result_run_id AND status<>'Running') THEN
-                    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Student results require an unsealed Running run';
-                END IF;
-            END
-SQL,
-        <<<'SQL'
-CREATE TRIGGER trg_student_results_update BEFORE UPDATE ON student_results FOR EACH ROW BEGIN
-                IF EXISTS (SELECT 1 FROM result_runs WHERE id IN (OLD.result_run_id,NEW.result_run_id) AND status<>'Running') THEN
-                    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Student result revision is sealed';
-                END IF;
-            END
-SQL,
-        <<<'SQL'
-CREATE TRIGGER trg_student_results_delete BEFORE DELETE ON student_results FOR EACH ROW BEGIN
-                IF EXISTS (SELECT 1 FROM result_runs WHERE id=OLD.result_run_id AND status IN ('Complete','Invalidated')) THEN
-                    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Student result revision is sealed';
-                END IF;
-            END
-SQL,
-        <<<'SQL'
-CREATE TRIGGER trg_subject_results_insert BEFORE INSERT ON subject_results FOR EACH ROW BEGIN
-                IF EXISTS (SELECT 1 FROM student_results s JOIN result_runs r ON r.id=s.result_run_id WHERE s.id=NEW.student_result_id AND r.status<>'Running') THEN
-                    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Subject results require an unsealed Running run';
-                END IF;
-            END
-SQL,
-        <<<'SQL'
-CREATE TRIGGER trg_subject_results_update BEFORE UPDATE ON subject_results FOR EACH ROW BEGIN
-                IF EXISTS (SELECT 1 FROM student_results s JOIN result_runs r ON r.id=s.result_run_id WHERE s.id IN (OLD.student_result_id,NEW.student_result_id) AND r.status<>'Running') THEN
-                    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Subject result revision is sealed';
-                END IF;
-            END
-SQL,
-        <<<'SQL'
-CREATE TRIGGER trg_subject_results_delete BEFORE DELETE ON subject_results FOR EACH ROW BEGIN
-                IF EXISTS (SELECT 1 FROM student_results s JOIN result_runs r ON r.id=s.result_run_id WHERE s.id=OLD.student_result_id AND r.status IN ('Complete','Invalidated')) THEN
-                    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Subject result revision is sealed';
-                END IF;
-            END
-SQL,
-        <<<'SQL'
 CREATE TRIGGER trg_users_teacher_identity BEFORE UPDATE ON users FOR EACH ROW BEGIN IF OLD.teacher_code IS NOT NULL AND (NOT(NEW.id<=>OLD.id) OR NOT(NEW.teacher_code<=>OLD.teacher_code)
             OR BINARY NEW.role<>BINARY OLD.role)
             THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Teacher identity is immutable'; END IF; END
 SQL,
         <<<'SQL'
 CREATE TRIGGER trg_users_teacher_no_delete BEFORE DELETE ON users FOR EACH ROW BEGIN IF OLD.teacher_code IS NOT NULL THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Retain Teacher identity; disable account instead'; END IF; END
-SQL,
-        <<<'SQL'
-CREATE TRIGGER trg_year_end_plan_exams_insert BEFORE INSERT ON year_end_plan_exams FOR EACH ROW BEGIN DECLARE sealed DATETIME(6); SELECT approved_at INTO sealed FROM year_end_plans WHERE id=NEW.year_end_plan_id FOR UPDATE; IF sealed IS NOT NULL THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Approved configuration membership is immutable'; END IF;  END
-SQL,
-        <<<'SQL'
-CREATE TRIGGER trg_year_end_plan_exams_update BEFORE UPDATE ON year_end_plan_exams FOR EACH ROW BEGIN DECLARE sealed DATETIME(6); SELECT approved_at INTO sealed FROM year_end_plans WHERE id=NEW.year_end_plan_id FOR UPDATE; IF sealed IS NOT NULL THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Approved configuration membership is immutable'; END IF; IF NEW.year_end_plan_id<>OLD.year_end_plan_id THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Configuration parent is immutable'; END IF; END
-SQL,
-        <<<'SQL'
-CREATE TRIGGER trg_year_end_plan_exams_delete BEFORE DELETE ON year_end_plan_exams FOR EACH ROW BEGIN DECLARE sealed DATETIME(6); SELECT approved_at INTO sealed FROM year_end_plans WHERE id=OLD.year_end_plan_id FOR UPDATE; IF sealed IS NOT NULL THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Approved configuration membership is immutable'; END IF;  END
-SQL,
-        <<<'SQL'
-CREATE TRIGGER trg_year_end_plans_insert BEFORE INSERT ON year_end_plans FOR EACH ROW BEGIN IF NEW.approved_by IS NOT NULL OR NEW.approved_at IS NOT NULL THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Construct configuration before sealing'; END IF; END
-SQL,
-        <<<'SQL'
-CREATE TRIGGER trg_year_end_plans_seal BEFORE UPDATE ON year_end_plans FOR EACH ROW BEGIN IF OLD.approved_at IS NOT NULL OR NEW.approved_at IS NULL OR NEW.approved_by IS NULL OR NEW.id<>OLD.id OR NEW.created_at<>OLD.created_at OR NEW.class_id<>OLD.class_id THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Configuration version is immutable'; END IF; IF (SELECT COALESCE(SUM(is_final),0) FROM year_end_plan_exams WHERE year_end_plan_id=OLD.id)<>1 THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Exactly one final examination is required'; END IF; END
-SQL,
-        <<<'SQL'
-CREATE TRIGGER trg_year_end_plans_no_delete BEFORE DELETE ON year_end_plans FOR EACH ROW BEGIN IF OLD.approved_at IS NOT NULL THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Approved configuration is permanent'; END IF; END
 SQL,
         <<<'SQL'
 CREATE TRIGGER trg_classes_identity BEFORE UPDATE ON classes FOR EACH ROW BEGIN IF (NEW.session_id<>OLD.session_id OR NEW.section_mode<>OLD.section_mode OR BINARY NEW.name_normalized<>BINARY OLD.name_normalized) AND (EXISTS(SELECT 1 FROM enrollments WHERE class_id=OLD.id) OR EXISTS(SELECT 1 FROM teacher_assignments WHERE class_id=OLD.id) OR EXISTS(SELECT 1 FROM exam_classes WHERE class_id=OLD.id)) THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Used class identity and section mode are immutable'; END IF; END

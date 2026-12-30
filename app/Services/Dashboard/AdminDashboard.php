@@ -36,9 +36,7 @@ class AdminDashboard
         $classes = ExamClass::whereHas('examination', fn ($q) => $q->where('session_id', $session?->id ?? 0))->with([
             'schoolClass:id,session_id,name,section_mode,status',
             'examination' => fn ($q) => $q->withCount(['examClasses as incomplete_configuration_count' => fn ($c) => $c->whereDoesntHave('examSubjects')]),
-            'currentPublication:id,exam_class_id,result_run_id',
-            'currentPublication.resultRun:id,exam_class_id,status,rank_ready,verified_at,verified_by,verified_source_revision,source_revision',
-        ])->withCount(['examSubjects', 'examSubjects as scheduled_subjects_count' => fn ($q) => $q->whereNotNull('starts_at'), 'participants as included_count' => fn ($q) => $q->where('roster_status', 'Included'), 'participants as unsymbolized_count' => fn ($q) => $q->where('roster_status', 'Included')->whereNull('symbol'), 'resultRuns', 'publications'])->orderByDesc('exam_id')->orderBy('id')->paginate(15);
+        ])->withCount(['examSubjects', 'examSubjects as scheduled_subjects_count' => fn ($q) => $q->whereNotNull('starts_at'), 'participants as included_count' => fn ($q) => $q->where('roster_status', 'Included'), 'participants as unsymbolized_count' => fn ($q) => $q->where('roster_status', 'Included')->whereNull('symbol')])->orderByDesc('exam_id')->orderBy('id')->paginate(15);
         $ids = $classes->pluck('id');
         // One subject and section counts as ready only when all Included rows are ready.
         $required = DB::table('marks as m')->join('exam_participants as p', 'p.id', '=', 'm.participant_id')
@@ -49,7 +47,6 @@ class AdminDashboard
              SUM(m.status='Draft') AS draft, SUM(m.status='Returned') AS returned")
             ->groupBy('m.exam_class_id', 'm.exam_subject_id', 'm.section_label')->get()->groupBy('exam_class_id');
         $scheduled = DB::table('exam_subjects')->whereNotNull('starts_at')->whereIn('id', $required->flatten(1)->pluck('exam_subject_id')->unique())->pluck('id');
-        $runs = DB::table('result_runs')->whereIn('exam_class_id', $ids)->where('status', '<>', 'Invalidated')->whereRaw("run_no=(SELECT MAX(latest.run_no) FROM result_runs latest WHERE latest.exam_class_id=result_runs.exam_class_id AND latest.status<>'Invalidated')")->orderByDesc('run_no')->get(['id', 'exam_class_id', 'status', 'verified_at', 'verified_source_revision', 'source_revision', 'configuration_revision', 'roster_revision', 'rank_ready', 'grading_policy_id'])->groupBy('exam_class_id');
         $rows = [];
         $pending = [];
         foreach ($classes as $c) {
@@ -68,13 +65,11 @@ class AdminDashboard
                 $returned += (int) ($scope->returned > 0);
                 $draft += (int) ($scope->draft > 0);
             }
-            $pub = $c->currentPublication;
-            $pubRun = $pub?->resultRun;
-            $published = $pub && $pub->exam_class_id === $c->id && $pubRun && $pubRun->exam_class_id === $c->id && $pubRun->status === 'Complete' && $pubRun->rank_ready && $pubRun->verified_at && $pubRun->verified_by && $pubRun->verified_source_revision === $pubRun->source_revision;
+            $published=$c->isPublished() && $c->verified_source_revision===$c->source_revision;
             $incomplete = ! $c->exam_subjects_count;
             $progress = $incomplete ? 'Subjects not configured' : (! $c->roster_confirmed_at ? 'Roster not finalized' : ($total === 0 ? 'No eligible marks' : null));
-            $status = $blocked ? 'Recovery approval required' : ($published ? 'Published' : $exam->status);
-            $rows[] = ['name' => $exam->name, 'class' => $c->schoolClass->name, 'type' => $exam->type_code, 'status' => $status, 'lifecycle' => $exam->status, 'marksStatus' => $progress ?? ($verified === $total ? 'Verified' : ($returned ? 'Returned' : ($submitted > $verified ? 'Awaiting verification' : ($draft ? 'Draft' : 'Pending')))), 'publicationStatus' => $published ? 'Published' : 'Not published', 'progress' => $progress, 'total' => $total, 'submitted' => $submitted, 'verified' => $verified, 'percent' => $total ? (int) floor(100 * $verified / $total) : null, 'url' => route('admin.examinations.show', $exam)];
+            $status = $blocked ? 'Recovery approval required' : ($c->published_at ? $c->result_state : $exam->status);
+            $rows[] = ['name' => $exam->name, 'class' => $c->schoolClass->name, 'type' => $exam->type_code, 'status' => $status, 'lifecycle' => $exam->status, 'marksStatus' => $progress ?? ($verified === $total ? 'Verified' : ($returned ? 'Returned' : ($submitted > $verified ? 'Awaiting verification' : ($draft ? 'Draft' : 'Pending')))), 'publicationStatus' => $c->published_at ? $c->result_state : 'Not published', 'progress' => $progress, 'total' => $total, 'submitted' => $submitted, 'verified' => $verified, 'percent' => $total ? (int) floor(100 * $verified / $total) : null, 'url' => route('admin.examinations.show', $exam)];
             if ($blocked) {
                 continue;
             }
@@ -96,7 +91,7 @@ class AdminDashboard
                     }
                 }
             }
-            if ($exam->status === 'Marks Entry' && $c->roster_confirmed_at && $total && ! $c->result_runs_count && ! $c->publications_count) {
+            if ($exam->status === 'Marks Entry' && $c->roster_confirmed_at && $total && ! $c->hasOutput() && ! $c->published_at) {
                 $url = route('admin.marks-entry', ['exam_id' => $exam->id, 'class_id' => $c->class_id]);
                 if ($submitted < $total) {
                     $add($returned ? 'Correct returned / incomplete marks' : 'Complete pending marks', $url);
@@ -105,16 +100,14 @@ class AdminDashboard
                     $add('Review submitted marks awaiting verification', $url);
                 }
             }
-            $run = $runs->get($c->id, collect())->first();
-            $current = $run && $run->source_revision === $c->source_revision && $run->configuration_revision === $c->configuration_revision && $run->roster_revision === $c->roster_revision && $run->grading_policy_id === $c->grading_policy_id;
-            if ($exam->status === 'Processing' && $total && $verified === $total && ! $c->publications_count) {
+            if ($exam->status === 'Processing' && $total && $verified === $total && ! $c->published_at) {
                 $url = route('admin.results', ['exam_id' => $exam->id, 'exam_class_id' => $c->id]);
-                if (! $run) {
+                if (! $c->hasOutput()) {
                     $add('Review verified marks for result processing', $url);
-                } elseif ($current && $run->status === 'Complete' && $run->rank_ready) {
-                    if (! $run->verified_at) {
+                } elseif (in_array($c->result_state,['Processed','Verified'],true)) {
+                    if (! $c->verified_at) {
                         $add('Review results awaiting verification', $url);
-                    } elseif ($run->verified_source_revision === $c->source_revision) {
+                    } elseif ($c->verified_source_revision === $c->source_revision) {
                         $add('Review verified results for publication', $url);
                     }
                 }

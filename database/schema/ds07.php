@@ -1052,7 +1052,7 @@ CREATE TRIGGER trg_marks_transition BEFORE UPDATE ON marks FOR EACH ROW BEGIN
  IF NEW.status IN ('Returned','Verified') AND (NOT (NEW.submitted_by <=> OLD.submitted_by) OR NOT (NEW.submitted_at <=> OLD.submitted_at)) THEN
  SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Review cannot alter submission provenance'; END IF;
  IF (tm IS NULL AND (NEW.theory_mark IS NOT NULL OR NEW.theory_absent)) OR (pm IS NULL AND (NEW.practical_mark IS NOT NULL OR NEW.practical_absent))
-    OR NEW.theory_mark>tm OR NEW.practical_mark>pm OR (NEW.status IN ('Submitted','Verified') AND
+    OR (NEW.status<>'Returned' AND (NEW.theory_mark>tm OR NEW.practical_mark>pm)) OR (NEW.status IN ('Submitted','Verified') AND
        ((tm IS NOT NULL AND NEW.theory_mark IS NULL AND NOT NEW.theory_absent) OR (pm IS NOT NULL AND NEW.practical_mark IS NULL AND NOT NEW.practical_absent))) THEN
  SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Invalid component bounds or incomplete submission'; END IF;
 END

@@ -2,7 +2,7 @@
 
 namespace Tests\Feature;
 
-use App\Models\MarksEntry;
+use App\Models\Mark;
 use Illuminate\Support\Facades\DB;
 use Tests\Support\MarksWorkflowTestCase;
 
@@ -15,13 +15,15 @@ class TeacherMarksTest extends MarksWorkflowTestCase
         $assignment->save();
         $expired = now()->addMinutes(2);
         DB::listen(function ($event) use ($expired): void {
-            if (str_contains($event->sql, 'from `marks_batches`') && str_contains($event->sql, 'for update')) {
+            if (str_contains($event->sql, 'from `marks`') && str_contains($event->sql, 'for update')) {
                 $this->travelTo($expired);
             }
         });
         $this->postJson($this->marksUrl(true), $this->draft())->assertForbidden();
-        $this->assertDatabaseCount('marks_entries', 0);
-        $this->assertDatabaseCount('marks_batches', 0);
+        $this->assertSame('Pending', Mark::sole()->status);
+        $this->assertNull(Mark::sole()->author_id);
+        $this->assertSame('Pending', Mark::sole()->status);
+        $this->assertNull(Mark::sole()->author_id);
     }
 
     public function test_teacher_live_scope_private_projection_navigation_and_original_authorship(): void
@@ -31,8 +33,8 @@ class TeacherMarksTest extends MarksWorkflowTestCase
         $this->assertStringNotContainsString('/admin/', $response->getContent());
         $this->assertMatchesRegularExpression('/href="[^" ]*\/teacher\/marks-entry"[^>]*aria-current="page"/', $response->getContent());
         $this->post($this->marksUrl(true), $this->draft(['theory_mark' => '10.00']))->assertRedirect();
-        $this->assertSame($user->id, MarksEntry::sole()->created_by);
-        $this->assertSame($assignment->id, MarksEntry::sole()->created_assignment_id);
+        $this->assertSame($user->id, Mark::sole()->author_id);
+        $this->assertSame($assignment->id, Mark::sole()->original_assignment_id);
         DB::table('enrollments')->where('id', $this->f['enrollment'])->update(['status' => 'Withdrawn', 'ends_on' => now('Asia/Kathmandu')->toDateString()]);
         $this->get($this->selectedMarksUrl(true))->assertOk()->assertSee('Synthetic Student');
         $this->get('/teacher/dashboard')->assertOk()->assertSee('data-marks-url="'.route('teacher.marks-entry').'"', false);
@@ -50,6 +52,7 @@ class TeacherMarksTest extends MarksWorkflowTestCase
         $this->postJson($this->marksUrl(true), $this->draft())->assertForbidden();
         $this->app['env'] = 'production';
         $this->get('/teacher/marks-entry')->assertNotFound();
-        $this->assertDatabaseCount('marks_entries', 0);
+        $this->assertSame('Pending', Mark::sole()->status);
+        $this->assertNull(Mark::sole()->author_id);
     }
 }

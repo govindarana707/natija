@@ -2,9 +2,7 @@
 
 namespace Tests\Feature;
 
-use App\Models\MarksBatch;
-use App\Models\MarksEntry;
-use App\Models\MarksSubmission;
+use App\Models\Mark;
 use App\Models\TeacherAssignment;
 use App\Services\Teachers\AssignmentLifecycle;
 use Illuminate\Database\QueryException;
@@ -14,6 +12,15 @@ use Tests\Support\MarksWorkflowTestCase;
 
 class AssignmentMarksReadinessTest extends MarksWorkflowTestCase
 {
+    protected function finalizeRoster(): void
+    {
+        if ($this->name() === 'test_other_subject_pending_does_not_block_ending_but_processed_scope_does') {
+            $other = $this->subject($this->f['offering'], 'OTHER', 'Compulsory');
+            DB::table('exam_subjects')->insert($this->examSubjectRow($this->f['class'], $this->f['offering'], $other));
+        }
+        parent::finalizeRoster();
+    }
+
     private function fixture(): array
     {
         DB::table('academic_sessions')->where('id', $this->f['session'])->update(['status' => 'Active']);
@@ -53,31 +60,29 @@ class AssignmentMarksReadinessTest extends MarksWorkflowTestCase
         $this->post($this->url($row), $this->data($row, 'reassign', $teacher->id))->assertRedirect();
         $next = TeacherAssignment::where('status', 'Active')->sole();
         $this->assertSame($row->fresh()->ends_at->format('Y-m-d H:i:s.u'), $next->starts_at->format('Y-m-d H:i:s.u'));
-        $this->assertSame($original->id, MarksEntry::sole()->created_by);
-        $this->assertSame($row->id, MarksEntry::sole()->created_assignment_id);
+        $this->assertSame($original->id, Mark::sole()->author_id);
+        $this->assertSame($row->id, Mark::sole()->original_assignment_id);
         $this->actingAs($original)->withSession(['staff_auth_version' => 1]);
         $this->postJson($this->marksUrl(true), $this->draft())->assertForbidden();
         $this->actingAs($replacement)->withSession(['staff_auth_version' => 1]);
         $this->post($this->marksUrl(true), $this->draft(['theory_mark' => '41.00', 'practical_mark' => '10.00']))->assertRedirect();
-        $this->assertSame($replacement->id, MarksEntry::sole()->last_modified_by);
-        $this->post($this->marksUrl(true), $this->marksScope() + ['action' => 'submit', 'confirmed' => 1])->assertRedirect();
+        $this->assertSame($replacement->id, Mark::sole()->last_editor_id);
+        $this->post($this->marksUrl(true), $this->transition('submit'))->assertRedirect();
         $this->admin();
-        $this->post($this->marksUrl(), $this->marksScope() + ['action' => 'verify', 'submission_id' => MarksSubmission::sole()->id, 'reason' => 'Reviewed fixture', 'confirmed' => 1])->assertRedirect();
+        $this->post($this->marksUrl(), $this->transition('verify'))->assertRedirect();
         $this->post($this->url($next), $this->data($next->fresh()))->assertRedirect();
-        $this->assertSame('Verified', MarksBatch::sole()->status);
+        $this->assertSame('Verified', Mark::sole()->status);
     }
 
     public function test_other_subject_pending_does_not_block_ending_but_processed_scope_does(): void
     {
         [$user,$row] = $this->fixture();
         $this->post($this->marksUrl(true), $this->draft(['practical_mark' => '10.00']))->assertRedirect();
-        $this->post($this->marksUrl(true), $this->marksScope() + ['action' => 'submit', 'confirmed' => 1])->assertRedirect();
-        $other = $this->subject($this->f['offering'], 'OTHER', 'Compulsory');
-        $subject = DB::table('exam_subjects')->insertGetId($this->examSubjectRow($this->f['class'], $this->f['offering'], $other));
-        MarksBatch::forceCreate(['exam_subject_id' => $subject, 'exam_class_id' => $this->f['class'], 'class_id' => $this->f['offering'], 'section_label' => $this->f['cohort'], 'status' => 'Pending']);
+        $this->post($this->marksUrl(true), $this->transition('submit'))->assertRedirect();
+        $subject = Mark::where('exam_subject_id', '<>', $this->f['examSubject'])->sole()->exam_subject_id;
         $this->admin();
         $this->post($this->url($row), $this->data($row))->assertRedirect();
-        $this->assertDatabaseHas('marks_batches', ['exam_subject_id' => $subject, 'status' => 'Pending']);
+        $this->assertDatabaseHas('marks', ['exam_subject_id' => $subject, 'status' => 'Pending']);
         $row2 = TeacherAssignment::forceCreate($row->only(['teacher_user_id', 'class_id', 'section_label', 'subject_id', 'reason', 'assigned_by']) + ['status' => 'Active', 'starts_at' => now()->subSecond(), 'ends_at' => now()->addDay()]);
         DB::table('result_runs')->insert(['exam_class_id' => $this->f['class'], 'run_no' => 1, 'source_revision' => 1, 'configuration_revision' => 1, 'roster_revision' => 1, 'grading_policy_id' => DB::table('exam_classes')->where('id', $this->f['class'])->value('grading_policy_id'), 'calculation_version' => 'synthetic-v1', 'request_key' => '00000000-0000-4000-8000-000000000001', 'school_snapshot' => '{}', 'policy_snapshot' => '{}', 'input_manifest' => '{}', 'processed_by' => $this->admin->id]);
         $this->postJson($this->url($row2), $this->data($row2))->assertConflict();

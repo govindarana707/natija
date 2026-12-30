@@ -2,10 +2,7 @@
 
 namespace Tests\Feature;
 
-use App\Models\MarksBatch;
-use App\Models\MarksEntry;
-use App\Models\MarksSubmission;
-use App\Models\SubmittedMark;
+use App\Models\Mark;
 use App\Models\TeacherAssignment;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
@@ -16,7 +13,7 @@ class MarksSubmissionTest extends MarksWorkflowTestCase
 {
     private function submission(array $changes = []): array
     {
-        return array_replace($this->marksScope() + ['action' => 'submit', 'confirmed' => 1], $changes);
+        return $this->transition('submit', $changes);
     }
 
     public function test_complete_saved_batch_requires_confirmation_and_locks_ordinary_changes(): void
@@ -29,21 +26,20 @@ class MarksSubmissionTest extends MarksWorkflowTestCase
         $this->get($this->selectedMarksUrl())->assertOk()->assertSee('Confirm Submit Marks');
         $stale = $this->submission();
         $this->post($this->marksUrl(), $stale)->assertRedirect();
-        $batch = MarksBatch::sole();
-        $header = MarksSubmission::sole();
-        $this->assertSame('Submitted', $batch->status);
-        $this->assertSame($header->id, $batch->current_submission_id);
-        $this->assertSame($batch->draft_revision, $header->draft_revision);
-        $this->assertDatabaseHas('submitted_marks', ['submission_id' => $header->id, 'theory_mark' => '75.00', 'practical_mark' => '25.00', 'author_id' => $this->admin->id]);
+        $header = Mark::sole();
+        $this->assertSame('Submitted', $header->status);
+        $this->assertSame($this->admin->id, $header->submitted_by);
+        $this->assertSame(4, $header->revision);
+        $this->assertDatabaseHas('marks', ['id' => $header->id, 'theory_mark' => '75.00', 'practical_mark' => '25.00', 'author_id' => $this->admin->id]);
         $this->postJson($this->marksUrl(), $stale)->assertConflict();
         $this->postJson($this->marksUrl(), $this->draft(['theory_mark' => '1.00']))->assertConflict();
         $this->get($this->selectedMarksUrl())->assertOk()->assertSee('Read-only:')->assertDontSee('Save Draft');
-        $header->forceFill(['status' => 'Verified', 'reviewed_by' => $this->admin->id, 'reviewed_at' => now()])->save();
-        $batch->status = 'Verified';
-        $batch->save();
+        $this->post($this->marksUrl(), $this->transition('verify'))->assertSessionHasNoErrors()->assertRedirect();
+        // SQL also rejects a review outside the controlled service.
+        $this->rejected(fn () => DB::table('marks')->update(['status' => 'Returned']), 1644, 'revision');
         $this->postJson($this->marksUrl(), $this->draft())->assertConflict();
-        $this->assertDatabaseCount('marks_submissions', 1);
-        $this->assertDatabaseCount('submitted_marks', 1);
+        $this->assertDatabaseCount('marks', 1);
+        $this->assertSame(1, DB::table('audit_events')->where('action', 'marks.submitted')->count());
     }
 
     public function test_absence_snapshot_and_submission_audit_failure_roll_back_atomically(): void
@@ -53,14 +49,13 @@ class MarksSubmissionTest extends MarksWorkflowTestCase
         DB::unprepared("CREATE TRIGGER reject_submission_audit BEFORE INSERT ON audit_events FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Synthetic submission audit failure'");
         $data = $this->submission();
         $this->postJson($this->marksUrl(), $data)->assertStatus(500);
-        $this->assertDatabaseCount('marks_submissions', 0);
-        $this->assertDatabaseCount('submitted_marks', 0);
-        $this->assertSame('Draft', MarksBatch::sole()->status);
-        $this->assertNull(MarksBatch::sole()->current_submission_id);
+        $this->assertNull(Mark::sole()->submitted_at);
+        $this->assertSame('Draft', Mark::sole()->status);
+        $this->assertNull(Mark::sole()->submitted_by);
         $this->assertSame($source, DB::table('exam_classes')->where('id', $this->f['class'])->value('source_revision'));
         DB::unprepared('DROP TRIGGER reject_submission_audit');
         $this->post($this->marksUrl(), $data)->assertRedirect();
-        $snapshot = SubmittedMark::sole();
+        $snapshot = Mark::sole();
         $this->assertTrue($snapshot->theory_absent);
         $this->assertNull($snapshot->theory_mark);
         $this->assertSame('0.00', $snapshot->practical_mark);
@@ -76,27 +71,28 @@ class MarksSubmissionTest extends MarksWorkflowTestCase
         TeacherAssignment::forceCreate(['teacher_user_id' => $teacher->id, 'class_id' => $this->f['offering'], 'section_label' => $this->f['cohort'], 'subject_id' => $this->f['subject'], 'starts_at' => now(), 'ends_at' => now()->addDay(), 'status' => 'Active', 'reason' => 'Synthetic replacement fixture', 'assigned_by' => $this->admin->id]);
         $this->actingAs($replacement)->withSession(['staff_auth_version' => 1]);
         $this->post($this->marksUrl(true), $this->draft(['theory_mark' => '30.00', 'practical_mark' => '10.00']))->assertRedirect();
-        $entry = MarksEntry::sole();
-        $this->assertSame($original->id, $entry->created_by);
-        $this->assertSame($assignment->id, $entry->created_assignment_id);
-        $this->assertSame($replacement->id, $entry->last_modified_by);
+        $entry = Mark::sole();
+        $this->assertSame($original->id, $entry->author_id);
+        $this->assertSame($assignment->id, $entry->original_assignment_id);
+        $this->assertSame($replacement->id, $entry->last_editor_id);
         $this->post($this->marksUrl(true), $this->submission())->assertRedirect();
-        $old = SubmittedMark::sole();
+        $old = Mark::sole();
         $this->assertSame($original->id, $old->author_id);
         $this->assertSame($replacement->id, $old->last_editor_id);
-        MarksSubmission::sole()->forceFill(['status' => 'Returned', 'reviewed_by' => $this->admin->id, 'reviewed_at' => now(), 'review_reason' => 'Synthetic return fixture'])->save();
-        MarksBatch::sole()->forceFill(['status' => 'Returned'])->save();
+        $this->actingAs($this->admin)->withSession(['staff_auth_version' => 1]);
+        $this->post($this->marksUrl(), $this->transition('return'))->assertRedirect();
+        $this->actingAs($replacement)->withSession(['staff_auth_version' => 1]);
         $this->post($this->marksUrl(true), $this->draft(['theory_mark' => '31.00', 'practical_mark' => '10.00']))->assertRedirect();
         $this->post($this->marksUrl(true), $this->submission())->assertRedirect();
-        $this->assertDatabaseCount('marks_submissions', 2);
-        $this->assertDatabaseCount('submitted_marks', 2);
-        $this->assertSame('30.00', $old->fresh()->theory_mark);
-        $this->assertSame(2, MarksBatch::sole()->last_submission_no);
+        $this->assertSame(2, DB::table('audit_events')->where('action', 'marks.submitted')->count());
+        $this->assertSame(2, DB::table('audit_events')->where('action', 'marks.submitted')->distinct()->count('correlation_id'));
+        $this->assertSame('30.00', DB::table('audit_events')->where('action', 'marks.submitted')->orderBy('id')->value('after_data->theory_mark'));
+        $this->assertSame('Submitted', Mark::sole()->status);
         try {
-            DB::table('submitted_marks')->where('id', $old->id)->update(['theory_mark' => '0.00']);
+            DB::table('audit_events')->where('action', 'marks.submitted')->update(['after_data' => '{}']);
             $this->fail('Expected immutable snapshot');
         } catch (QueryException $e) {
-            $this->assertStringContainsString('immutable', $e->getMessage());
+            $this->assertStringContainsString('append-only', $e->getMessage());
         }
     }
 
@@ -111,6 +107,6 @@ class MarksSubmissionTest extends MarksWorkflowTestCase
         DB::table('result_runs')->insert(['exam_class_id' => $this->f['class'], 'run_no' => 1, 'source_revision' => 1, 'configuration_revision' => 1, 'roster_revision' => 1, 'grading_policy_id' => DB::table('exam_classes')->where('id', $this->f['class'])->value('grading_policy_id'), 'calculation_version' => 'synthetic-v1', 'request_key' => '00000000-0000-4000-8000-000000000001', 'school_snapshot' => '{}', 'policy_snapshot' => '{}', 'input_manifest' => '{}', 'processed_by' => $this->admin->id]);
         $this->postJson($this->marksUrl(), $this->draft())->assertConflict();
         $this->postJson($this->marksUrl(), $this->submission())->assertConflict();
-        $this->assertDatabaseCount('marks_submissions', 0);
+        $this->assertNull(Mark::sole()->submitted_at);
     }
 }

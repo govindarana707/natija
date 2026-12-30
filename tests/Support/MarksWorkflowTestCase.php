@@ -2,9 +2,7 @@
 
 namespace Tests\Support;
 
-use App\Models\MarksBatch;
-use App\Models\MarksEntry;
-use App\Models\ParticipantSubject;
+use App\Models\Mark;
 use App\Models\TeacherAssignment;
 use Illuminate\Support\Facades\DB;
 
@@ -22,14 +20,24 @@ abstract class MarksWorkflowTestCase extends ExaminationWorkflowTestCase
     {
         $class = DB::table('exam_classes')->where('id', $this->f['class'])->first();
 
-        return ['exam_id' => $this->f['exam'], 'class_id' => $this->f['offering'], 'section_label' => $this->f['cohort'], 'exam_subject_id' => $this->f['examSubject'], 'expected_exam_revision' => (int) DB::table('examinations')->where('id', $this->f['exam'])->value('revision'), 'configuration_revision' => (int) $class->configuration_revision, 'roster_revision' => (int) $class->roster_revision, 'batch_revision' => MarksBatch::where('exam_subject_id', $this->f['examSubject'])->where('section_label', $this->f['cohort'])->value('draft_revision') ?? 0];
+        return ['exam_id' => $this->f['exam'], 'class_id' => $this->f['offering'], 'section_label' => $this->f['cohort'], 'exam_subject_id' => $this->f['examSubject'], 'expected_exam_revision' => (int) DB::table('examinations')->where('id', $this->f['exam'])->value('revision'), 'configuration_revision' => (int) $class->configuration_revision, 'roster_revision' => (int) $class->roster_revision, 'source_revision' => (int) $class->source_revision];
     }
 
     protected function draft(array $rowChanges = [], array $changes = []): array
     {
-        $ps = ParticipantSubject::where('exam_subject_id', $this->f['examSubject'])->value('id');
+        $ps = Mark::where('exam_subject_id', $this->f['examSubject'])->value('id');
 
-        return array_replace($this->marksScope() + ['action' => 'save', 'rows' => [array_replace(['participant_subject_id' => $ps, 'expected_revision' => MarksEntry::where('participant_subject_id', $ps)->value('revision') ?? 0, 'theory_mark' => '0.00', 'practical_mark' => null, 'theory_absent' => false, 'practical_absent' => false], $rowChanges)]], $changes);
+        return array_replace($this->marksScope() + ['action' => 'save', 'rows' => [array_replace(['mark_id' => $ps, 'expected_revision' => Mark::findOrFail($ps)->revision, 'theory_mark' => '0.00', 'practical_mark' => null, 'theory_absent' => false, 'practical_absent' => false], $rowChanges)]], $changes);
+    }
+
+    protected function transition(string $action, array $overrides = []): array
+    {
+        $data = $this->marksScope() + ['action' => $action, 'confirmed' => 1, 'rows' => Mark::where('exam_subject_id', $this->f['examSubject'])->where('section_label', $this->f['cohort'])->get()->map(fn ($mark) => ['mark_id' => $mark->id, 'expected_revision' => $mark->revision])->all()];
+        if (in_array($action, ['verify', 'return', 'correct'], true)) {
+            $data['reason'] = 'Explicit synthetic review';
+        }
+
+        return array_replace($data, $overrides);
     }
 
     protected function marksUrl(bool $teacher = false): string

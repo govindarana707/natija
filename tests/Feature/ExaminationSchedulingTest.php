@@ -4,7 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\AuditEvent;
 use App\Models\ExamParticipant;
-use App\Models\ParticipantSubject;
+use App\Models\Mark;
 use App\Services\Examinations\ExaminationScheduling;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
@@ -22,10 +22,11 @@ class ExaminationSchedulingTest extends ExaminationWorkflowTestCase
     {
         $this->finalizeRoster();
         $exam = DB::table('examinations')->insertGetId($this->examRow($this->f['session'], 'EXM000002', 'Second Exam'));
-        $class = DB::table('exam_classes')->insertGetId($this->examClassRow($exam, $this->f['session'], $this->f['offering']) + ['roster_confirmed_by' => $this->admin->id, 'roster_confirmed_at' => now()]);
+        $class = DB::table('exam_classes')->insertGetId($this->examClassRow($exam, $this->f['session'], $this->f['offering']));
         $subject = DB::table('exam_subjects')->insertGetId($this->examSubjectRow($class, $this->f['offering'], $this->f['subject']));
         $p = ExamParticipant::forceCreate(['exam_class_id' => $class, 'class_id' => $this->f['offering'], 'exam_id' => $exam, 'student_id' => $this->f['student'], 'enrollment_id' => $this->f['enrollment'], 'section_label' => $this->f['cohort'], 'reason' => 'Synthetic roster', 'identity_snapshot' => ['student_code' => 'ST000001', 'full_name' => 'Synthetic Student'], 'recorded_by' => $this->admin->id]);
-        ParticipantSubject::forceCreate(['participant_id' => $p->id, 'exam_class_id' => $class, 'class_id' => $this->f['offering'], 'section_label' => $this->f['cohort'], 'exam_subject_id' => $subject]);
+        Mark::forceCreate(['participant_id' => $p->id, 'exam_class_id' => $class, 'class_id' => $this->f['offering'], 'section_label' => $this->f['cohort'], 'exam_subject_id' => $subject]);
+        DB::table('exam_classes')->where('id', $class)->update(['roster_confirmed_by' => $this->admin->id, 'roster_confirmed_at' => now()]);
         DB::table('exam_subjects')->where('id', $subject)->update(['schedule_revision' => 1, 'starts_at' => '2026-07-01 04:15:00', 'ends_at' => '2026-07-01 05:15:00']);
         $this->postJson($this->workflowUrl('schedule'), $this->payload())->assertUnprocessable();
         $this->post($this->workflowUrl('schedule'), $this->payload(['starts_at' => '2026-07-01T09:00:00', 'ends_at' => '2026-07-01T10:00:00']))->assertRedirect();

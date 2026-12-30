@@ -91,8 +91,8 @@ class ExaminationConfigurationTest extends MarksDatabaseTestCase
         DB::table('academic_sessions')->where('id', $this->f['session'])->update(['label' => '2082']);
         [$newClass] = $this->scope($this->f['session'], 'Class 8');
         $this->assertNotSame($newClass, $this->f['offering']);
-        $fixture = $this->marksFixture();
-        DB::table('marks_entries')->insert($fixture['entryRow']);
+        $fixture = $this->rosterFixture();
+        DB::table('marks')->insert(['participant_id' => $fixture['participant'], 'exam_class_id' => $fixture['class'], 'class_id' => $fixture['offering'], 'section_label' => $fixture['cohort'], 'exam_subject_id' => $fixture['examSubject']]);
         $this->assertNull(Examination::find($fixture['exam'])->configuration_locked_at);
         [$siblingOffering] = $this->scope($fixture['session'], 'Class 12');
         $siblingSubject = $this->subject($siblingOffering, 'SIBLING-8');

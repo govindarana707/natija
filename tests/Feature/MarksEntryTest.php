@@ -2,8 +2,7 @@
 
 namespace Tests\Feature;
 
-use App\Models\MarksBatch;
-use App\Models\MarksEntry;
+use App\Models\Mark;
 use App\Services\Marks\MarksEntryService;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
@@ -16,16 +15,16 @@ class MarksEntryTest extends MarksWorkflowTestCase
         $this->get('/admin/marks-entry')->assertOk()->assertSee('Select examination');
         $this->get($this->selectedMarksUrl())->assertOk()->assertSee('Synthetic Student')->assertSee('Save Draft')->assertDontSee('2010-01-01')->assertDontSee('Synthetic Guardian');
         $this->post($this->marksUrl(), $this->draft())->assertRedirect();
-        $entry = MarksEntry::sole();
-        $batch = MarksBatch::sole();
+        $entry = Mark::sole();
+        $batch = Mark::sole();
         $this->assertSame('0.00', $entry->theory_mark);
         $this->assertNull($entry->practical_mark);
         $this->assertFalse($entry->theory_absent);
         $this->assertSame('Draft', $batch->status);
-        $this->assertSame(2, $batch->draft_revision);
+        $this->assertSame(2, $batch->revision);
         $this->get($this->selectedMarksUrl())->assertOk()->assertSee('0 / 1 complete');
         $this->post($this->marksUrl(), $this->draft())->assertRedirect();
-        $this->assertSame(2, $batch->fresh()->draft_revision);
+        $this->assertSame(2, $batch->fresh()->revision);
         $this->post($this->marksUrl(), $this->draft(['theory_mark' => null, 'theory_absent' => true, 'practical_mark' => '25.00']))->assertRedirect();
         $this->assertTrue($entry->fresh()->theory_absent);
         $this->assertNull($entry->fresh()->theory_mark);
@@ -39,7 +38,7 @@ class MarksEntryTest extends MarksWorkflowTestCase
         }
         $this->postJson($this->marksUrl(), $this->draft(['theory_absent' => true]))->assertUnprocessable();
         $this->postJson($this->marksUrl(), $this->draft([], ['status' => 'Verified']))->assertUnprocessable();
-        $this->postJson($this->marksUrl(), $this->draft(['participant_subject_id' => 999]))->assertForbidden();
+        $this->postJson($this->marksUrl(), $this->draft(['mark_id' => 999]))->assertForbidden();
         $this->postJson($this->marksUrl(), $this->draft([], ['class_id' => 999]))->assertForbidden();
         $this->postJson($this->marksUrl(), $this->draft([], ['roster_revision' => 999]))->assertConflict();
         $data = $this->draft();
@@ -48,7 +47,7 @@ class MarksEntryTest extends MarksWorkflowTestCase
         DB::table('exam_subjects')->where('id', $this->f['examSubject'])->update(['theory_max' => null, 'theory_pass' => null]);
         $this->postJson($this->marksUrl(), $this->draft())->assertUnprocessable();
         $this->post($this->marksUrl(), $this->draft(['theory_mark' => null, 'practical_mark' => '25.00']))->assertRedirect();
-        $this->assertNull(MarksEntry::sole()->theory_mark);
+        $this->assertNull(Mark::sole()->theory_mark);
     }
 
     public function test_audit_rollback_and_batch_lock_preserve_rows_and_source_revisions(): void
@@ -56,15 +55,17 @@ class MarksEntryTest extends MarksWorkflowTestCase
         $source = DB::table('exam_classes')->where('id', $this->f['class'])->value('source_revision');
         DB::unprepared("CREATE TRIGGER reject_marks_draft_audit BEFORE INSERT ON audit_events FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Synthetic draft audit failure'");
         $this->postJson($this->marksUrl(), $this->draft())->assertStatus(500);
-        $this->assertDatabaseCount('marks_batches', 0);
-        $this->assertDatabaseCount('marks_entries', 0);
+        $this->assertSame('Pending', Mark::sole()->status);
+        $this->assertNull(Mark::sole()->author_id);
+        $this->assertSame('Pending', Mark::sole()->status);
+        $this->assertNull(Mark::sole()->author_id);
         $this->assertSame($source, DB::table('exam_classes')->where('id', $this->f['class'])->value('source_revision'));
         DB::unprepared('DROP TRIGGER reject_marks_draft_audit');
         $this->post($this->marksUrl(), $this->draft())->assertRedirect();
         $c = config('database.connections.academic_testing');
         $pdo = new \PDO('mysql:host='.$c['host'].';port='.$c['port'].';dbname='.$c['database'], $c['username'], $c['password']);
         $pdo->beginTransaction();
-        $pdo->query('SELECT id FROM marks_batches FOR UPDATE');
+        $pdo->query('SELECT id FROM marks FOR UPDATE');
         DB::statement('SET SESSION innodb_lock_wait_timeout=1');
         $stale = $this->draft(['theory_mark' => '1.00']);
         try {
@@ -75,9 +76,9 @@ class MarksEntryTest extends MarksWorkflowTestCase
         } finally {
             $pdo->rollBack();
         }
-        $this->assertSame('0.00', MarksEntry::sole()->theory_mark);
+        $this->assertSame('0.00', Mark::sole()->theory_mark);
         $this->post($this->marksUrl(), $stale)->assertRedirect();
         $this->postJson($this->marksUrl(), $stale)->assertConflict();
-        $this->postJson($this->marksUrl(), $this->draft(['expected_revision' => 0]))->assertConflict();
+        $this->postJson($this->marksUrl(), $this->draft(['expected_revision' => 999]))->assertConflict();
     }
 }

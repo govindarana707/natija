@@ -2,8 +2,7 @@
 
 namespace Tests\Support;
 
-use App\Models\MarksBatch;
-use App\Models\ParticipantSubject;
+use App\Models\Mark;
 use App\Services\Examinations\ProvisionInitialGradingPolicy;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
@@ -47,15 +46,14 @@ abstract class ResultWorkflowTestCase extends ExaminationWorkflowTestCase
         foreach ($this->resultSubjects as $i => $subject) {
             foreach ($this->resultCohorts as $cohort) {
                 $rows = [];
-                foreach (ParticipantSubject::where('exam_subject_id', $subject)->where('section_label', $cohort)->with('participant')->get() as $ps) {
+                foreach (Mark::where('exam_subject_id', $subject)->where('section_label', $cohort)->with('participant')->get() as $ps) {
                     $code = $ps->participant->identity_snapshot['student_code'];
-                    $rows[] = ['participant_subject_id' => $ps->id, 'expected_revision' => 0, 'theory_mark' => $scores[$code][$i], 'practical_mark' => null, 'theory_absent' => false, 'practical_absent' => false];
+                    $rows[] = ['mark_id' => $ps->id, 'expected_revision' => $ps->revision, 'theory_mark' => $scores[$code][$i], 'practical_mark' => null, 'theory_absent' => false, 'practical_absent' => false];
                 }
-                $this->post('/admin/marks-entry', $this->batchScope($subject, $cohort) + ['action' => 'save', 'rows' => $rows])->assertRedirect();
-                $this->post('/admin/marks-entry', $this->batchScope($subject, $cohort) + ['action' => 'submit', 'confirmed' => 1])->assertRedirect();
-                $batch = MarksBatch::where('exam_subject_id', $subject)->where('section_label', $cohort)->sole();
+                $this->post('/admin/marks-entry', array_replace($this->sourceScope($subject, $cohort), ['action' => 'save', 'rows' => $rows]))->assertRedirect();
+                $this->post('/admin/marks-entry', $this->sourceScope($subject, $cohort) + ['action' => 'submit', 'confirmed' => 1])->assertRedirect();
                 if ($verifyAll || ! ($i === 1 && $cohort === $this->resultCohorts[1])) {
-                    $this->post('/admin/marks-entry', $this->batchScope($subject, $cohort) + ['action' => 'verify', 'submission_id' => $batch->current_submission_id, 'reason' => 'Verified isolated source', 'confirmed' => 1])->assertRedirect();
+                    $this->post('/admin/marks-entry', $this->sourceScope($subject, $cohort) + ['action' => 'verify', 'reason' => 'Verified isolated source', 'confirmed' => 1])->assertRedirect();
                 }
             }
         }
@@ -66,11 +64,11 @@ abstract class ResultWorkflowTestCase extends ExaminationWorkflowTestCase
         return (int) DB::table('examinations')->where('id', $this->f['exam'])->value('revision');
     }
 
-    protected function batchScope(int $subject, string $cohort): array
+    protected function sourceScope(int $subject, string $cohort): array
     {
         $class = DB::table('exam_classes')->where('id', $this->f['class'])->first();
 
-        return ['exam_id' => $this->f['exam'], 'class_id' => $this->f['offering'], 'section_label' => $cohort, 'exam_subject_id' => $subject, 'expected_exam_revision' => $this->examRevision(), 'configuration_revision' => (int) $class->configuration_revision, 'roster_revision' => (int) $class->roster_revision, 'batch_revision' => (int) (MarksBatch::where('exam_subject_id', $subject)->where('section_label', $cohort)->value('draft_revision') ?? 0)];
+        return ['exam_id' => $this->f['exam'], 'class_id' => $this->f['offering'], 'section_label' => $cohort, 'exam_subject_id' => $subject, 'expected_exam_revision' => $this->examRevision(), 'configuration_revision' => (int) $class->configuration_revision, 'roster_revision' => (int) $class->roster_revision, 'source_revision' => (int) $class->source_revision, 'rows' => Mark::where('exam_subject_id', $subject)->where('section_label', $cohort)->get()->map(fn ($mark) => ['mark_id' => $mark->id, 'expected_revision' => $mark->revision])->all()];
     }
 
     protected function openProcessing(): void

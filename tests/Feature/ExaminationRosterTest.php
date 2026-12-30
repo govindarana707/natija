@@ -22,7 +22,7 @@ class ExaminationRosterTest extends ExaminationWorkflowTestCase
         $this->schedulePreparedSubject();
         $stale = $this->rosterPayload('finalize');
         $this->post($this->workflowUrl(), $stale)->assertRedirect();
-        $this->assertDatabaseHas('participant_subjects', ['participant_id' => $id, 'exam_subject_id' => $this->f['examSubject'], 'is_applicable' => 1]);
+        $this->assertDatabaseHas('marks', ['participant_id' => $id, 'exam_subject_id' => $this->f['examSubject'], 'status' => 'Pending', 'revision' => 1, 'author_id' => null, 'theory_mark' => null, 'practical_mark' => null]);
         $snapshot = ExamParticipant::sole()->identity_snapshot;
         DB::table('students')->where('id', $this->f['student'])->update(['full_name' => 'Corrected Current Name']);
         DB::table('enrollments')->where('id', $this->f['enrollment'])->update(['status' => 'Withdrawn', 'ends_on' => '2026-07-05']);
@@ -37,10 +37,10 @@ class ExaminationRosterTest extends ExaminationWorkflowTestCase
     {
         $this->post($this->workflowUrl(), $this->rosterPayload())->assertRedirect();
         $this->postJson($this->workflowUrl(), $this->rosterPayload('confirm_zero', ['participant_id' => ExamParticipant::sole()->id]))->assertUnprocessable();
-        $this->assertDatabaseCount('participant_subjects', 0);
+        $this->assertDatabaseCount('marks', 0);
         $this->schedulePreparedSubject();
         $this->post($this->workflowUrl(), $this->rosterPayload('finalize'))->assertRedirect();
-        $this->assertDatabaseHas('participant_subjects', ['exam_subject_id' => $this->f['examSubject'], 'is_applicable' => 1]);
+        $this->assertDatabaseHas('marks', ['exam_subject_id' => $this->f['examSubject'], 'status' => 'Pending', 'revision' => 1, 'author_id' => null, 'theory_mark' => null, 'practical_mark' => null]);
     }
 
     public function test_pending_ambiguous_and_unproven_terminal_enrollments_cannot_be_overridden(): void

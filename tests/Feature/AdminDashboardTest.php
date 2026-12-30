@@ -3,7 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\AuditEvent;
-use App\Models\MarksBatch;
+use App\Models\Mark;
 use App\Models\ResultRun;
 use App\Models\Subject;
 use App\Services\Dashboard\AdminDashboard;
@@ -34,13 +34,15 @@ class AdminDashboardTest extends PublishedResultTestCase
         $blocked = $this->get('/admin/dashboard')->assertOk()->assertSee('Recovery approval required');
         $this->assertSame([], $blocked->viewData('pendingWork'));
         $this->assertFalse($blocked->viewData('showMarksAction'));
-        CombinedTeacherFixtures::asTeacher($this->admin);
+        $teacher = CombinedTeacherFixtures::account(['name' => 'Synthetic Teacher', 'username' => 'dashboard.teacher', 'password' => 'synthetic-password', 'role' => 'Teacher', 'status' => 'Active', 'auth_version' => 1, 'must_change_password' => false]);
+        $this->actingAs($teacher)->withSession(['staff_auth_version' => 1]);
         $this->get('/admin/dashboard')->assertForbidden();
-        $this->admin->forceFill(['role' => 'Admin', 'must_change_password' => true, 'temporary_password_expires_at' => now()->addHours(24)])->save();
+        $this->actingAs($this->admin)->withSession(['staff_auth_version' => 1]);
+        $this->admin->forceFill(['must_change_password' => true, 'temporary_password_expires_at' => now()->addHours(24)])->save();
         $this->get('/admin/dashboard')->assertRedirect(route('staff.password-required'));
     }
 
-    public function test_required_batches_distinguish_submitted_verified_and_current_publication(): void
+    public function test_required_scopes_distinguish_submitted_verified_and_current_publication(): void
     {
         $this->prepareResultSource(false);
         DB::table('academic_sessions')->where('id', $this->f['session'])->update(['status' => 'Active']);
@@ -51,8 +53,8 @@ class AdminDashboardTest extends PublishedResultTestCase
         $this->assertSame(3, $row['verified']);
         $this->assertSame(75, $row['percent']);
         $this->assertStringContainsString('verification', implode(' ', array_column($data['pendingWork'], 'label')));
-        $batch = MarksBatch::where('status', 'Submitted')->sole();
-        $this->post('/admin/marks-entry', $this->batchScope($batch->exam_subject_id, $batch->section_label) + ['action' => 'verify', 'submission_id' => $batch->current_submission_id, 'reason' => 'Separate verification', 'confirmed' => 1])->assertRedirect();
+        $mark = Mark::where('status', 'Submitted')->firstOrFail();
+        $this->post('/admin/marks-entry', $this->sourceScope($mark->exam_subject_id, $mark->section_label) + ['action' => 'verify', 'reason' => 'Separate verification', 'confirmed' => 1])->assertRedirect();
         $this->openProcessing();
         $this->post('/admin/results/process', $this->resultPayload())->assertRedirect();
         $run = ResultRun::sole();
@@ -70,12 +72,12 @@ class AdminDashboardTest extends PublishedResultTestCase
         $this->assertSame('Processing', collect($withdrawn['examinations'])->firstWhere('name', 'Result Test Examination')['status']);
     }
 
-    public function test_returned_and_draft_batches_offer_only_the_existing_marks_workflow(): void
+    public function test_returned_and_draft_scopes_offer_only_the_existing_marks_workflow(): void
     {
         $this->prepareResultSource(false);
         DB::table('academic_sessions')->where('id', $this->f['session'])->update(['status' => 'Active']);
-        $batch = MarksBatch::where('status', 'Submitted')->sole();
-        $this->post('/admin/marks-entry', $this->batchScope($batch->exam_subject_id, $batch->section_label) + ['action' => 'return', 'submission_id' => $batch->current_submission_id, 'reason' => 'Review requires correction', 'confirmed' => 1])->assertRedirect();
+        $mark = Mark::where('status', 'Submitted')->firstOrFail();
+        $this->post('/admin/marks-entry', $this->sourceScope($mark->exam_subject_id, $mark->section_label) + ['action' => 'return', 'reason' => 'Review requires correction', 'confirmed' => 1])->assertRedirect();
         $returned = app(AdminDashboard::class)->read($this->admin);
         $row = collect($returned['examinations'])->firstWhere('name', 'Result Test Examination');
         $this->assertSame('Returned', $row['marksStatus']);
@@ -84,13 +86,17 @@ class AdminDashboardTest extends PublishedResultTestCase
         $task = collect($returned['pendingWork'])->first(fn ($t) => str_contains($t['label'], 'Correct returned'));
         $this->assertNotNull($task);
         $this->assertStringStartsWith(route('admin.marks-entry'), $task['url']);
-        $entry = $batch->entries()->firstOrFail();
-        $this->post('/admin/marks-entry', $this->batchScope($batch->exam_subject_id, $batch->section_label) + ['action' => 'save', 'rows' => [['participant_subject_id' => $entry->participant_subject_id, 'expected_revision' => $entry->revision, 'theory_mark' => '88.00', 'practical_mark' => null, 'theory_absent' => false, 'practical_absent' => false]]])->assertRedirect();
+        $scope = $this->sourceScope($mark->exam_subject_id, $mark->section_label);
+        foreach ($scope['rows'] as &$row) {
+            $row += ['theory_mark' => '88.00', 'practical_mark' => null, 'theory_absent' => false, 'practical_absent' => false];
+        }
+        unset($row);
+        $this->post('/admin/marks-entry', $scope + ['action' => 'save'])->assertRedirect()->assertSessionHasNoErrors();
         $draft = app(AdminDashboard::class)->read($this->admin);
         $this->assertSame('Draft', collect($draft['examinations'])->firstWhere('name', 'Result Test Examination')['marksStatus']);
     }
 
-    public function test_missing_context_zero_batches_empty_activities_and_bounded_queries(): void
+    public function test_missing_context_zero_scopes_empty_activities_and_bounded_queries(): void
     {
         $this->get('/admin/dashboard')->assertOk()->assertSee('No Active academic session')->assertSee('No recent academic activities.');
         DB::table('academic_sessions')->where('id', $this->f['session'])->update(['status' => 'Active']);
@@ -102,7 +108,7 @@ class AdminDashboardTest extends PublishedResultTestCase
         $data = app(AdminDashboard::class)->read($this->admin);
         $queries = count(DB::getQueryLog());
         DB::disableQueryLog();
-        $this->assertSame('No eligible batches', $data['examinations'][0]['progress']);
+        $this->assertSame('No eligible marks', $data['examinations'][0]['progress']);
         $this->assertNull($data['examinations'][0]['percent']);
         $this->assertLessThan(30, $queries);
         $this->app['env'] = 'production';

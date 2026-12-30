@@ -69,9 +69,9 @@ class ExamClass extends Model
         return $this->hasMany(ExamParticipant::class, 'exam_class_id');
     }
 
-    public function marksBatches(): HasMany
+    public function marks(): HasMany
     {
-        return $this->hasMany(MarksBatch::class, 'exam_class_id');
+        return $this->hasMany(Mark::class, 'exam_class_id');
     }
 
     public function resultRuns(): HasMany

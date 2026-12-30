@@ -4,12 +4,12 @@ namespace App\Services\Marks;
 
 use App\Authorization\MarksAccess;
 use App\Models\AcademicSession;
+use App\Models\AuditEvent;
 use App\Models\ExamClass;
 use App\Models\Examination;
 use App\Models\ExamSubject;
-use App\Models\MarksBatch;
-use App\Models\MarksEntry;
-use App\Models\ParticipantSubject;
+use App\Models\Mark;
+use App\Models\ResultRun;
 use App\Models\SchoolClass;
 use App\Models\SchoolProfile;
 use App\Models\Student;
@@ -17,23 +17,24 @@ use App\Models\Subject;
 use App\Models\Teacher;
 use App\Models\TeacherAssignment;
 use App\Models\User;
-use App\Services\Examinations\ExaminationMutation;
+use App\Services\Results\ExactArithmetic;
 use App\Support\MarksDecimal;
 use App\Support\SectionLabel;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 class MarksEntryService
 {
-    public function withScope(int $actorId, int $version, array $data, callable $work, bool $review = false): mixed
+    public function withScope(int $actorId, int $version, array $data, callable $work): mixed
     {
-        return DB::transaction(function () use ($actorId, $version, $data, $work, $review) {
+        return DB::transaction(function () use ($actorId, $version, $data, $work) {
             abort_unless(SchoolProfile::whereKey(1)->lockForUpdate()->first(), 409);
             $actor = User::whereKey($actorId)->lockForUpdate()->first();
             abort_unless($actor && $actor->auth_version === $version, 403);
-            if ($review) {
-                Gate::forUser($actor)->authorize('review', MarksBatch::class);
+            if (in_array($data['action'] ?? '', ['verify', 'return', 'correct'], true)) {
+                Gate::forUser($actor)->authorize('review', Mark::class);
             }
             $hint = MarksAccess::subjects($actor)->whereKey($data['exam_subject_id'])->first();
             abort_unless($hint, 403);
@@ -54,33 +55,28 @@ class MarksEntryService
             $exam = Examination::whereKey($hint->examClass->exam_id)->lockForUpdate()->firstOrFail();
             $class = ExamClass::whereKey($hint->exam_class_id)->lockForUpdate()->firstOrFail();
             $subject = ExamSubject::whereKey($hint->id)->lockForUpdate()->firstOrFail();
-            Gate::forUser($actor)->authorize('enter', [MarksBatch::class, $subject, $sectionLabel]);
+            Gate::forUser($actor)->authorize('enter', [Mark::class, $subject, $sectionLabel]);
             abort_unless($exam->id === (int) $data['exam_id'] && $class->class_id === (int) $data['class_id'] && $class->session_id === $session->id && $class->class_id === $subject->class_id, 403);
             abort_unless($exam->revision === (int) $data['expected_exam_revision'] && $class->configuration_revision === (int) $data['configuration_revision'] && $class->roster_revision === (int) $data['roster_revision'], 409, 'Examination configuration/roster changed. Refresh.');
-            abort_unless($exam->status === 'Marks Entry' && $exam->configuration_locked_at !== null && $class->roster_confirmed_at !== null && in_array($session->status, ['Planned', 'Active'], true), 409, 'This examination is not open for ordinary marks entry.');
-            abort_if($class->resultRuns()->lockForUpdate()->exists() || $class->publications()->lockForUpdate()->exists(), 409, 'Processed/published marks require deferred controlled revision services.');
-            $config = MarksDecimal::configuration($subject);
-            $roster = ParticipantSubject::where('exam_subject_id', $subject->id)->where('section_label', $sectionLabel)->where('is_applicable', true)->whereHas('participant', fn ($q) => $q->where('roster_status', 'Included'))->orderBy('id')->lockForUpdate()->get();
-            $this->valid($roster->isNotEmpty(), 'No applicable students in this examination scope.');
-            $batch = MarksBatch::where('exam_subject_id', $subject->id)->where('section_label', $sectionLabel)->lockForUpdate()->first();
-            abort_unless(($batch?->draft_revision ?? 0) === (int) $data['batch_revision'], 409, 'Draft changed. Refresh before retrying.');
-            abort_unless($review ? $batch?->status === 'Submitted' : (! $batch || in_array($batch->status, ['Pending', 'Draft', 'Returned'], true)), 409, 'Submission is not eligible for this operation.');
-            if ($batch?->current_submission_id) {
-                abort_unless($batch->currentSubmission?->status === ($review ? 'Submitted' : 'Returned'), 409, 'Current submission is locked.');
+            abort_unless($class->source_revision === (int) $data['source_revision'], 409, 'Class marks changed. Refresh.');
+            abort_unless(in_array($exam->status, ['Marks Entry', 'Processing'], true)
+                && $exam->configuration_locked_at && $class->roster_confirmed_at
+                && in_array($session->status, ['Planned', 'Active'], true), 409, 'This examination is closed for marks entry.');
+            abort_if($class->current_publication_id || $class->publications()->lockForUpdate()->exists(), 409, 'Publication permanently seals this class.');
+            $roster = Mark::where('exam_subject_id', $subject->id)->where('section_label', $sectionLabel)
+                ->whereHas('participant', fn ($q) => $q->where('roster_status', 'Included'))
+                ->orderBy('id')->lockForUpdate()->get()->keyBy('id');
+            $this->valid($roster->isNotEmpty(), 'No applicable marks in this scope.');
+            Gate::forUser($actor)->authorize('enter', [Mark::class, $subject, $sectionLabel]);
+            if ($actor->role === 'Teacher') {
+                abort_unless(TeacherAssignment::currentFor($actor)->whereKey($assignment->id)->lockForUpdate()->exists(), 403);
             }
-            if ($batch?->status === 'Returned') {
-                abort_unless($batch->current_submission_id !== null, 409, 'Missing return review history.');
-            }
-            $entries = $batch ? $batch->entries()->orderBy('id')->lockForUpdate()->get()->keyBy('participant_subject_id') : collect();
 
-            // Recheck the effective interval after any waits on the batch/entry locks.
-            Gate::forUser($actor)->authorize('enter', [MarksBatch::class, $subject, $sectionLabel]);
-
-            return $work($actor, $assignment, $exam, $class, $subject, $sectionLabel, $config, $roster, $batch, $entries);
+            return $work($actor, $assignment, $exam, $class, $subject, $sectionLabel, MarksDecimal::configuration($subject), $roster);
         }, 3);
     }
 
-    public function values(array $row, ?MarksEntry $entry, array $config, string $prefix = 'marks'): array
+    public function values(array $row, ?Mark $entry, array $config, string $prefix = 'marks'): array
     {
         $out = [];
         foreach (['theory', 'practical'] as $component) {
@@ -102,36 +98,110 @@ class MarksEntryService
 
     public function save(int $actorId, int $version, array $data): void
     {
-        $this->valid(count(array_unique(array_column($data['rows'], 'participant_subject_id'))) === count($data['rows']), 'Duplicate student marks rows are not allowed.');
-        $this->withScope($actorId, $version, $data, function ($actor, $assignment, $exam, $class, $subject, $sectionLabel, $config, $roster, $batch, $entries) use ($data): void {
+        $action = $data['action'] ?? 'save';
+        $this->valid(in_array($action, ['save', 'submit', 'return', 'verify', 'correct'], true), 'Unknown marks operation.');
+        $rows = $data['rows'] ?? [];
+        $this->valid(is_array($rows) && count($rows) >= 1 && count($rows) <= 1000, 'Select between one and 1000 marks.');
+        $this->valid($action === 'save' || in_array($data['confirmed'] ?? null, [true, 1, '1', 'yes', 'on', 'true'], true), 'Explicit confirmation required.');
+        $reason = trim($data['reason'] ?? '');
+        $this->valid(! in_array($action, ['return', 'verify', 'correct'], true) || ($reason !== '' && mb_strlen($reason) <= 1000), 'A review or correction reason is required.');
+        $this->withScope($actorId, $version, $data, function ($actor, $assignment, $exam, $class, $subject, $sectionLabel, $config, $roster) use ($action, $rows, $reason) {
             $changes = [];
-            foreach ($data['rows'] as $index => $row) {
-                $id = (int) $row['participant_subject_id'];
-                abort_unless($roster->contains('id', $id), 403, 'Student is outside the applicable frozen scope.');
-                $entry = $entries->get($id);
-                abort_unless(($entry?->revision ?? 0) === (int) $row['expected_revision'], 409, 'Student marks changed. Refresh.');
-                $values = $this->values($row, $entry, $config, 'rows.'.$index);
-                $before = $entry?->only(['theory_mark', 'practical_mark', 'theory_absent', 'practical_absent']) ?? ['theory_mark' => null, 'theory_absent' => false, 'practical_mark' => null, 'practical_absent' => false];
-                if ($before != $values) {
-                    $changes[$id] = [$entry, $values];
-                }
+            $time = now();
+            foreach ($rows as $index => $row) {
+                $id = (int) $row['mark_id'];
+                $mark = $roster->get($id);
+                abort_unless($mark, 403, 'Student is outside the frozen scope.');
+                $this->valid(! array_key_exists($id, $changes), 'Duplicate marks row.');
+                abort_unless($mark->revision === (int) $row['expected_revision'], 409, 'Mark changed. Refresh.');
+                abort_unless($exam->status === 'Marks Entry' || $action === 'correct' || $mark->correction_authorized_by, 409, 'Processing permits only explicitly authorized corrections.');
+                $updates = $this->transition($mark, $actor, $assignment, $action, $row, $config, $reason, $time, $index);
+                $changes[$id] = $updates;
             }
-            if (! $changes && (! $batch || $batch->status === 'Draft')) {
+            $changes = array_filter($changes);
+            if (! $changes) {
                 return;
             }
-            $batch ??= MarksBatch::forceCreate(['exam_subject_id' => $subject->id, 'exam_class_id' => $class->id, 'class_id' => $class->class_id, 'section_label' => $sectionLabel, 'status' => 'Pending', 'draft_revision' => 1, 'last_submission_no' => 0]);
-            foreach ($changes as $id => [$entry,$values]) {
-                if ($entry) {
-                    $entry->forceFill($values + ['last_modified_by' => $actor->id, 'revision' => $entry->revision + 1])->save();
-                } else {
-                    MarksEntry::forceCreate($values + ['batch_id' => $batch->id, 'participant_subject_id' => $id, 'exam_subject_id' => $subject->id, 'class_id' => $class->class_id, 'section_label' => $sectionLabel, 'created_by' => $actor->id, 'created_assignment_id' => $assignment?->id, 'last_modified_by' => $actor->id, 'revision' => 1]);
+            $runs = $class->resultRuns()->whereIn('status', ['Running', 'Complete', 'Failed'])->orderBy('id')->lockForUpdate()->get();
+            abort_if($runs->isNotEmpty() && $action !== 'correct', 409, 'Only controlled correction can invalidate class output.');
+            abort_if($runs->contains('status', 'Running'), 409, 'Processing in progress.');
+            $runs = $runs->where('status', 'Complete');
+            $correlation = (string) Str::uuid();
+            foreach ($changes as $id => $updates) {
+                $mark = $roster->get($id);
+                $before = $mark->getAttributes() + ['source_revision' => $class->source_revision, 'exam_revision' => $exam->revision,
+                    'configuration_revision' => $class->configuration_revision, 'roster_revision' => $class->roster_revision];
+                $mark->forceFill($updates + ['revision' => $mark->revision + 1]);
+                $actionName = match ($action) {
+                    'save' => 'marks.draft_saved','submit' => 'marks.submitted','return' => 'marks.returned','verify' => 'marks.verified','correct' => 'marks.correction_authorized',
+                };
+                $receipt = $this->evidence($actor, $actionName, 'Mark', $mark->id, $correlation, $reason, $before, $mark->getAttributes() + ['source_revision' => $class->source_revision + 1]);
+                if ($action === 'correct' && $runs->isNotEmpty()) {
+                    foreach ($runs as $run) {
+                        $this->invalidate($run, $actor, $receipt, $correlation, $reason);
+                    }
+                    $runs = collect();
                 }
+                $mark->audit_id = $receipt->id;
+                $mark->save();
             }
-            $batch->forceFill(['status' => 'Draft', 'draft_revision' => $batch->draft_revision + 1])->save();
             $class->source_revision++;
             $class->save();
-            app(ExaminationMutation::class)->audit($actor, 'marks.draft_saved', 'MarksBatch', $batch->id, ['draft_revision' => $batch->draft_revision, 'changed_rows' => array_keys($changes)]);
         });
+    }
+
+    private function transition(Mark $mark, User $actor, ?TeacherAssignment $assignment, string $action, array $row, array $config, string $reason, $time, int $index): array
+    {
+        $allowed = match ($action) {
+            'save' => ['Pending', 'Draft', 'Returned'],
+            'submit' => ['Draft'],
+            'verify','return' => ['Submitted'],
+            'correct' => ['Verified'],
+        };
+        abort_unless(in_array($mark->status, $allowed, true), 409, 'Mark is locked or no longer eligible.');
+        $clearReview = ['reviewed_by' => null, 'reviewed_at' => null, 'review_reason' => null];
+        if ($action === 'save') {
+            $values = $this->values($row, $mark, $config, 'rows.'.$index);
+            if ($mark->only(array_keys($values)) == $values) {
+                return [];
+            }
+
+            return $values + $clearReview + ['status' => 'Draft', 'submitted_by' => null, 'submitted_at' => null,
+                'author_id' => $mark->author_id ?? $actor->id,
+                'original_assignment_id' => $mark->author_id ? $mark->original_assignment_id : $assignment?->id,
+                'last_editor_id' => $actor->id];
+        }
+        $this->valid(! array_diff(array_keys($row), ['mark_id', 'expected_revision']), 'Workflow actions cannot change scores.');
+        if (in_array($action, ['submit', 'verify'], true)) {
+            $values = $this->values([], $mark, $config);
+            foreach (['theory', 'practical'] as $part) {
+                $this->valid($config[$part]['max'] === null || $values[$part.'_mark'] !== null || $values[$part.'_absent'], 'Required components remain missing. Supply zero or explicit absence when appropriate.');
+            }
+        }
+        if ($action === 'submit') {
+            return ['status' => 'Submitted', 'submitted_by' => $actor->id, 'submitted_at' => $time];
+        }
+        $review = ['reviewed_by' => $actor->id, 'reviewed_at' => $time, 'review_reason' => $reason];
+
+        return $review + match ($action) {
+            'verify' => ['status' => 'Verified', 'correction_authorized_by' => null, 'correction_authorized_at' => null],
+            'return' => ['status' => 'Returned'],
+            'correct' => ['status' => 'Returned', 'correction_authorized_by' => $actor->id, 'correction_authorized_at' => $time],
+        };
+    }
+
+    private function evidence(User $actor, string $action, string $type, int $id, string $correlation, string $reason, array $before, array $after): AuditEvent
+    {
+        return AuditEvent::forceCreate(['actor_id' => $actor->id, 'actor_kind' => 'Staff', 'action' => $action, 'entity_type' => $type, 'entity_id' => $id,
+            'correlation_id' => $correlation, 'reason' => $reason !== '' ? $reason : null, 'before_data' => $before, 'after_data' => $after, 'occurred_at' => now()]);
+    }
+
+    private function invalidate(ResultRun $run, User $actor, AuditEvent $receipt, string $correlation, string $reason): void
+    {
+        $before = $run->only(['run_no', 'source_revision', 'status', 'rank_ready', 'verified_by', 'verified_source_revision', 'verified_at', 'processed_by', 'processed_at']);
+        $before['manifest_sha256'] = hash('sha256', ExactArithmetic::canonical($run->input_manifest));
+        $this->evidence($actor, 'results.invalidated', 'ResultRun', $run->id, $correlation, $reason, $before, ['status' => 'Invalidated', 'authorization_event_id' => $receipt->id]);
+        $run->forceFill(['status' => 'Invalidated', 'rank_ready' => false, 'verified_by' => null, 'verified_at' => null, 'verified_source_revision' => null, 'invalidation_event_id' => $receipt->id])->save();
     }
 
     public function valid(bool $valid, string $message, string $field = 'marks'): void

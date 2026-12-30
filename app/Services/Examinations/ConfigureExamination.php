@@ -46,18 +46,7 @@ class ConfigureExamination
         if ($exists(DB::table('exam_participants')->whereIn('exam_class_id', $ids))) {
             return false;
         }
-        $batches = DB::table('marks_batches')->whereIn('exam_class_id', $ids)->orderBy('id');
-        if ($locking) {
-            $batches->lockForUpdate();
-        }
-        $batches = $batches->get(['id', 'status', 'current_submission_id']);
-        if ($batches->contains(fn ($batch) => $batch->status !== 'Pending' || $batch->current_submission_id !== null)) {
-            return false;
-        }
-        if ($exists(DB::table('marks_entries')->whereIn('batch_id', $batches->pluck('id')->all()))) {
-            return false;
-        }
-        if ($exists(DB::table('marks_submissions')->whereIn('batch_id', $batches->pluck('id')->all()))) {
+        if ($exists(DB::table('marks')->whereIn('exam_class_id', $ids))) {
             return false;
         }
         if ($exists(DB::table('result_runs')->whereIn('exam_class_id', $ids))) {

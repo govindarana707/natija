@@ -37,13 +37,8 @@ class ExamSubject extends Model
         return $this->belongsTo(Subject::class);
     }
 
-    public function participantSubjects(): HasMany
+    public function marks(): HasMany
     {
-        return $this->hasMany(ParticipantSubject::class, 'exam_subject_id');
-    }
-
-    public function marksBatches(): HasMany
-    {
-        return $this->hasMany(MarksBatch::class, 'exam_subject_id');
+        return $this->hasMany(Mark::class, 'exam_subject_id');
     }
 }

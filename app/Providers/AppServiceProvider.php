@@ -10,7 +10,7 @@ use App\Models\Enrollment;
 use App\Models\ExamClass;
 use App\Models\Examination;
 use App\Models\ExamSubject;
-use App\Models\MarksBatch;
+use App\Models\Mark;
 use App\Models\ResultRun;
 use App\Models\SchoolClass;
 use App\Models\Student;
@@ -23,7 +23,7 @@ use App\Policies\AcademicSessionPolicy;
 use App\Policies\AcademicStructurePolicy;
 use App\Policies\EnrollmentPolicy;
 use App\Policies\ExaminationPolicy;
-use App\Policies\MarksBatchPolicy;
+use App\Policies\MarkPolicy;
 use App\Policies\ResultRunPolicy;
 use App\Policies\StudentPolicy;
 use App\Policies\TeacherAssignmentPolicy;
@@ -55,7 +55,7 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         Gate::policy(ResultRun::class, ResultRunPolicy::class);
-        Gate::policy(MarksBatch::class, MarksBatchPolicy::class);
+        Gate::policy(Mark::class, MarkPolicy::class);
         Gate::policy(User::class, UserPolicy::class);
         foreach ([Examination::class, ExamClass::class, ExamSubject::class] as $resource) {
             Gate::policy($resource, ExaminationPolicy::class);

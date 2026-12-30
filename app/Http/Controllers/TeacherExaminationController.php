@@ -46,9 +46,9 @@ class TeacherExaminationController extends Controller
         Gate::authorize('viewAssigned', $subject);
         abort_unless($scope->class_id === $subject->class_id && $scope->subject_id === $subject->subject_id, 403);
         abort_unless($subject->examClass->roster_confirmed_at !== null, 409, 'Examination roster is not finalized.');
-        $students = DB::table('participant_subjects as ps')->join('exam_participants as p', 'p.id', '=', 'ps.participant_id')
+        $students = DB::table('marks as ps')->join('exam_participants as p', 'p.id', '=', 'ps.participant_id')
             ->whereExists(TeacherAssignment::currentFor($request->user())->whereKey($scope->id)->where('class_id', $scope->class_id)->where('section_label', $scope->section_label)->where('subject_id', $scope->subject_id)->selectRaw('1')->toBase())
-            ->where('ps.exam_subject_id', $subject->id)->where('ps.section_label', $scope->section_label)->where('ps.is_applicable', 1)->where('p.roster_status', 'Included')
+            ->where('ps.exam_subject_id', $subject->id)->where('ps.section_label', $scope->section_label)->where('p.roster_status', 'Included')
             ->selectRaw("JSON_UNQUOTE(JSON_EXTRACT(p.identity_snapshot,'$.student_code')) AS student_code, JSON_UNQUOTE(JSON_EXTRACT(p.identity_snapshot,'$.full_name')) AS full_name")
             ->addSelect(['p.roll_snapshot', 'p.symbol'])->orderBy('p.roll_snapshot')->orderBy('p.student_id')->paginate(25);
         abort_if($students->currentPage() > $students->lastPage(), 404);

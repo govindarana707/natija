@@ -6,10 +6,10 @@ use App\Authorization\AcademicRecordReads;
 use App\Authorization\MarksAccess;
 use App\Models\AcademicSession;
 use App\Models\ExamSubject;
-use App\Models\MarksBatch;
+use App\Models\Mark;
 use App\Models\User;
 
-class MarksBatchPolicy
+class MarkPolicy
 {
     public function review(User $actor): bool
     {
@@ -21,8 +21,8 @@ class MarksBatchPolicy
         return MarksAccess::allowed($actor, $subject, $sectionLabel);
     }
 
-    public function view(User $actor, MarksBatch $batch): bool
+    public function view(User $actor, Mark $mark): bool
     {
-        return $this->enter($actor, $batch->examSubject, $batch->section_label);
+        return $this->enter($actor, $mark->examSubject, $mark->section_label);
     }
 }

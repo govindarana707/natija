@@ -18,8 +18,8 @@ class SubjectResult extends Model
         return [
             'student_result_id' => 'integer',
             'participant_id' => 'integer',
-            'participant_subject_id' => 'integer',
-            'submitted_mark_id' => 'integer',
+            'mark_id' => 'integer',
+            'mark_revision' => 'integer',
             'threshold_band_id' => 'integer',
             'subject_obtained' => 'decimal:2',
             'subject_max' => 'decimal:2',
@@ -41,14 +41,9 @@ class SubjectResult extends Model
         return $this->belongsTo(ExamParticipant::class, 'participant_id');
     }
 
-    public function participantSubject(): BelongsTo
+    public function mark(): BelongsTo
     {
-        return $this->belongsTo(ParticipantSubject::class, 'participant_subject_id');
-    }
-
-    public function submittedMark(): BelongsTo
-    {
-        return $this->belongsTo(SubmittedMark::class, 'submitted_mark_id');
+        return $this->belongsTo(Mark::class, 'mark_id');
     }
 
     public function thresholdBand(): BelongsTo

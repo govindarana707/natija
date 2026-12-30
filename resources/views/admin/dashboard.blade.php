@@ -36,7 +36,7 @@
                                 <td>{{ $examination['type'] }}</td>
                                 <td>
                                     @if($examination['progress'])<span class="small text-secondary">{{ $examination['progress'] }}</span>
-                                    @else<x-admin.marks-progress :completed="$examination['verified']" :total="$examination['total']" :percentage="$examination['percent']" :examination="$examination['name']" unit="batches verified" /><span class="small">{{ $examination['submitted'] }}/{{ $examination['total'] }} submitted; {{ $examination['verified'] }}/{{ $examination['total'] }} verified</span>@endif
+                                    @else<x-admin.marks-progress :completed="$examination['verified']" :total="$examination['total']" :percentage="$examination['percent']" :examination="$examination['name']" unit="subject sections verified" /><span class="small">{{ $examination['submitted'] }}/{{ $examination['total'] }} submitted; {{ $examination['verified'] }}/{{ $examination['total'] }} verified</span>@endif
                                 </td>
                                 <td class="text-center">{{ $examination['status'] }}@if($examination['status']!==$examination['lifecycle'])<span class="d-block small text-secondary">{{ $examination['lifecycle'] }}</span>@endif<span class="d-block small text-secondary">{{ $examination['marksStatus'] }} · {{ $examination['publicationStatus'] }}</span></td>
                             </tr>

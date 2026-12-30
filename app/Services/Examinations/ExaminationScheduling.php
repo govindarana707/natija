@@ -31,7 +31,7 @@ class ExaminationScheduling
     {
         $class = $subject->examClass;
         if ($class->roster_confirmed_at) {
-            return DB::table('participant_subjects as ps')->join('exam_participants as p', 'p.id', '=', 'ps.participant_id')->where('ps.exam_subject_id', $subject->id)->where('ps.is_applicable', 1)->where('p.roster_status', 'Included')->orderBy('p.student_id')->lockForUpdate()->pluck('p.student_id')->all();
+            return DB::table('marks as ps')->join('exam_participants as p', 'p.id', '=', 'ps.participant_id')->where('ps.exam_subject_id', $subject->id)->where('p.roster_status', 'Included')->orderBy('p.student_id')->lockForUpdate()->pluck('p.student_id')->all();
         }
         $roster = app(ExaminationRoster::class);
         $entries = $roster->candidates($class, true);
@@ -90,7 +90,7 @@ class ExaminationScheduling
             abort_unless($exam->status === 'Draft', 409, 'Scheduling changes require Draft.');
             $class = $exam->examClasses()->whereKey($classId)->lockForUpdate()->firstOrFail();
             $this->configurationComplete($exam);
-            abort_if(DB::table('marks_batches')->where('exam_class_id', $class->id)->lockForUpdate()->exists() || DB::table('result_runs')->where('exam_class_id', $class->id)->lockForUpdate()->exists(), 409, 'Marks/result readiness is unavailable for historical rescheduling.');
+            abort_if(DB::table('marks')->where('exam_class_id', $class->id)->where('status', '<>', 'Pending')->lockForUpdate()->exists() || DB::table('result_runs')->where('exam_class_id', $class->id)->lockForUpdate()->exists(), 409, 'Marks/result readiness is unavailable for historical rescheduling.');
             $subject = $class->examSubjects()->whereKey($data['exam_subject_id'])->lockForUpdate()->firstOrFail();
             $start = CarbonImmutable::createFromFormat('!Y-m-d\TH:i:s', $data['starts_at'], 'Asia/Kathmandu');
             $end = CarbonImmutable::createFromFormat('!Y-m-d\TH:i:s', $data['ends_at'], 'Asia/Kathmandu');

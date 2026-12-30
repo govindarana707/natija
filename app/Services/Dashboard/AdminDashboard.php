@@ -7,7 +7,6 @@ use App\Models\AcademicSession;
 use App\Models\AuditEvent;
 use App\Models\ExamClass;
 use App\Models\Examination;
-use App\Models\MarksBatch;
 use App\Models\SchoolProfile;
 use App\Models\Student;
 use App\Models\Subject;
@@ -41,11 +40,16 @@ class AdminDashboard
             'currentPublication.resultRun:id,exam_class_id,status,rank_ready,verified_at,verified_by,verified_source_revision,source_revision',
         ])->withCount(['examSubjects', 'examSubjects as scheduled_subjects_count' => fn ($q) => $q->whereNotNull('starts_at'), 'participants as included_count' => fn ($q) => $q->where('roster_status', 'Included'), 'participants as unsymbolized_count' => fn ($q) => $q->where('roster_status', 'Included')->whereNull('symbol'), 'resultRuns', 'publications'])->orderByDesc('exam_id')->orderBy('id')->paginate(15);
         $ids = $classes->pluck('id');
-        // Required subject/cohort scopes come from frozen Included applicability, not created batch rows.
-        $required = DB::table('participant_subjects as ps')->join('exam_participants as p', 'p.id', '=', 'ps.participant_id')->whereIn('ps.exam_class_id', $ids)->where('ps.is_applicable', 1)->where('p.roster_status', 'Included')->selectRaw('ps.exam_class_id, ps.exam_subject_id, ps.section_label, COUNT(*) AS students')->groupBy('ps.exam_class_id', 'ps.exam_subject_id', 'ps.section_label')->get()->groupBy('exam_class_id');
-        $batches = MarksBatch::whereIn('exam_class_id', $ids)->with(['currentSubmission' => fn ($q) => $q->withCount('marks')])->withCount('entries')->get()->keyBy(fn ($b) => $b->exam_subject_id.':'.$b->section_label);
-        $runs = DB::table('result_runs')->whereIn('exam_class_id', $ids)->whereRaw('run_no=(SELECT MAX(latest.run_no) FROM result_runs latest WHERE latest.exam_class_id=result_runs.exam_class_id)')->orderByDesc('run_no')->get(['id', 'exam_class_id', 'status', 'verified_at', 'verified_source_revision', 'source_revision', 'configuration_revision', 'roster_revision', 'rank_ready', 'grading_policy_id'])->groupBy('exam_class_id');
+        // One subject and section counts as ready only when all Included rows are ready.
+        $required = DB::table('marks as m')->join('exam_participants as p', 'p.id', '=', 'm.participant_id')
+            ->whereIn('m.exam_class_id', $ids)->where('p.roster_status', 'Included')
+            ->selectRaw("m.exam_class_id,m.exam_subject_id,m.section_label,COUNT(*) AS students,
+             SUM(m.status IN ('Submitted','Verified')) AS submitted,
+             SUM(m.status='Verified' AND m.reviewed_by IS NOT NULL AND m.reviewed_at IS NOT NULL) AS verified,
+             SUM(m.status='Draft') AS draft, SUM(m.status='Returned') AS returned")
+            ->groupBy('m.exam_class_id', 'm.exam_subject_id', 'm.section_label')->get()->groupBy('exam_class_id');
         $scheduled = DB::table('exam_subjects')->whereNotNull('starts_at')->whereIn('id', $required->flatten(1)->pluck('exam_subject_id')->unique())->pluck('id');
+        $runs = DB::table('result_runs')->whereIn('exam_class_id', $ids)->where('status', '<>', 'Invalidated')->whereRaw("run_no=(SELECT MAX(latest.run_no) FROM result_runs latest WHERE latest.exam_class_id=result_runs.exam_class_id AND latest.status<>'Invalidated')")->orderByDesc('run_no')->get(['id', 'exam_class_id', 'status', 'verified_at', 'verified_source_revision', 'source_revision', 'configuration_revision', 'roster_revision', 'rank_ready', 'grading_policy_id'])->groupBy('exam_class_id');
         $rows = [];
         $pending = [];
         foreach ($classes as $c) {
@@ -59,28 +63,16 @@ class AdminDashboard
             $returned = 0;
             $draft = 0;
             foreach ($scopes as $scope) {
-                $b = $batches->get($scope->exam_subject_id.':'.$scope->section_label);
-                $h = $b?->currentSubmission;
-                $complete = $b && $h && $h->batch_id === $b->id && $h->draft_revision === $b->draft_revision && $h->submission_no === $b->last_submission_no && $h->marks_count === (int) $scope->students && $b->entries_count === (int) $scope->students;
-                if ($complete && in_array($b->status, ['Submitted', 'Verified'], true) && $h->status === $b->status) {
-                    // Verified batches are also submitted; the separate counter identifies outstanding review.
-                    $submitted++;
-                    if ($b->status === 'Verified' && $h->reviewed_by && $h->reviewed_at) {
-                        $verified++;
-                    }
-                }
-                if ($b?->status === 'Draft') {
-                    $draft++;
-                }
-                if ($b?->status === 'Returned') {
-                    $returned++;
-                }
+                $submitted += (int) ($scope->submitted == $scope->students);
+                $verified += (int) ($scope->verified == $scope->students);
+                $returned += (int) ($scope->returned > 0);
+                $draft += (int) ($scope->draft > 0);
             }
             $pub = $c->currentPublication;
             $pubRun = $pub?->resultRun;
             $published = $pub && $pub->exam_class_id === $c->id && $pubRun && $pubRun->exam_class_id === $c->id && $pubRun->status === 'Complete' && $pubRun->rank_ready && $pubRun->verified_at && $pubRun->verified_by && $pubRun->verified_source_revision === $pubRun->source_revision;
             $incomplete = ! $c->exam_subjects_count;
-            $progress = $incomplete ? 'Subjects not configured' : (! $c->roster_confirmed_at ? 'Roster not finalized' : ($total === 0 ? 'No eligible batches' : null));
+            $progress = $incomplete ? 'Subjects not configured' : (! $c->roster_confirmed_at ? 'Roster not finalized' : ($total === 0 ? 'No eligible marks' : null));
             $status = $blocked ? 'Recovery approval required' : ($published ? 'Published' : $exam->status);
             $rows[] = ['name' => $exam->name, 'class' => $c->schoolClass->name, 'type' => $exam->type_code, 'status' => $status, 'lifecycle' => $exam->status, 'marksStatus' => $progress ?? ($verified === $total ? 'Verified' : ($returned ? 'Returned' : ($submitted > $verified ? 'Awaiting verification' : ($draft ? 'Draft' : 'Pending')))), 'publicationStatus' => $published ? 'Published' : 'Not published', 'progress' => $progress, 'total' => $total, 'submitted' => $submitted, 'verified' => $verified, 'percent' => $total ? (int) floor(100 * $verified / $total) : null, 'url' => route('admin.examinations.show', $exam)];
             if ($blocked) {
@@ -98,7 +90,8 @@ class AdminDashboard
                 } elseif ($c->roster_confirmed_at) {
                     if ($c->unsymbolized_count) {
                         $add('Allocate missing symbols', $workflow);
-                    }if ($scopes->pluck('exam_subject_id')->unique()->diff($scheduled)->isNotEmpty()) {
+                    }
+                    if ($scopes->pluck('exam_subject_id')->unique()->diff($scheduled)->isNotEmpty()) {
                         $add('Complete examination schedules', $workflow);
                     }
                 }
@@ -135,7 +128,7 @@ class AdminDashboard
             }
         }
         $activities = AuditEvent::whereIn('action', array_keys(self::ACTIVITIES))->with('actor:id,name')->orderByDesc('occurred_at')->orderByDesc('id')->limit(5)->get(['id', 'actor_id', 'action', 'occurred_at'])->map(fn ($e) => ['description' => self::ACTIVITIES[$e->action], 'actor' => $e->actor?->name ?? 'System', 'time' => $e->occurred_at->setTimezone('Asia/Kathmandu')->format('Y-m-d H:i').' NPT'])->all();
-        $message = ! $session ? 'No Active academic session is configured.' : ($stats[3]['value'] === 0 ? 'No examinations are configured for the Active session.' : (collect($rows)->contains('status', 'Recovery approval required') ? 'Examination preparation is blocked pending approved recovery.' : (isset($rows[0]) ? $rows[0]['name'].' — '.$rows[0]['class'].': '.$rows[0]['lifecycle'].'. '.($rows[0]['progress'] ?? $rows[0]['verified'].'/'.$rows[0]['total'].' required batches verified.') : 'No examination records on this page.')));
+        $message = ! $session ? 'No Active academic session is configured.' : ($stats[3]['value'] === 0 ? 'No examinations are configured for the Active session.' : (collect($rows)->contains('status', 'Recovery approval required') ? 'Examination preparation is blocked pending approved recovery.' : (isset($rows[0]) ? $rows[0]['name'].' — '.$rows[0]['class'].': '.$rows[0]['lifecycle'].'. '.($rows[0]['progress'] ?? $rows[0]['verified'].'/'.$rows[0]['total'].' required scopes verified.') : 'No examination records on this page.')));
 
         return ['showMarksAction' => collect($pending)->contains(fn ($t) => str_starts_with($t['url'], route('admin.marks-entry'))), 'showResultsAction' => collect($pending)->contains(fn ($t) => str_starts_with($t['url'], route('admin.results'))), 'hidePreviewNotice' => true, 'preview' => ['school' => SchoolProfile::whereKey(1)->value('name') ?? 'School profile not configured', 'year' => $session?->label ?? 'Not configured'], 'statistics' => $stats, 'examinations' => $rows, 'pendingWork' => array_slice($pending, 0, 10), 'activities' => $activities, 'statusMessage' => $message, 'pagination' => $classes];
     }

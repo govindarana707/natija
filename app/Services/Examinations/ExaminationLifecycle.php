@@ -59,11 +59,11 @@ class ExaminationLifecycle
                 foreach ($included as $participant) {
                     $this->valid($participant->symbol !== null && $exam->symbol_year_locked_at !== null, 'Every Included participant requires a current symbol and locked BS year.');
                     foreach ($subjects->where('requirement_kind', 'Compulsory') as $subject) {
-                        $this->valid($participant->participantSubjects()->where('exam_subject_id', $subject->id)->where('is_applicable', true)->exists(), 'Compulsory applicability is incomplete.');
+                        $this->valid($participant->marks()->where('exam_subject_id', $subject->id)->exists(), 'Compulsory applicability is incomplete.');
                     }
                 }
                 foreach ($subjects as $subject) {
-                    $applicable = DB::table('participant_subjects as ps')->join('exam_participants as p', 'p.id', '=', 'ps.participant_id')->where('ps.exam_subject_id', $subject->id)->where('ps.is_applicable', 1)->where('p.roster_status', 'Included')->exists();
+                    $applicable = DB::table('marks as ps')->join('exam_participants as p', 'p.id', '=', 'ps.participant_id')->where('ps.exam_subject_id', $subject->id)->where('p.roster_status', 'Included')->exists();
                     if (! $applicable) {
                         continue;
                     }

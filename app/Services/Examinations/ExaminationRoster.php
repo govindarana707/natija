@@ -6,7 +6,7 @@ use App\Models\AuditEvent;
 use App\Models\Enrollment;
 use App\Models\ExamClass;
 use App\Models\ExamParticipant;
-use App\Models\ParticipantSubject;
+use App\Models\Mark;
 use App\Support\SectionLabel;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
@@ -65,7 +65,7 @@ class ExaminationRoster
             abort_unless($exam->status === 'Draft', 409, 'Roster changes require Draft.');
             $class = $exam->examClasses()->whereKey($classId)->lockForUpdate()->firstOrFail();
             abort_unless($class->roster_confirmed_at === null && $class->roster_revision === (int) $data['roster_revision'], 409, 'Roster is finalized or stale.');
-            abort_if(DB::table('marks_batches')->where('exam_class_id', $class->id)->lockForUpdate()->exists() || DB::table('result_runs')->where('exam_class_id', $class->id)->lockForUpdate()->exists(), 409, 'Historical marks/results prevent roster changes.');
+            abort_if(DB::table('marks')->where('exam_class_id', $class->id)->where('status', '<>', 'Pending')->lockForUpdate()->exists() || DB::table('result_runs')->where('exam_class_id', $class->id)->lockForUpdate()->exists(), 409, 'Historical marks/results prevent roster changes.');
             $rows = $this->candidates($class, true);
             $participants = $class->participants()->orderBy('id')->lockForUpdate()->get();
             if ($data['action'] === 'prepare') {
@@ -91,9 +91,9 @@ class ExaminationRoster
                     $this->valid($entry && $entry->student_id === $participant->student_id && $entry->section_label === $participant->section_label, 'Historical roster scope mismatch.');
                     if ($participant->roster_status === 'Included') {
                         $applicable = $this->applicable($class);
-                        $this->valid(! $participant->participantSubjects()->exists(), 'Unexpected pre-finalization applicability history.');
+                        $this->valid(! $participant->marks()->exists(), 'Unexpected pre-finalization applicability history.');
                         foreach (array_keys($applicable) as $subject) {
-                            ParticipantSubject::forceCreate(['participant_id' => $participant->id, 'exam_class_id' => $class->id, 'class_id' => $class->class_id, 'section_label' => $participant->section_label, 'exam_subject_id' => $subject, 'is_applicable' => true]);
+                            Mark::forceCreate(['participant_id' => $participant->id, 'exam_class_id' => $class->id, 'class_id' => $class->class_id, 'section_label' => $participant->section_label, 'exam_subject_id' => $subject]);
                         }
                     }
                     $participant->forceFill($this->snapshot($entry, $class) + ['roster_revision' => $class->roster_revision + 1])->save();

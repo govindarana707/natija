@@ -76,8 +76,8 @@ class TeacherAssignment extends Model
         return $this->belongsTo(User::class, 'assigned_by');
     }
 
-    public function createdMarksEntries(): HasMany
+    public function authoredMarks(): HasMany
     {
-        return $this->hasMany(MarksEntry::class, 'created_assignment_id');
+        return $this->hasMany(Mark::class, 'original_assignment_id');
     }
 }

@@ -6,12 +6,10 @@ use App\Authorization\MarksAccess;
 use App\Http\Requests\SaveMarksRequest;
 use App\Models\AcademicSession;
 use App\Models\Examination;
-use App\Models\MarksBatch;
+use App\Models\Mark;
 use App\Models\SchoolClass;
 use App\Models\SchoolProfile;
 use App\Services\Marks\MarksEntryService;
-use App\Services\Marks\MarksReviewService;
-use App\Services\Marks\MarksSubmissionService;
 use App\Support\SectionLabel;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -42,7 +40,7 @@ class MarksEntryController extends Controller
         }
         $subjectOptions = (clone $options)->with('examClass.examination:id,code,name')->orderBy('code_snapshot')->limit(500)->get();
         $subject = null;
-        $batch = null;
+        $states = collect();
         $rows = null;
         $scope = null;
         $total = 0;
@@ -58,20 +56,14 @@ class MarksEntryController extends Controller
         $sectionLabel = SectionLabel::normalize($filters['section_label'] ?? '');
         if ($subject && ($sectionLabel !== '' || $subject->schoolClass->section_mode === 'Sectionless')) {
             abort_unless($sectionOptions->contains($sectionLabel), 403);
-            Gate::authorize('enter', [MarksBatch::class, $subject, $sectionLabel]);
+            Gate::authorize('enter', [Mark::class, $subject, $sectionLabel]);
             $class = $subject->examClass;
             $exam = $class->examination;
             abort_unless((! ($filters['exam_id'] ?? null) || $exam->id === (int) $filters['exam_id']) && (! ($filters['class_id'] ?? null) || $class->class_id === (int) $filters['class_id']), 403);
-            $batch = MarksBatch::where('exam_subject_id', $subject->id)->where('section_label', $sectionLabel)->first();
             $query = MarksAccess::roster($actor, $subject, $sectionLabel);
             $total = (clone $query)->count();
-            $valueSource = 'me';
-            if ($batch?->current_submission_id && in_array($batch->status, ['Submitted', 'Verified'], true)) {
-                $query->leftJoin('submitted_marks as sm', fn ($j) => $j->on('sm.participant_subject_id', '=', 'ps.id')->where('sm.submission_id', $batch->current_submission_id))
-                    ->select(['ps.id as participant_subject_id', 'p.roll_snapshot', 'me.id as entry_id', 'me.revision as entry_revision', 'sm.theory_mark', 'sm.practical_mark', 'sm.theory_absent', 'sm.practical_absent'])
-                    ->selectRaw("JSON_UNQUOTE(JSON_EXTRACT(p.identity_snapshot,'$.student_code')) AS student_code, JSON_UNQUOTE(JSON_EXTRACT(p.identity_snapshot,'$.full_name')) AS full_name");
-                $valueSource = 'sm';
-            }
+            $valueSource = 'ps';
+            $states = (clone $query)->select('ps.status')->selectRaw('COUNT(*) as amount')->groupBy('ps.status')->pluck('amount', 'status');
             $progress = clone $query;
             foreach (['theory', 'practical'] as $component) {
                 if ($subject->{$component.'_max'} !== null) {
@@ -81,29 +73,28 @@ class MarksEntryController extends Controller
             $complete = $progress->count();
             $rows = $query->orderByRaw('p.roll_snapshot IS NULL')->orderByRaw('CAST(p.roll_snapshot AS UNSIGNED)')->orderBy('p.student_id')->paginate(25)->appends($filters);
             abort_if($rows->currentPage() > $rows->lastPage(), 404);
-            $scope = ['exam_id' => $exam->id, 'class_id' => $class->class_id, 'section_label' => $sectionLabel, 'exam_subject_id' => $subject->id, 'expected_exam_revision' => $exam->revision, 'configuration_revision' => $class->configuration_revision, 'roster_revision' => $class->roster_revision, 'batch_revision' => $batch?->draft_revision ?? 0];
-            $reviewable = ! $teacher && $batch?->status === 'Submitted' && $exam->status === 'Marks Entry' && ! $class->resultRuns()->exists() && ! $class->publications()->exists();
-            $editable = $exam->status === 'Marks Entry' && $exam->configuration_locked_at !== null && $class->roster_confirmed_at !== null && (! $batch || in_array($batch->status, ['Pending', 'Draft', 'Returned'], true)) && ! $class->resultRuns()->exists() && ! $class->publications()->exists();
+            $scope = ['exam_id' => $exam->id, 'class_id' => $class->class_id, 'section_label' => $sectionLabel, 'exam_subject_id' => $subject->id, 'expected_exam_revision' => $exam->revision, 'configuration_revision' => $class->configuration_revision, 'roster_revision' => $class->roster_revision, 'source_revision' => $class->source_revision];
+            $open = in_array($exam->status, ['Marks Entry', 'Processing'], true) && $exam->configuration_locked_at && $class->roster_confirmed_at && ! $class->publications()->exists() && ! $class->current_publication_id;
+            $reviewable = ! $teacher && $open;
+            $editable = $open && (clone $query)->whereIn('ps.status', ['Pending', 'Draft', 'Returned'])->when($exam->status === 'Processing', fn ($q) => $q->whereNotNull('ps.correction_authorized_by'))->exists();
         }
 
-        return view($teacher ? 'teacher.marks-entry' : 'admin.marks-entry', compact('filters', 'teacher', 'examOptions', 'offeringOptions', 'subjectOptions', 'sectionOptions', 'sectionLabel', 'subject', 'batch', 'rows', 'scope', 'total', 'complete', 'editable', 'reviewable') + ['preview' => ['school' => SchoolProfile::find(1)?->name ?? 'NATIJA', 'year' => AcademicSession::where('status', 'Active')->value('label') ?? 'Not set']]);
+        return view($teacher ? 'teacher.marks-entry' : 'admin.marks-entry', compact('filters', 'teacher', 'examOptions', 'offeringOptions', 'subjectOptions', 'sectionOptions', 'sectionLabel', 'subject', 'states', 'rows', 'scope', 'total', 'complete', 'editable', 'reviewable') + ['preview' => ['school' => SchoolProfile::find(1)?->name ?? 'NATIJA', 'year' => AcademicSession::where('status', 'Active')->value('label') ?? 'Not set']]);
     }
 
-    public function save(SaveMarksRequest $request, MarksEntryService $service, MarksSubmissionService $submissions, MarksReviewService $reviews)
+    public function save(SaveMarksRequest $request, MarksEntryService $service)
     {
         $this->guard($request);
         $data = $request->validated();
-        if (in_array($data['action'], ['verify', 'return'], true)) {
-            Gate::authorize('review', MarksBatch::class);
-            $reviews->review($request->user()->id, $request->session()->get('staff_auth_version'), $data);
-        } elseif ($data['action'] === 'submit') {
-            $submissions->submit($request->user()->id, $request->session()->get('staff_auth_version'), $data);
-        } else {
-            $service->save($request->user()->id, $request->session()->get('staff_auth_version'), $data);
-        }
+        $service->save($request->user()->id, $request->session()->get('staff_auth_version'), $data);
+        $message = match ($data['action']) {
+            'submit' => 'Selected marks submitted and locked.',
+            'verify' => 'Selected marks verified.',
+            'return' => 'Selected marks returned for editing and fresh submission.',
+            'correct' => 'Correction authorized. Class results require fresh processing and verification.',
+            default => 'Draft saved. Blank, zero and absence are distinct.',
+        };
 
-        return redirect()->route($request->user()->role === 'Admin' ? 'admin.marks-entry' : 'teacher.marks-entry', array_intersect_key($data, array_flip(['exam_id', 'class_id', 'section_label', 'exam_subject_id'])))->with('marksSaved', match ($data['action']) {
-            'submit' => 'Marks submitted and locked. Immutable submission history is preserved.', 'verify' => 'Submission verified against its immutable snapshot.', 'return' => 'Submission returned for authorized correction and resubmission.', default => 'Draft request completed. Saved values remain separate from missing marks and explicit absence.'
-        });
+        return redirect()->route($request->user()->role === 'Admin' ? 'admin.marks-entry' : 'teacher.marks-entry', array_intersect_key($data, array_flip(['exam_id', 'class_id', 'section_label', 'exam_subject_id'])))->with('marksSaved', $message);
     }
 }

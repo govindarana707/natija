@@ -65,9 +65,9 @@ class ExamParticipant extends Model
         return $this->belongsTo(User::class, 'allocated_by');
     }
 
-    public function participantSubjects(): HasMany
+    public function marks(): HasMany
     {
-        return $this->hasMany(ParticipantSubject::class, 'participant_id');
+        return $this->hasMany(Mark::class, 'participant_id');
     }
 
     public function studentResults(): HasMany

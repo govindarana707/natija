@@ -25,7 +25,7 @@ class DatabaseFoundationIntegrationTest extends AcademicDatabaseTestCase
         $this->assertSame($count, DB::table('migrations')->count());
         $this->assertSame(1, DB::table('migrations')->distinct()->count('batch'));
         $initial = $this->fingerprint();
-        $this->assertSame(38, count($this->ownedTableNames()));
+        $this->assertSame(34, count($this->ownedTableNames()));
         $this->assertSame(0, Artisan::call('migrate:rollback', ['--database' => 'academic_testing', '--step' => $count, '--force' => true]), Artisan::output());
         $this->assertSame(['migrations'], $this->ownedTableNames());
         $this->assertSame(0, DB::table('migrations')->count());

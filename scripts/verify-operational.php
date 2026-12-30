@@ -12,12 +12,12 @@ if (! $app->environment('local') || $db->getDriverName() !== 'mysql' || $db->get
     throw new RuntimeException('Local natija database required.');
 }
 $tables = $db->getSchemaBuilder()->getTableListing('natija', false);
-$retired = array_intersect($tables, ['sections', 'class_offerings', 'cohorts', 'subject_offerings', 'progression_policies', 'class_progression_rules', 'roll_allocations', 'enrollment_subject_choices', 'exam_types', 'exam_schedules', 'participant_symbols']);
-if (count($tables) !== 38 || $retired) {
-    throw new RuntimeException('DS06 inventory mismatch.');
+$retired = array_intersect($tables, ['sections', 'class_offerings', 'cohorts', 'subject_offerings', 'progression_policies', 'class_progression_rules', 'roll_allocations', 'enrollment_subject_choices', 'exam_types', 'exam_schedules', 'participant_symbols', 'participant_subjects', 'marks_batches', 'marks_entries', 'marks_submissions', 'submitted_marks']);
+if (count($tables) !== 34 || $retired) {
+    throw new RuntimeException('DS07 inventory mismatch.');
 }
 
 if (! User::where('role', 'Admin')->where('status', 'Active')->exists()) {
     throw new RuntimeException('An Active Admin is required.');
 }
-echo json_encode(['business_tables' => 30, 'physical_tables' => 38, 'retired_academic_tables_absent' => true, 'foreign_keys' => (int) $db->selectOne('SELECT COUNT(*) n FROM information_schema.referential_constraints WHERE CONSTRAINT_SCHEMA=DATABASE()')->n], JSON_PRETTY_PRINT),PHP_EOL;
+echo json_encode(['business_tables' => 26, 'physical_tables' => 34, 'retired_academic_tables_absent' => true, 'foreign_keys' => (int) $db->selectOne('SELECT COUNT(*) n FROM information_schema.referential_constraints WHERE CONSTRAINT_SCHEMA=DATABASE()')->n], JSON_PRETTY_PRINT),PHP_EOL;

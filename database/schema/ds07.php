@@ -1,6 +1,6 @@
 <?php
 
-// DS06 clean development baseline: schema only; no operational records or credentials.
+// DS07 clean development baseline: schema only; no operational records or credentials.
 return [
     'tables' => [
         'academic_sessions' => <<<'SQL'
@@ -365,69 +365,70 @@ CREATE TABLE `jobs` (
   KEY `jobs_queue_index` (`queue`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
 SQL,
-        'marks_batches' => <<<'SQL'
-CREATE TABLE `marks_batches` (
-  `id` bigint unsigned NOT NULL AUTO_INCREMENT,
-  `exam_subject_id` bigint unsigned NOT NULL,
-  `exam_class_id` bigint unsigned NOT NULL,
-  `class_id` bigint unsigned NOT NULL,
-  `section_label` varchar(40) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL DEFAULT '',
-  `status` varchar(12) NOT NULL DEFAULT 'Pending',
-  `draft_revision` bigint unsigned NOT NULL DEFAULT '1',
-  `last_submission_no` bigint unsigned NOT NULL DEFAULT '0',
-  `current_submission_id` bigint unsigned DEFAULT NULL,
-  `created_at` datetime(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
-  `updated_at` datetime(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `uq_marks_batches_1` (`exam_subject_id`,`class_id`,`section_label`),
-  UNIQUE KEY `uq_marks_batches_2` (`id`,`exam_subject_id`,`class_id`,`section_label`),
-  KEY `marks_batches_exam_class_id_status_index` (`exam_class_id`,`status`),
-  CONSTRAINT `ck_marks_batches_revision` CHECK ((`draft_revision` >= 1)),
-  CONSTRAINT `ck_marks_batches_status` CHECK ((`status` in (_utf8mb4'Pending',_utf8mb4'Draft',_utf8mb4'Submitted',_utf8mb4'Returned',_utf8mb4'Verified'))),
-  CONSTRAINT `ck_marks_batches_section` CHECK (BINARY section_label=BINARY UPPER(TRIM(section_label)) AND NOT REGEXP_LIKE(section_label,'[[:cntrl:]]|  '))
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci
-SQL,
-        'marks_entries' => <<<'SQL'
-CREATE TABLE `marks_entries` (
-  `id` bigint unsigned NOT NULL AUTO_INCREMENT,
-  `batch_id` bigint unsigned NOT NULL,
-  `participant_subject_id` bigint unsigned NOT NULL,
-  `exam_subject_id` bigint unsigned NOT NULL,
-  `class_id` bigint unsigned NOT NULL,
-  `section_label` varchar(40) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL DEFAULT '',
-  `theory_mark` decimal(8,2) DEFAULT NULL,
-  `practical_mark` decimal(8,2) DEFAULT NULL,
-  `theory_absent` tinyint(1) NOT NULL DEFAULT '0',
-  `practical_absent` tinyint(1) NOT NULL DEFAULT '0',
-  `created_by` bigint unsigned NOT NULL,
-  `created_assignment_id` bigint unsigned DEFAULT NULL,
-  `last_modified_by` bigint unsigned NOT NULL,
-  `revision` bigint unsigned NOT NULL DEFAULT '1',
-  `created_at` datetime(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
-  `updated_at` datetime(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `uq_marks_entries_2` (`id`,`batch_id`),
-  UNIQUE KEY `uq_marks_entries_3` (`id`,`participant_subject_id`,`batch_id`),
-  UNIQUE KEY `uq_marks_entries_1` (`participant_subject_id`),
-  KEY `marks_entries_batch_id_index` (`batch_id`),
-  CONSTRAINT `ck_marks_entries_practical_absence` CHECK (((`practical_absent` = 0) or (`practical_mark` is null))),
-  CONSTRAINT `ck_marks_entries_practical_absent` CHECK ((`practical_absent` in (0,1))),
-  CONSTRAINT `ck_marks_entries_practical_nonnegative` CHECK (((`practical_mark` is null) or (`practical_mark` >= 0))),
-  CONSTRAINT `ck_marks_entries_revision` CHECK ((`revision` >= 1)),
-  CONSTRAINT `ck_marks_entries_theory_absence` CHECK (((`theory_absent` = 0) or (`theory_mark` is null))),
-  CONSTRAINT `ck_marks_entries_theory_absent` CHECK ((`theory_absent` in (0,1))),
-  CONSTRAINT `ck_marks_entries_theory_nonnegative` CHECK (((`theory_mark` is null) or (`theory_mark` >= 0))),
-  CONSTRAINT `ck_marks_entries_section` CHECK (BINARY section_label=BINARY UPPER(TRIM(section_label)) AND NOT REGEXP_LIKE(section_label,'[[:cntrl:]]|  '))
+        'marks' => <<<'SQL'
+CREATE TABLE marks (
+  id bigint unsigned NOT NULL AUTO_INCREMENT,
+  participant_id bigint unsigned NOT NULL,
+  exam_class_id bigint unsigned NOT NULL,
+  exam_subject_id bigint unsigned NOT NULL,
+  class_id bigint unsigned NOT NULL,
+  section_label varchar(40) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL DEFAULT '',
+  theory_mark decimal(8,2) NULL,
+  practical_mark decimal(8,2) NULL,
+  theory_absent tinyint unsigned NOT NULL DEFAULT 0,
+  practical_absent tinyint unsigned NOT NULL DEFAULT 0,
+  status varchar(12) COLLATE utf8mb4_0900_bin NOT NULL DEFAULT 'Pending',
+  revision bigint unsigned NOT NULL DEFAULT 1,
+  author_id bigint unsigned NULL,
+  original_assignment_id bigint unsigned NULL,
+  last_editor_id bigint unsigned NULL,
+  submitted_by bigint unsigned NULL,
+  submitted_at datetime(6) NULL,
+  reviewed_by bigint unsigned NULL,
+  reviewed_at datetime(6) NULL,
+  review_reason varchar(1000) NULL,
+  correction_authorized_by bigint unsigned NULL,
+  correction_authorized_at datetime(6) NULL,
+  audit_id bigint unsigned NULL,
+  created_at datetime(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+  updated_at datetime(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_marks_scope (participant_id,exam_subject_id),
+  UNIQUE KEY uq_marks_output (id,participant_id),
+  UNIQUE KEY uq_marks_event (audit_id),
+  KEY ix_marks_readiness (exam_class_id,status),
+  KEY ix_marks_review (exam_subject_id,status),
+  KEY ix_marks_section (exam_subject_id,section_label,id),
+  CONSTRAINT ck_marks_scores CHECK (
+    theory_absent IN (0,1) AND practical_absent IN (0,1)
+    AND (theory_mark IS NULL OR (theory_mark>=0 AND theory_absent=0))
+    AND (practical_mark IS NULL OR (practical_mark>=0 AND practical_absent=0))),
+  CONSTRAINT ck_marks_revision CHECK (revision>=1),
+  CONSTRAINT ck_marks_author CHECK (
+    (status='Pending' AND author_id IS NULL AND last_editor_id IS NULL AND original_assignment_id IS NULL
+      AND theory_mark IS NULL AND practical_mark IS NULL AND theory_absent=0 AND practical_absent=0 AND audit_id IS NULL)
+    OR (status IN ('Draft','Submitted','Returned','Verified') AND author_id IS NOT NULL AND last_editor_id IS NOT NULL AND audit_id IS NOT NULL)),
+  CONSTRAINT ck_marks_submission CHECK (
+    (status IN ('Pending','Draft') AND submitted_by IS NULL AND submitted_at IS NULL)
+    OR (status IN ('Submitted','Returned','Verified') AND submitted_by IS NOT NULL AND submitted_at IS NOT NULL)),
+  CONSTRAINT ck_marks_review CHECK (
+    (status IN ('Returned','Verified') AND reviewed_by IS NOT NULL AND reviewed_at IS NOT NULL
+      AND review_reason IS NOT NULL AND CHAR_LENGTH(TRIM(review_reason))>0)
+    OR (status IN ('Pending','Draft','Submitted') AND reviewed_by IS NULL AND reviewed_at IS NULL AND review_reason IS NULL)),
+  CONSTRAINT ck_marks_correction CHECK (
+    (correction_authorized_by IS NULL AND correction_authorized_at IS NULL)
+    OR (correction_authorized_by IS NOT NULL AND correction_authorized_at IS NOT NULL AND status IN ('Returned','Draft','Submitted')))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci
 SQL,
         'marks_imports' => <<<'SQL'
 CREATE TABLE `marks_imports` (
   `id` bigint unsigned NOT NULL AUTO_INCREMENT,
-  `batch_id` bigint unsigned NOT NULL,
+  exam_subject_id bigint unsigned NOT NULL,
+  section_label varchar(40) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL DEFAULT '',
   `requested_by` bigint unsigned NOT NULL,
   `request_key` char(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
   `template_version` varchar(40) NOT NULL,
-  `expected_draft_revision` bigint unsigned NOT NULL,
+  `expected_source_revision` bigint unsigned NOT NULL,
   `expected_configuration_revision` bigint unsigned NOT NULL,
   `expected_roster_revision` bigint unsigned NOT NULL,
   `metadata_snapshot` json NOT NULL,
@@ -449,7 +450,7 @@ CREATE TABLE `marks_imports` (
   `updated_at` datetime(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
   PRIMARY KEY (`id`),
   UNIQUE KEY `uq_marks_imports_1` (`requested_by`,`request_key`),
-  KEY `marks_imports_batch_id_status_index` (`batch_id`,`status`),
+  KEY `ix_import_subject_status` (`exam_subject_id`,`status`),
   KEY `marks_imports_file_checksum_index` (`file_checksum`),
   KEY `marks_imports_delete_after_index` (`delete_after`),
   CONSTRAINT `ck_marks_imports_applied` CHECK ((((`status` = _utf8mb4'Applied') and (`applied_at` is not null) and (`cancelled_at` is null)) or ((`status` <> _utf8mb4'Applied') and (`applied_at` is null)))),
@@ -458,54 +459,7 @@ CREATE TABLE `marks_imports` (
   CONSTRAINT `ck_marks_imports_cleanup` CHECK (((`delete_after` <= (`created_at` + interval 24 hour)) and (`delete_after` >= `created_at`))),
   CONSTRAINT `ck_marks_imports_limits` CHECK (((`size_bytes` > 0) and (`size_bytes` <= 5000000) and (`row_count` <= 1000))),
   CONSTRAINT `ck_marks_imports_status` CHECK ((`status` in (_utf8mb4'Uploaded',_utf8mb4'Validated',_utf8mb4'Rejected',_utf8mb4'Applied',_utf8mb4'Expired',_utf8mb4'Cancelled'))),
-  CONSTRAINT `ck_marks_imports_versions` CHECK (((`expected_draft_revision` >= 1) and (`expected_configuration_revision` >= 1) and (`expected_roster_revision` >= 1)))
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci
-SQL,
-        'marks_submissions' => <<<'SQL'
-CREATE TABLE `marks_submissions` (
-  `id` bigint unsigned NOT NULL AUTO_INCREMENT,
-  `batch_id` bigint unsigned NOT NULL,
-  `submission_no` bigint unsigned NOT NULL,
-  `draft_revision` bigint unsigned NOT NULL,
-  `status` varchar(12) NOT NULL DEFAULT 'Submitted',
-  `submitted_by` bigint unsigned NOT NULL,
-  `submitted_at` datetime(6) NOT NULL,
-  `reviewed_by` bigint unsigned DEFAULT NULL,
-  `reviewed_at` datetime(6) DEFAULT NULL,
-  `review_reason` varchar(1000) DEFAULT NULL,
-  `created_at` datetime(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
-  `updated_at` datetime(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `uq_marks_submissions_1` (`batch_id`,`submission_no`),
-  UNIQUE KEY `uq_marks_submissions_2` (`batch_id`,`draft_revision`),
-  UNIQUE KEY `uq_marks_submissions_3` (`id`,`batch_id`),
-  KEY `marks_submissions_batch_id_status_index` (`batch_id`,`status`),
-  CONSTRAINT `ck_marks_submissions_review` CHECK (((((`status` = _utf8mb4'Submitted') and (`reviewed_at` is null)) or ((`status` in (_utf8mb4'Returned',_utf8mb4'Verified')) and (`reviewed_at` is not null))) and ((`status` <> _utf8mb4'Returned') or ((`review_reason` is not null) and (char_length(trim(`review_reason`)) > 0))))),
-  CONSTRAINT `ck_marks_submissions_review_pair` CHECK (((`reviewed_by` is null) = (`reviewed_at` is null))),
-  CONSTRAINT `ck_marks_submissions_status` CHECK ((`status` in (_utf8mb4'Submitted',_utf8mb4'Returned',_utf8mb4'Verified'))),
-  CONSTRAINT `ck_marks_submissions_versions` CHECK (((`submission_no` >= 1) and (`draft_revision` >= 1)))
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci
-SQL,
-        'participant_subjects' => <<<'SQL'
-CREATE TABLE `participant_subjects` (
-  `id` bigint unsigned NOT NULL AUTO_INCREMENT,
-  `participant_id` bigint unsigned NOT NULL,
-  `exam_class_id` bigint unsigned NOT NULL,
-  `class_id` bigint unsigned NOT NULL,
-  `section_label` varchar(40) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL DEFAULT '',
-  `exam_subject_id` bigint unsigned NOT NULL,
-  `is_applicable` tinyint(1) NOT NULL DEFAULT '1',
-  `reason` varchar(500) DEFAULT NULL,
-  `created_at` datetime(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
-  `updated_at` datetime(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `uq_participant_subjects_1` (`participant_id`,`exam_subject_id`),
-  UNIQUE KEY `uq_participant_subjects_2` (`id`,`exam_subject_id`,`class_id`,`section_label`),
-  UNIQUE KEY `uq_participant_subjects_3` (`id`,`participant_id`),
-  KEY `participant_subjects_exam_subject_id_cohort_id_index` (`exam_subject_id`,`class_id`,`section_label`),
-  CONSTRAINT `ck_participant_subjects_excluded_reason` CHECK (((`is_applicable` = 1) or ((`reason` is not null) and (char_length(trim(`reason`)) > 0)))),
-  CONSTRAINT `ck_participant_subjects_is_applicable` CHECK ((`is_applicable` in (0,1))),
-  CONSTRAINT `ck_participant_subjects_section` CHECK (BINARY section_label=BINARY UPPER(TRIM(section_label)) AND NOT REGEXP_LIKE(section_label,'[[:cntrl:]]|  '))
+  CONSTRAINT `ck_marks_imports_versions` CHECK (((`expected_source_revision` >= 1) and (`expected_configuration_revision` >= 1) and (`expected_roster_revision` >= 1)))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci
 SQL,
         'password_reset_tokens' => <<<'SQL'
@@ -609,7 +563,9 @@ CREATE TABLE `result_runs` (
   UNIQUE KEY `uq_result_runs_3` (`request_key`),
   KEY `result_runs_exam_class_id_status_index` (`exam_class_id`,`status`),
   CONSTRAINT `ck_result_runs_rank_ready` CHECK ((`rank_ready` in (0,1))),
-  CONSTRAINT `ck_result_runs_status` CHECK ((`status` in (_utf8mb4'Running',_utf8mb4'Complete',_utf8mb4'Failed'))),
+  invalidation_event_id bigint unsigned NULL,
+  CONSTRAINT ck_invalidation_event CHECK ((status='Invalidated')=(invalidation_event_id IS NOT NULL)),
+  CONSTRAINT `ck_result_runs_status` CHECK ((`status` in (_utf8mb4'Running',_utf8mb4'Complete',_utf8mb4'Failed',_utf8mb4'Invalidated'))),
   CONSTRAINT `ck_result_runs_verification` CHECK ((((`verified_at` is null) and (`verified_source_revision` is null)) or ((`verified_at` is not null) and (`verified_source_revision` is not null) and (`status` = _utf8mb4'Complete')))),
   CONSTRAINT `ck_result_runs_verification_actor` CHECK (((`verified_by` is null) = (`verified_at` is null))),
   CONSTRAINT `ck_result_runs_verified_source` CHECK (((`verified_source_revision` is null) or (`verified_source_revision` = `source_revision`))),
@@ -717,8 +673,8 @@ CREATE TABLE `subject_results` (
   `id` bigint unsigned NOT NULL AUTO_INCREMENT,
   `student_result_id` bigint unsigned NOT NULL,
   `participant_id` bigint unsigned NOT NULL,
-  `participant_subject_id` bigint unsigned NOT NULL,
-  `submitted_mark_id` bigint unsigned NOT NULL,
+  `mark_id` bigint unsigned NOT NULL,
+  mark_revision bigint unsigned NOT NULL,
   `configuration_snapshot` json NOT NULL,
   `subject_obtained` decimal(9,2) DEFAULT NULL,
   `subject_max` decimal(9,2) NOT NULL,
@@ -731,8 +687,8 @@ CREATE TABLE `subject_results` (
   `created_at` datetime(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
   `updated_at` datetime(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
   PRIMARY KEY (`id`),
-  UNIQUE KEY `uq_subject_results_1` (`student_result_id`,`participant_subject_id`),
-  KEY `subject_results_submitted_mark_id_index` (`submitted_mark_id`),
+  UNIQUE KEY `uq_subject_results_1` (`student_result_id`,`mark_id`),
+  KEY `ix_subject_result_mark` (`mark_id`,`participant_id`),
   CONSTRAINT `ck_subject_results_complete_grade` CHECK (((`result_status` not in (_utf8mb4'Pass',_utf8mb4'NG')) or ((`subject_obtained` is not null) and (`grade_code` is not null) and (((`result_status` = _utf8mb4'NG') and (`grade_code` = _utf8mb4'NG') and (`grade_point` is null)) or ((`result_status` = _utf8mb4'Pass') and (`grade_code` <> _utf8mb4'NG') and (`grade_point` is not null) and (`component_passed` = 1)))))),
   CONSTRAINT `ck_subject_results_component_passed` CHECK ((`component_passed` in (0,1))),
   CONSTRAINT `ck_subject_results_ng_points` CHECK (((`result_status` <> _utf8mb4'NG') or (`grade_point` is null))),
@@ -752,33 +708,6 @@ CREATE TABLE `subjects` (
   UNIQUE KEY `uq_subjects_1` (`code`),
   CONSTRAINT `ck_subjects_canonical` CHECK (((char_length(trim(`code`)) > 0) and (char_length(`code`) = char_length(trim(`code`))) and (`code` = (upper(`code`) collate utf8mb4_bin)))),
   CONSTRAINT `ck_subjects_is_active` CHECK ((`is_active` in (0,1)))
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci
-SQL,
-        'submitted_marks' => <<<'SQL'
-CREATE TABLE `submitted_marks` (
-  `id` bigint unsigned NOT NULL AUTO_INCREMENT,
-  `submission_id` bigint unsigned NOT NULL,
-  `batch_id` bigint unsigned NOT NULL,
-  `marks_entry_id` bigint unsigned NOT NULL,
-  `participant_subject_id` bigint unsigned NOT NULL,
-  `theory_mark` decimal(8,2) DEFAULT NULL,
-  `practical_mark` decimal(8,2) DEFAULT NULL,
-  `theory_absent` tinyint(1) NOT NULL DEFAULT '0',
-  `practical_absent` tinyint(1) NOT NULL DEFAULT '0',
-  `author_id` bigint unsigned NOT NULL,
-  `last_editor_id` bigint unsigned NOT NULL,
-  `created_at` datetime(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
-  `updated_at` datetime(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `uq_submitted_marks_1` (`submission_id`,`marks_entry_id`),
-  UNIQUE KEY `uq_submitted_marks_2` (`id`,`participant_subject_id`),
-  KEY `submitted_marks_participant_subject_id_index` (`participant_subject_id`),
-  CONSTRAINT `ck_submitted_marks_practical_absence` CHECK (((`practical_absent` = 0) or (`practical_mark` is null))),
-  CONSTRAINT `ck_submitted_marks_practical_absent` CHECK ((`practical_absent` in (0,1))),
-  CONSTRAINT `ck_submitted_marks_practical_nonnegative` CHECK (((`practical_mark` is null) or (`practical_mark` >= 0))),
-  CONSTRAINT `ck_submitted_marks_theory_absence` CHECK (((`theory_absent` = 0) or (`theory_mark` is null))),
-  CONSTRAINT `ck_submitted_marks_theory_absent` CHECK ((`theory_absent` in (0,1))),
-  CONSTRAINT `ck_submitted_marks_theory_nonnegative` CHECK (((`theory_mark` is null) or (`theory_mark` >= 0)))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci
 SQL,
         'teacher_assignments' => <<<'SQL'
@@ -891,6 +820,27 @@ SQL,
     ],
     'foreign_keys' => [
         <<<'SQL'
+ALTER TABLE marks
+ ADD CONSTRAINT fk_mark_owner FOREIGN KEY (participant_id,exam_class_id,class_id,section_label) REFERENCES exam_participants(id,exam_class_id,class_id,section_label),
+ ADD CONSTRAINT fk_mark_subject FOREIGN KEY (exam_subject_id,exam_class_id,class_id) REFERENCES exam_subjects(id,exam_class_id,class_id),
+ ADD CONSTRAINT fk_mark_author FOREIGN KEY (author_id) REFERENCES users(id),
+ ADD CONSTRAINT fk_mark_assignment FOREIGN KEY (original_assignment_id) REFERENCES teacher_assignments(id),
+ ADD CONSTRAINT fk_mark_editor FOREIGN KEY (last_editor_id) REFERENCES users(id),
+ ADD CONSTRAINT fk_mark_submitter FOREIGN KEY (submitted_by) REFERENCES users(id),
+ ADD CONSTRAINT fk_mark_reviewer FOREIGN KEY (reviewed_by) REFERENCES users(id),
+ ADD CONSTRAINT fk_mark_correction FOREIGN KEY (correction_authorized_by) REFERENCES users(id),
+ ADD CONSTRAINT fk_mark_evidence FOREIGN KEY (audit_id) REFERENCES audit_events(id)
+SQL,
+        <<<'SQL'
+ALTER TABLE marks_imports ADD CONSTRAINT fk_import_subject FOREIGN KEY (exam_subject_id) REFERENCES exam_subjects(id)
+SQL,
+        <<<'SQL'
+ALTER TABLE subject_results ADD CONSTRAINT fk_output_mark FOREIGN KEY (mark_id,participant_id) REFERENCES marks(id,participant_id)
+SQL,
+        <<<'SQL'
+ALTER TABLE result_runs ADD CONSTRAINT fk_run_invalidation FOREIGN KEY (invalidation_event_id) REFERENCES audit_events(id)
+SQL,
+        <<<'SQL'
 ALTER TABLE exam_participants ADD CONSTRAINT fk_participant_allocator FOREIGN KEY (allocated_by) REFERENCES users(id) ON DELETE RESTRICT ON UPDATE RESTRICT
 SQL,
         <<<'SQL'
@@ -960,55 +910,10 @@ SQL,
 ALTER TABLE `grading_policies` ADD CONSTRAINT `fk_grading_policies_1` FOREIGN KEY (`approved_by`) REFERENCES `users` (`id`) ON DELETE RESTRICT ON UPDATE RESTRICT
 SQL,
         <<<'SQL'
-ALTER TABLE `marks_batches` ADD CONSTRAINT `fk_marks_batches_1` FOREIGN KEY (`exam_subject_id`,`exam_class_id`,`class_id`) REFERENCES `exam_subjects` (`id`,`exam_class_id`,`class_id`) ON DELETE RESTRICT ON UPDATE RESTRICT
-SQL,
-        <<<'SQL'
-ALTER TABLE `marks_batches` ADD CONSTRAINT `fk_marks_batches_2` FOREIGN KEY (`class_id`) REFERENCES `classes` (`id`) ON DELETE RESTRICT ON UPDATE RESTRICT
-SQL,
-        <<<'SQL'
-ALTER TABLE `marks_batches` ADD CONSTRAINT `fk_marks_batches_3` FOREIGN KEY (`current_submission_id`,`id`) REFERENCES `marks_submissions` (`id`,`batch_id`) ON DELETE RESTRICT ON UPDATE RESTRICT
-SQL,
-        <<<'SQL'
-ALTER TABLE `marks_entries` ADD CONSTRAINT `fk_marks_entries_1` FOREIGN KEY (`batch_id`,`exam_subject_id`,`class_id`,`section_label`) REFERENCES `marks_batches` (`id`,`exam_subject_id`,`class_id`,`section_label`) ON DELETE RESTRICT ON UPDATE RESTRICT
-SQL,
-        <<<'SQL'
-ALTER TABLE `marks_entries` ADD CONSTRAINT `fk_marks_entries_2` FOREIGN KEY (`participant_subject_id`,`exam_subject_id`,`class_id`,`section_label`) REFERENCES `participant_subjects` (`id`,`exam_subject_id`,`class_id`,`section_label`) ON DELETE RESTRICT ON UPDATE RESTRICT
-SQL,
-        <<<'SQL'
-ALTER TABLE `marks_entries` ADD CONSTRAINT `fk_marks_entries_3` FOREIGN KEY (`created_by`) REFERENCES `users` (`id`) ON DELETE RESTRICT ON UPDATE RESTRICT
-SQL,
-        <<<'SQL'
-ALTER TABLE `marks_entries` ADD CONSTRAINT `fk_marks_entries_4` FOREIGN KEY (`created_assignment_id`) REFERENCES `teacher_assignments` (`id`) ON DELETE RESTRICT ON UPDATE RESTRICT
-SQL,
-        <<<'SQL'
-ALTER TABLE `marks_entries` ADD CONSTRAINT `fk_marks_entries_5` FOREIGN KEY (`last_modified_by`) REFERENCES `users` (`id`) ON DELETE RESTRICT ON UPDATE RESTRICT
-SQL,
-        <<<'SQL'
-ALTER TABLE marks_entries ADD CONSTRAINT fk_marks_entries_class FOREIGN KEY (class_id) REFERENCES classes(id) ON DELETE RESTRICT ON UPDATE RESTRICT
-SQL,
-        <<<'SQL'
-ALTER TABLE `marks_imports` ADD CONSTRAINT `fk_marks_imports_1` FOREIGN KEY (`batch_id`) REFERENCES `marks_batches` (`id`) ON DELETE RESTRICT ON UPDATE RESTRICT
-SQL,
-        <<<'SQL'
 ALTER TABLE `marks_imports` ADD CONSTRAINT `fk_marks_imports_2` FOREIGN KEY (`requested_by`) REFERENCES `users` (`id`) ON DELETE RESTRICT ON UPDATE RESTRICT
 SQL,
         <<<'SQL'
 ALTER TABLE `marks_imports` ADD CONSTRAINT `fk_marks_imports_3` FOREIGN KEY (`cancelled_by`) REFERENCES `users` (`id`) ON DELETE RESTRICT ON UPDATE RESTRICT
-SQL,
-        <<<'SQL'
-ALTER TABLE `marks_submissions` ADD CONSTRAINT `fk_marks_submissions_1` FOREIGN KEY (`batch_id`) REFERENCES `marks_batches` (`id`) ON DELETE RESTRICT ON UPDATE RESTRICT
-SQL,
-        <<<'SQL'
-ALTER TABLE `marks_submissions` ADD CONSTRAINT `fk_marks_submissions_2` FOREIGN KEY (`submitted_by`) REFERENCES `users` (`id`) ON DELETE RESTRICT ON UPDATE RESTRICT
-SQL,
-        <<<'SQL'
-ALTER TABLE `marks_submissions` ADD CONSTRAINT `fk_marks_submissions_3` FOREIGN KEY (`reviewed_by`) REFERENCES `users` (`id`) ON DELETE RESTRICT ON UPDATE RESTRICT
-SQL,
-        <<<'SQL'
-ALTER TABLE `participant_subjects` ADD CONSTRAINT `fk_participant_subjects_1` FOREIGN KEY (`participant_id`,`exam_class_id`,`class_id`,`section_label`) REFERENCES `exam_participants` (`id`,`exam_class_id`,`class_id`,`section_label`) ON DELETE RESTRICT ON UPDATE RESTRICT
-SQL,
-        <<<'SQL'
-ALTER TABLE `participant_subjects` ADD CONSTRAINT `fk_participant_subjects_2` FOREIGN KEY (`exam_subject_id`,`exam_class_id`,`class_id`) REFERENCES `exam_subjects` (`id`,`exam_class_id`,`class_id`) ON DELETE RESTRICT ON UPDATE RESTRICT
 SQL,
         <<<'SQL'
 ALTER TABLE `publications` ADD CONSTRAINT `fk_publications_1` FOREIGN KEY (`result_run_id`,`exam_class_id`) REFERENCES `result_runs` (`id`,`exam_class_id`) ON DELETE RESTRICT ON UPDATE RESTRICT
@@ -1062,25 +967,7 @@ SQL,
 ALTER TABLE `subject_results` ADD CONSTRAINT `fk_subject_results_1` FOREIGN KEY (`student_result_id`,`participant_id`) REFERENCES `student_results` (`id`,`participant_id`) ON DELETE RESTRICT ON UPDATE RESTRICT
 SQL,
         <<<'SQL'
-ALTER TABLE `subject_results` ADD CONSTRAINT `fk_subject_results_2` FOREIGN KEY (`participant_subject_id`,`participant_id`) REFERENCES `participant_subjects` (`id`,`participant_id`) ON DELETE RESTRICT ON UPDATE RESTRICT
-SQL,
-        <<<'SQL'
-ALTER TABLE `subject_results` ADD CONSTRAINT `fk_subject_results_3` FOREIGN KEY (`submitted_mark_id`,`participant_subject_id`) REFERENCES `submitted_marks` (`id`,`participant_subject_id`) ON DELETE RESTRICT ON UPDATE RESTRICT
-SQL,
-        <<<'SQL'
 ALTER TABLE `subject_results` ADD CONSTRAINT `fk_subject_results_4` FOREIGN KEY (`threshold_band_id`) REFERENCES `grading_bands` (`id`) ON DELETE RESTRICT ON UPDATE RESTRICT
-SQL,
-        <<<'SQL'
-ALTER TABLE `submitted_marks` ADD CONSTRAINT `fk_submitted_marks_1` FOREIGN KEY (`submission_id`,`batch_id`) REFERENCES `marks_submissions` (`id`,`batch_id`) ON DELETE RESTRICT ON UPDATE RESTRICT
-SQL,
-        <<<'SQL'
-ALTER TABLE `submitted_marks` ADD CONSTRAINT `fk_submitted_marks_2` FOREIGN KEY (`marks_entry_id`,`participant_subject_id`,`batch_id`) REFERENCES `marks_entries` (`id`,`participant_subject_id`,`batch_id`) ON DELETE RESTRICT ON UPDATE RESTRICT
-SQL,
-        <<<'SQL'
-ALTER TABLE `submitted_marks` ADD CONSTRAINT `fk_submitted_marks_3` FOREIGN KEY (`author_id`) REFERENCES `users` (`id`) ON DELETE RESTRICT ON UPDATE RESTRICT
-SQL,
-        <<<'SQL'
-ALTER TABLE `submitted_marks` ADD CONSTRAINT `fk_submitted_marks_4` FOREIGN KEY (`last_editor_id`) REFERENCES `users` (`id`) ON DELETE RESTRICT ON UPDATE RESTRICT
 SQL,
         <<<'SQL'
 ALTER TABLE `teacher_assignments` ADD CONSTRAINT `fk_teacher_assignments_2` FOREIGN KEY (`class_id`) REFERENCES `classes` (`id`) ON DELETE RESTRICT ON UPDATE RESTRICT
@@ -1108,6 +995,68 @@ ALTER TABLE `year_end_plans` ADD CONSTRAINT `fk_year_end_plans_offering` FOREIGN
 SQL,
     ],
     'triggers' => [
+        <<<'SQL'
+CREATE TRIGGER trg_marks_freeze BEFORE DELETE ON marks FOR EACH ROW
+ SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Frozen marks cannot be deleted'
+SQL,
+        <<<'SQL'
+CREATE TRIGGER trg_marks_seed BEFORE INSERT ON marks FOR EACH ROW BEGIN
+ IF NEW.status<>'Pending' OR NEW.revision<>1 OR NOT EXISTS (
+ SELECT 1 FROM exam_participants p JOIN exam_classes c ON c.id=p.exam_class_id
+ WHERE p.id=NEW.participant_id AND p.roster_status='Included' AND c.roster_confirmed_at IS NULL) THEN
+ SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Only Included pending roster rows may be initialized'; END IF;
+END
+SQL,
+        <<<'SQL'
+CREATE TRIGGER trg_marks_transition BEFORE UPDATE ON marks FOR EACH ROW BEGIN
+ DECLARE tm DECIMAL(8,2);
+ DECLARE pm DECIMAL(8,2);
+ DECLARE phase_name VARCHAR(20);
+ DECLARE event_actor BIGINT UNSIGNED;
+ DECLARE event_action VARCHAR(80);
+ DECLARE event_role VARCHAR(12);
+ IF OLD.id<>NEW.id OR OLD.participant_id<>NEW.participant_id OR OLD.exam_class_id<>NEW.exam_class_id
+    OR OLD.class_id<>NEW.class_id OR BINARY OLD.section_label<>BINARY NEW.section_label OR OLD.exam_subject_id<>NEW.exam_subject_id
+    OR NEW.revision<>OLD.revision+1 OR OLD.created_at<>NEW.created_at
+    OR (OLD.author_id IS NOT NULL AND (NOT(OLD.author_id <=> NEW.author_id) OR NOT (OLD.original_assignment_id <=> NEW.original_assignment_id))) THEN
+ SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Mark identity, revision and original authorship are protected'; END IF;
+ SELECT s.theory_max,s.practical_max,e.status INTO tm,pm,phase_name FROM exam_subjects s
+ JOIN exam_classes c ON c.id=s.exam_class_id JOIN examinations e ON e.id=c.exam_id
+ JOIN exam_participants p ON p.exam_class_id=c.id
+ WHERE s.id=OLD.exam_subject_id AND p.id=OLD.participant_id AND p.roster_status='Included'
+ AND c.roster_confirmed_at IS NOT NULL AND e.configuration_locked_at IS NOT NULL AND c.current_publication_id IS NULL FOR SHARE;
+ IF phase_name IS NULL OR phase_name NOT IN ('Marks Entry','Processing') OR EXISTS(SELECT 1 FROM publications WHERE exam_class_id=OLD.exam_class_id)
+    OR (phase_name='Processing' AND OLD.status<>'Verified' AND OLD.correction_authorized_by IS NULL) THEN
+ SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Locked or published marks cannot change'; END IF;
+ SELECT a.actor_id,a.action,u.role INTO event_actor,event_action,event_role FROM audit_events a JOIN users u ON u.id=a.actor_id
+ JOIN exam_classes c ON c.id=NEW.exam_class_id
+ WHERE a.id=NEW.audit_id AND a.entity_type='Mark' AND a.entity_id=OLD.id AND u.status='Active'
+ AND JSON_EXTRACT(a.before_data,'$.revision')=OLD.revision AND JSON_EXTRACT(a.after_data,'$.revision')=NEW.revision
+ AND JSON_EXTRACT(a.before_data,'$.source_revision')=c.source_revision
+ AND JSON_UNQUOTE(JSON_EXTRACT(a.after_data,'$.status'))=NEW.status
+ AND (NEW.status NOT IN ('Verified','Returned') OR (BINARY a.reason=BINARY NEW.review_reason AND u.role='Admin')) FOR SHARE;
+ IF event_actor IS NULL OR NOT (
+    (NEW.status='Draft' AND OLD.status IN ('Pending','Draft','Returned') AND event_action='marks.draft_saved' AND NEW.last_editor_id=event_actor)
+    OR (NEW.status='Submitted' AND OLD.status='Draft' AND event_action='marks.submitted' AND NEW.submitted_by=event_actor)
+    OR (NEW.status='Verified' AND OLD.status='Submitted' AND event_action='marks.verified' AND NEW.reviewed_by=event_actor)
+    OR (NEW.status='Returned' AND OLD.status='Submitted' AND event_action='marks.returned' AND NEW.reviewed_by=event_actor)
+    OR (NEW.status='Returned' AND OLD.status='Verified' AND event_action='marks.correction_authorized'
+        AND NEW.correction_authorized_by=event_actor AND NEW.reviewed_by=event_actor AND NEW.correction_authorized_at IS NOT NULL
+        AND NOT EXISTS(SELECT 1 FROM result_runs WHERE exam_class_id=OLD.exam_class_id AND status='Complete'))
+ ) THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Invalid or unaudited mark transition'; END IF;
+ IF NEW.status<>'Draft' AND (NOT (NEW.theory_mark <=> OLD.theory_mark) OR NOT (NEW.practical_mark <=> OLD.practical_mark)
+    OR NEW.theory_absent<>OLD.theory_absent OR NEW.practical_absent<>OLD.practical_absent OR NOT (NEW.last_editor_id <=> OLD.last_editor_id)) THEN
+ SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Submitted scores and authorship are locked'; END IF;
+ IF OLD.status<>'Verified' AND NEW.status<>'Verified' AND (NOT (OLD.correction_authorized_by <=> NEW.correction_authorized_by)
+    OR NOT (OLD.correction_authorized_at <=> NEW.correction_authorized_at)) THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Correction requires Verified authorization'; END IF;
+ IF NEW.status IN ('Returned','Verified') AND (NOT (NEW.submitted_by <=> OLD.submitted_by) OR NOT (NEW.submitted_at <=> OLD.submitted_at)) THEN
+ SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Review cannot alter submission provenance'; END IF;
+ IF (tm IS NULL AND (NEW.theory_mark IS NOT NULL OR NEW.theory_absent)) OR (pm IS NULL AND (NEW.practical_mark IS NOT NULL OR NEW.practical_absent))
+    OR NEW.theory_mark>tm OR NEW.practical_mark>pm OR (NEW.status IN ('Submitted','Verified') AND
+       ((tm IS NOT NULL AND NEW.theory_mark IS NULL AND NOT NEW.theory_absent) OR (pm IS NOT NULL AND NEW.practical_mark IS NULL AND NOT NEW.practical_absent))) THEN
+ SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Invalid component bounds or incomplete submission'; END IF;
+END
+SQL,
         <<<'SQL'
 CREATE TRIGGER trg_symbol_counter BEFORE UPDATE ON school_profile FOR EACH ROW BEGIN
  IF NEW.next_symbol<OLD.next_symbol THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Symbol counter cannot decrease'; END IF;
@@ -1150,24 +1099,6 @@ CREATE TRIGGER trg_exam_participants_section_insert BEFORE INSERT ON exam_partic
 SQL,
         <<<'SQL'
 CREATE TRIGGER trg_exam_participants_section_update BEFORE UPDATE ON exam_participants FOR EACH ROW BEGIN DECLARE mode_value VARCHAR(12); SELECT section_mode INTO mode_value FROM classes WHERE id=NEW.class_id FOR SHARE; IF mode_value IS NULL OR (mode_value='Sectionless' AND NEW.section_label<>'') OR (mode_value='Sectioned' AND NEW.section_label='') THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Section label must match the class mode'; END IF; END
-SQL,
-        <<<'SQL'
-CREATE TRIGGER trg_marks_batches_section_insert BEFORE INSERT ON marks_batches FOR EACH ROW BEGIN DECLARE mode_value VARCHAR(12); SELECT section_mode INTO mode_value FROM classes WHERE id=NEW.class_id FOR SHARE; IF mode_value IS NULL OR (mode_value='Sectionless' AND NEW.section_label<>'') OR (mode_value='Sectioned' AND NEW.section_label='') THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Section label must match the class mode'; END IF; END
-SQL,
-        <<<'SQL'
-CREATE TRIGGER trg_marks_batches_section_update BEFORE UPDATE ON marks_batches FOR EACH ROW BEGIN DECLARE mode_value VARCHAR(12); SELECT section_mode INTO mode_value FROM classes WHERE id=NEW.class_id FOR SHARE; IF mode_value IS NULL OR (mode_value='Sectionless' AND NEW.section_label<>'') OR (mode_value='Sectioned' AND NEW.section_label='') THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Section label must match the class mode'; END IF; END
-SQL,
-        <<<'SQL'
-CREATE TRIGGER trg_marks_entries_section_insert BEFORE INSERT ON marks_entries FOR EACH ROW BEGIN DECLARE mode_value VARCHAR(12); SELECT section_mode INTO mode_value FROM classes WHERE id=NEW.class_id FOR SHARE; IF mode_value IS NULL OR (mode_value='Sectionless' AND NEW.section_label<>'') OR (mode_value='Sectioned' AND NEW.section_label='') THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Section label must match the class mode'; END IF; END
-SQL,
-        <<<'SQL'
-CREATE TRIGGER trg_marks_entries_section_update BEFORE UPDATE ON marks_entries FOR EACH ROW BEGIN DECLARE mode_value VARCHAR(12); SELECT section_mode INTO mode_value FROM classes WHERE id=NEW.class_id FOR SHARE; IF mode_value IS NULL OR (mode_value='Sectionless' AND NEW.section_label<>'') OR (mode_value='Sectioned' AND NEW.section_label='') THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Section label must match the class mode'; END IF; END
-SQL,
-        <<<'SQL'
-CREATE TRIGGER trg_participant_subjects_section_insert BEFORE INSERT ON participant_subjects FOR EACH ROW BEGIN DECLARE mode_value VARCHAR(12); SELECT section_mode INTO mode_value FROM classes WHERE id=NEW.class_id FOR SHARE; IF mode_value IS NULL OR (mode_value='Sectionless' AND NEW.section_label<>'') OR (mode_value='Sectioned' AND NEW.section_label='') THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Section label must match the class mode'; END IF; END
-SQL,
-        <<<'SQL'
-CREATE TRIGGER trg_participant_subjects_section_update BEFORE UPDATE ON participant_subjects FOR EACH ROW BEGIN DECLARE mode_value VARCHAR(12); SELECT section_mode INTO mode_value FROM classes WHERE id=NEW.class_id FOR SHARE; IF mode_value IS NULL OR (mode_value='Sectionless' AND NEW.section_label<>'') OR (mode_value='Sectioned' AND NEW.section_label='') THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Section label must match the class mode'; END IF; END
 SQL,
         <<<'SQL'
 CREATE TRIGGER trg_teacher_assignments_section_insert BEFORE INSERT ON teacher_assignments FOR EACH ROW BEGIN DECLARE mode_value VARCHAR(12); SELECT section_mode INTO mode_value FROM classes WHERE id=NEW.class_id FOR SHARE; IF mode_value IS NULL OR (mode_value='Sectionless' AND NEW.section_label<>'') OR (mode_value='Sectioned' AND NEW.section_label='') THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Section label must match the class mode'; END IF; END
@@ -1225,20 +1156,10 @@ CREATE TRIGGER trg_grading_policies_referenced BEFORE UPDATE ON grading_policies
             END
 SQL,
         <<<'SQL'
-CREATE TRIGGER trg_marks_entries_authorship BEFORE UPDATE ON marks_entries FOR EACH ROW BEGIN
-                IF NEW.class_id<>OLD.class_id OR NEW.id <> OLD.id OR NEW.batch_id <> OLD.batch_id OR NEW.participant_subject_id <> OLD.participant_subject_id
-                    OR NEW.exam_subject_id <> OLD.exam_subject_id OR NEW.section_label <> OLD.section_label
-                    OR NEW.created_by <> OLD.created_by OR NOT (NEW.created_assignment_id <=> OLD.created_assignment_id)
-                    OR NEW.created_at <> OLD.created_at THEN
-                    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Marks entry identity and original authorship are immutable';
-                END IF;
-            END
-SQL,
-        <<<'SQL'
 CREATE TRIGGER trg_marks_imports_history BEFORE UPDATE ON marks_imports FOR EACH ROW BEGIN
-                IF NEW.id<>OLD.id OR NEW.batch_id<>OLD.batch_id OR NEW.requested_by<>OLD.requested_by
+                IF NEW.id<>OLD.id OR NEW.exam_subject_id<>OLD.exam_subject_id OR BINARY NEW.section_label<>BINARY OLD.section_label OR NEW.requested_by<>OLD.requested_by
                     OR NOT (NEW.request_key <=> OLD.request_key) OR NOT (CAST(NEW.template_version AS BINARY) <=> CAST(OLD.template_version AS BINARY))
-                    OR NEW.expected_draft_revision<>OLD.expected_draft_revision OR NEW.expected_configuration_revision<>OLD.expected_configuration_revision
+                    OR NEW.expected_source_revision<>OLD.expected_source_revision OR NEW.expected_configuration_revision<>OLD.expected_configuration_revision
                     OR NEW.expected_roster_revision<>OLD.expected_roster_revision OR NOT (NEW.metadata_snapshot <=> OLD.metadata_snapshot)
                     OR NOT (CAST(NEW.source_name AS BINARY) <=> CAST(OLD.source_name AS BINARY)) OR NOT (NEW.file_checksum <=> OLD.file_checksum)
                     OR NEW.size_bytes<>OLD.size_bytes OR NEW.created_at<>OLD.created_at THEN
@@ -1258,25 +1179,6 @@ CREATE TRIGGER trg_marks_imports_history BEFORE UPDATE ON marks_imports FOR EACH
                     SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Import application history is immutable';
                 END IF;
             END
-SQL,
-        <<<'SQL'
-CREATE TRIGGER trg_marks_submissions_history BEFORE UPDATE ON marks_submissions FOR EACH ROW BEGIN
-                IF NEW.id <> OLD.id OR NEW.batch_id <> OLD.batch_id OR NEW.submission_no <> OLD.submission_no
-                    OR NEW.draft_revision <> OLD.draft_revision OR NEW.submitted_by <> OLD.submitted_by
-                    OR NEW.submitted_at <> OLD.submitted_at OR NEW.created_at <> OLD.created_at THEN
-                    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Submission identity and source revision are immutable';
-                END IF;
-                IF NOT (CAST(NEW.status AS BINARY) <=> CAST(OLD.status AS BINARY))
-                    OR NOT (NEW.reviewed_by <=> OLD.reviewed_by) OR NOT (NEW.reviewed_at <=> OLD.reviewed_at)
-                    OR NOT (CAST(NEW.review_reason AS BINARY) <=> CAST(OLD.review_reason AS BINARY)) THEN
-                    IF NOT (OLD.status='Submitted' AND NEW.status IN ('Returned','Verified')) THEN
-                        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Submission review may transition only once';
-                    END IF;
-                END IF;
-            END
-SQL,
-        <<<'SQL'
-CREATE TRIGGER trg_marks_submissions_no_delete BEFORE DELETE ON marks_submissions FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Submission history cannot be deleted'
 SQL,
         <<<'SQL'
 CREATE TRIGGER trg_publications_reference BEFORE INSERT ON publications FOR EACH ROW BEGIN
@@ -1305,14 +1207,31 @@ CREATE TRIGGER trg_result_runs_history BEFORE UPDATE ON result_runs FOR EACH ROW
                     OR NOT (NEW.request_key <=> OLD.request_key) THEN
                     SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Result run revision identity is immutable';
                 END IF;
-                IF OLD.status='Complete' AND (NOT (CAST(NEW.status AS BINARY) <=> CAST(OLD.status AS BINARY))
+                IF OLD.status='Invalidated' THEN
+                    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Invalidated result runs remain sealed';
+                END IF;
+                IF NEW.status='Invalidated' AND (
+                    OLD.status<>'Complete' OR NEW.verified_by IS NOT NULL OR NEW.verified_at IS NOT NULL
+                    OR NEW.verified_source_revision IS NOT NULL OR NEW.rank_ready<>0
+                    OR EXISTS(SELECT 1 FROM publications WHERE exam_class_id=OLD.exam_class_id)
+                    OR NOT EXISTS(SELECT 1 FROM audit_events a JOIN marks m ON m.id=a.entity_id
+                       JOIN exam_classes c ON c.id=m.exam_class_id JOIN examinations e ON e.id=c.exam_id
+                       JOIN users u ON u.id=a.actor_id
+                       WHERE a.id=NEW.invalidation_event_id AND a.action='marks.correction_authorized' AND a.entity_type='Mark'
+                         AND u.role='Admin' AND u.status='Active' AND a.reason IS NOT NULL AND LENGTH(TRIM(a.reason))>0
+                         AND m.status='Verified' AND m.exam_class_id=OLD.exam_class_id AND c.source_revision=OLD.source_revision
+                         AND e.status='Processing' AND c.current_publication_id IS NULL
+                         AND JSON_EXTRACT(a.before_data,'$.revision')=m.revision
+                         AND JSON_EXTRACT(a.before_data,'$.source_revision')=c.source_revision)
+                    ) THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Audited unpublished correction required'; END IF;
+                IF OLD.status='Complete' AND ((NEW.status<>'Invalidated' AND (NEW.status<>OLD.status OR NEW.rank_ready<>OLD.rank_ready))
                     OR NOT (NEW.school_snapshot <=> OLD.school_snapshot) OR NOT (NEW.policy_snapshot <=> OLD.policy_snapshot)
                     OR NOT (NEW.input_manifest <=> OLD.input_manifest) OR NEW.processed_by <> OLD.processed_by
-                    OR NOT (NEW.processed_at <=> OLD.processed_at) OR NEW.rank_ready <> OLD.rank_ready
+                    OR NOT (NEW.processed_at <=> OLD.processed_at)
                     OR NOT (CAST(NEW.failure_code AS BINARY) <=> CAST(OLD.failure_code AS BINARY)) OR NEW.created_at <> OLD.created_at) THEN
                     SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Complete result run content is immutable';
                 END IF;
-                IF OLD.verified_at IS NOT NULL AND (NOT (NEW.verified_by <=> OLD.verified_by)
+                IF OLD.verified_at IS NOT NULL AND NEW.status<>'Invalidated' AND (NOT (NEW.verified_by <=> OLD.verified_by)
                     OR NOT (NEW.verified_at <=> OLD.verified_at) OR NOT (NEW.verified_source_revision <=> OLD.verified_source_revision)) THEN
                     SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Result verification can only be recorded once';
                 END IF;
@@ -1320,7 +1239,7 @@ CREATE TRIGGER trg_result_runs_history BEFORE UPDATE ON result_runs FOR EACH ROW
 SQL,
         <<<'SQL'
 CREATE TRIGGER trg_result_runs_no_delete BEFORE DELETE ON result_runs FOR EACH ROW BEGIN
-                IF OLD.status='Complete' OR OLD.verified_at IS NOT NULL THEN
+                IF OLD.status IN ('Complete','Invalidated') OR OLD.verified_at IS NOT NULL THEN
                     SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Sealed result runs cannot be deleted';
                 END IF;
             END
@@ -1341,7 +1260,7 @@ CREATE TRIGGER trg_student_results_update BEFORE UPDATE ON student_results FOR E
 SQL,
         <<<'SQL'
 CREATE TRIGGER trg_student_results_delete BEFORE DELETE ON student_results FOR EACH ROW BEGIN
-                IF EXISTS (SELECT 1 FROM result_runs WHERE id=OLD.result_run_id AND status='Complete') THEN
+                IF EXISTS (SELECT 1 FROM result_runs WHERE id=OLD.result_run_id AND status IN ('Complete','Invalidated')) THEN
                     SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Student result revision is sealed';
                 END IF;
             END
@@ -1362,16 +1281,10 @@ CREATE TRIGGER trg_subject_results_update BEFORE UPDATE ON subject_results FOR E
 SQL,
         <<<'SQL'
 CREATE TRIGGER trg_subject_results_delete BEFORE DELETE ON subject_results FOR EACH ROW BEGIN
-                IF EXISTS (SELECT 1 FROM student_results s JOIN result_runs r ON r.id=s.result_run_id WHERE s.id=OLD.student_result_id AND r.status='Complete') THEN
+                IF EXISTS (SELECT 1 FROM student_results s JOIN result_runs r ON r.id=s.result_run_id WHERE s.id=OLD.student_result_id AND r.status IN ('Complete','Invalidated')) THEN
                     SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Subject result revision is sealed';
                 END IF;
             END
-SQL,
-        <<<'SQL'
-CREATE TRIGGER trg_submitted_marks_no_update BEFORE UPDATE ON submitted_marks FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Submitted marks snapshots are immutable'
-SQL,
-        <<<'SQL'
-CREATE TRIGGER trg_submitted_marks_no_delete BEFORE DELETE ON submitted_marks FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Submitted marks snapshots are immutable'
 SQL,
         <<<'SQL'
 CREATE TRIGGER trg_users_teacher_identity BEFORE UPDATE ON users FOR EACH ROW BEGIN IF OLD.teacher_code IS NOT NULL AND (NOT(NEW.id<=>OLD.id) OR NOT(NEW.teacher_code<=>OLD.teacher_code)

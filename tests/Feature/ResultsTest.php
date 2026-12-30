@@ -2,12 +2,14 @@
 
 namespace Tests\Feature;
 
-use App\Models\ResultRun;
+use App\Models\ExamClass;
+use App\Models\Mark;
 use App\Models\StudentResult;
-use App\Models\SubjectResult;
 use App\Services\Results\ResultProcessingService;
+use App\Services\Teachers\AssignmentMarksReadiness;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
+use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 use Tests\Support\CombinedTeacherFixtures;
 use Tests\Support\ResultWorkflowTestCase;
 
@@ -22,13 +24,20 @@ class ResultsTest extends ResultWorkflowTestCase
         $this->openProcessing();
         $data = $this->resultPayload();
         $this->post('/admin/results/process', $data)->assertRedirect();
-        $run = ResultRun::sole();
-        $this->assertSame('Complete', $run->status);
-        $this->assertTrue($run->rank_ready);
-        $this->assertNull($run->verified_at);
+        $class = ExamClass::findOrFail($this->f['class']);
+        $this->assertSame('Processed', $class->result_state);
+        $this->assertSame(3, $class->studentResults()->whereNotNull('rank_number')->count());
+        $this->assertNull($class->verified_at);
+        try {
+            $first = Mark::where('exam_class_id', $class->id)->firstOrFail();
+            app(AssignmentMarksReadiness::class)->check($first->class_id, $first->section_label, $first->examSubject->subject_id, true);
+            $this->fail('A processed class blocks assignment retirement');
+        } catch (HttpExceptionInterface $e) {
+            $this->assertSame(409, $e->getStatusCode());
+        }
         $this->assertDatabaseCount('student_results', 4);
-        $this->assertDatabaseCount('subject_results', 8);
-        $students = StudentResult::all()->keyBy(fn ($r) => $r->identity_snapshot['student_code']);
+        $this->assertSame(8, StudentResult::all()->sum(fn ($row) => count($row->document()['subjects'])));
+        $students = StudentResult::all()->keyBy(fn ($r) => $r->document()['identity']['student_code']);
         foreach (['ST000002', 'ST000003'] as $code) {
             $this->assertSame('170.00', $students[$code]->obtained_total);
             $this->assertSame('85.00', $students[$code]->percentage_display);
@@ -41,18 +50,18 @@ class ResultsTest extends ResultWorkflowTestCase
         $this->assertNull($students['ST000004']->rank_number);
         $this->assertSame('3.12', $students['ST000005']->gpa_display);
         $this->assertSame(3, $students['ST000005']->rank_number);
-        $this->assertNotSame($students['ST000002']->identity_snapshot['section'], $students['ST000003']->identity_snapshot['section']);
+        $this->assertNotSame($students['ST000002']->document()['identity']['section'], $students['ST000003']->document()['identity']['section']);
         $this->assertSame(32, strlen($students['ST000002']->getAttribute('comparability_signature')));
         $revision = $this->examRevision();
         $this->post('/admin/results/process', $data)->assertRedirect();
         $this->assertSame($revision, $this->examRevision());
         $this->post('/admin/results/process', $this->resultPayload(['request_key' => '00000000-0000-4000-8000-000000000002']))->assertRedirect();
-        $this->assertDatabaseCount('result_runs', 1);
-        $this->assertSame(1, (int) DB::table('exam_classes')->where('id', $this->f['class'])->value('last_run_number'));
-        $url = '/admin/results?exam_id='.$this->f['exam'].'&exam_class_id='.$this->f['class'].'&run_id='.$run->id;
-        $this->get($url)->assertOk()->assertSee('170.00')->assertSee('3.92')->assertSee('Verify Result Run')->assertDontSee('Publish Preview');
+        $this->assertSame(1, (int) ExamClass::find($this->f['class'])->result_generation);
+        $this->assertSame(1, (int) DB::table('exam_classes')->where('id', $this->f['class'])->value('result_generation'));
+        $url = '/admin/results?exam_id='.$this->f['exam'].'&exam_class_id='.$this->f['class'].'&result_generation='.$class->result_generation;
+        $this->get($url)->assertOk()->assertSee('170.00')->assertSee('3.92')->assertSee('Verify Class Results')->assertDontSee('Publish Preview');
         $this->get($url.'&section_label='.$this->resultCohorts[1])->assertOk()->assertViewHas('merit', fn ($rows) => $rows->pluck('rank_number')->all() === [1, 3]);
-        $this->assertDatabaseCount('publications', 0);
+        $this->assertSame(0, ExamClass::whereNotNull('published_at')->count());
     }
 
     public function test_processing_audit_rollback_and_exam_lock_contention_leave_no_partial_outputs(): void
@@ -62,10 +71,10 @@ class ResultsTest extends ResultWorkflowTestCase
         $data = $this->resultPayload();
         DB::unprepared("CREATE TRIGGER reject_processing_audit BEFORE INSERT ON audit_events FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Synthetic result audit failure'");
         $this->postJson('/admin/results/process', $data)->assertStatus(500);
-        $this->assertDatabaseCount('result_runs', 0);
+        $this->assertSame(0, (int) ExamClass::find($this->f['class'])->result_generation);
         $this->assertDatabaseCount('student_results', 0);
-        $this->assertDatabaseCount('subject_results', 0);
-        $this->assertSame(0, (int) DB::table('exam_classes')->where('id', $this->f['class'])->value('last_run_number'));
+        $this->assertFalse(DB::table('student_results')->whereNotNull('document_snapshot')->exists());
+        $this->assertSame(0, (int) DB::table('exam_classes')->where('id', $this->f['class'])->value('result_generation'));
         DB::unprepared('DROP TRIGGER reject_processing_audit');
         $c = config('database.connections.academic_testing');
         $pdo = new \PDO('mysql:host='.$c['host'].';port='.$c['port'].';dbname='.$c['database'], $c['username'], $c['password']);
@@ -80,14 +89,14 @@ class ResultsTest extends ResultWorkflowTestCase
         } finally {
             $pdo->rollBack();
         }
-        $this->assertDatabaseCount('result_runs', 0);
+        $this->assertSame(0, (int) ExamClass::find($this->f['class'])->result_generation);
         $this->post('/admin/results/process', $data)->assertRedirect();
-        foreach ([StudentResult::class, SubjectResult::class] as $model) {
+        foreach (['total', 'document'] as $field) {
             try {
-                $model::query()->first()->forceFill($model === StudentResult::class ? ['percentage_display' => '0.00'] : ['subject_obtained' => '0.00'])->save();
+                StudentResult::query()->first()->forceFill($field === 'total' ? ['percentage_display' => '0.00'] : ['document_snapshot' => ['subjects' => []]])->save();
                 $this->fail('Expected sealed output immutability');
             } catch (QueryException $e) {
-                $this->assertStringContainsString('sealed', $e->getMessage());
+                $this->assertStringContainsString('immutable', $e->getMessage());
             }
         }
     }
@@ -103,7 +112,7 @@ class ResultsTest extends ResultWorkflowTestCase
         CombinedTeacherFixtures::asTeacher($this->admin);
         $this->get('/admin/results')->assertForbidden();
         $this->postJson('/admin/results/process', $this->resultPayload())->assertForbidden();
-        $this->assertDatabaseCount('result_runs', 0);
+        $this->assertSame(0, (int) ExamClass::find($this->f['class'])->result_generation);
         $this->app['env'] = 'production';
         $this->get('/admin/results')->assertForbidden();
     }

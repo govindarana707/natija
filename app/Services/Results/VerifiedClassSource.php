@@ -4,7 +4,6 @@ namespace App\Services\Results;
 
 use App\Models\ExamClass;
 use App\Models\Mark;
-use App\Services\Examinations\ProvisionInitialGradingPolicy;
 use App\Services\Marks\MarksEntryService;
 use App\Support\MarksDecimal;
 use Illuminate\Validation\ValidationException;
@@ -24,11 +23,8 @@ class VerifiedClassSource
     {
         ExactArithmetic::available();
         $this->valid($class->roster_confirmed_at !== null && $class->examination->configuration_locked_at !== null, 'Roster and examination configuration must be locked.');
-        $class->load(['gradingPolicy.bands', 'schoolClass', 'session']);
-        $policy = $class->gradingPolicy;
-        $this->valid(app(ProvisionInitialGradingPolicy::class)->validInitial($policy), 'Supported approved grading policy/bands required.');
-        $policyData = $policy->only(['id', 'name', 'version', 'rounding_mode', 'display_places', 'policy_contract']);
-        $policyData['bands'] = $policy->bands->sortBy('lower_percent')->values()->map(fn ($b) => $b->only(['id', 'lower_percent', 'upper_percent', 'upper_inclusive', 'grade_code', 'grade_point', 'is_ng']))->all();
+        $class->load(['schoolClass', 'session']);
+        $policyData = GradingRegistry::resolve($class->grading_version);
         $subjects = $class->examSubjects()->with('subject:id,code,name,is_active')->orderBy('id')->lockForUpdate()->get()->keyBy('id');
         $this->valid($subjects->isNotEmpty(), 'Missing subject configuration.');
         $configs = [];
@@ -38,7 +34,7 @@ class VerifiedClassSource
             $this->valid(MarksDecimal::cents($subject->credit_hours) > 0, 'Positive subject credit required.');
             $subjectMeta[] = $subject->only(['id', 'subject_id', 'code_snapshot', 'name_snapshot', 'requirement_kind', 'credit_hours', 'theory_max', 'theory_pass', 'practical_max', 'practical_pass', 'revision']);
         }
-        $all = $class->participants()->with(['student:id,identity_revision'])->orderBy('student_id')->orderBy('id')->lockForUpdate()->get();
+        $all = $class->participants()->orderBy('student_id')->orderBy('id')->lockForUpdate()->get();
         $participants = $all->where('roster_status', 'Included')->keyBy('id');
         $this->valid($participants->isNotEmpty(), 'No Included participants to process.');
         $marks = Mark::where('exam_class_id', $class->id)->orderBy('id')->lockForUpdate()->get();
@@ -68,7 +64,7 @@ class VerifiedClassSource
                 $students[$mark->participant_id]['subjects'][$mark->id] = ['subject_id' => $subject->subject_id, 'exam_subject_id' => $subject->id, 'mark_id' => $mark->id, 'mark_revision' => $mark->revision, 'configuration' => $configuration, 'marks' => $values];
                 $sourceMeta[] = $mark->only(['id', 'revision', 'participant_id', 'exam_subject_id', 'author_id', 'original_assignment_id', 'last_editor_id', 'submitted_by', 'reviewed_by', 'review_reason', 'audit_id']) + ['submitted_at' => $mark->submitted_at->format('Y-m-d H:i:s.u'), 'reviewed_at' => $mark->reviewed_at->format('Y-m-d H:i:s.u'), 'values' => $values];
             }
-            $participantMeta[] = ['id' => $participant->id, 'student_id' => $participant->student_id, 'identity_revision' => $participant->student->identity_revision, 'enrollment_id' => $participant->enrollment_id, 'section_label' => $participant->section_label, 'roster_revision' => $participant->roster_revision, 'identity' => $participant->identity_snapshot, 'roll' => $participant->roll_snapshot, 'symbol' => $participant->symbol];
+            $participantMeta[] = ['id' => $participant->id, 'student_id' => $participant->student_id, 'enrollment_id' => $participant->enrollment_id, 'section_label' => $participant->section_label, 'roster_revision' => $participant->roster_revision, 'identity' => $participant->identity_snapshot, 'roll' => $participant->roll_snapshot, 'symbol' => $participant->symbol];
         }
         $this->valid(count($sourceMeta) === $participants->count() * $subjects->count() && $marks->count() === count($sourceMeta), 'The verified class source must exactly match the Included roster.');
         $manifest = ['calculation_version' => ResultCalculator::VERSION, 'exam_id' => $class->exam_id, 'bs_year' => $class->examination->symbol_bs_year, 'class' => ['id' => $class->id, 'source_revision' => $class->source_revision, 'configuration_revision' => $class->configuration_revision, 'roster_revision' => $class->roster_revision], 'participants' => $participantMeta, 'subjects' => $subjectMeta, 'verified_sources' => $sourceMeta, 'policy' => $policyData];

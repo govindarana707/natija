@@ -104,7 +104,8 @@ class MarksSubmissionTest extends MarksWorkflowTestCase
         }
         DB::table('examinations')->where('id', $this->f['exam'])->update(['status' => 'Marks Entry']);
         $this->post($this->marksUrl(), $this->draft(['practical_mark' => '10.00']))->assertRedirect();
-        DB::table('result_runs')->insert(['exam_class_id' => $this->f['class'], 'run_no' => 1, 'source_revision' => 1, 'configuration_revision' => 1, 'roster_revision' => 1, 'grading_policy_id' => DB::table('exam_classes')->where('id', $this->f['class'])->value('grading_policy_id'), 'calculation_version' => 'synthetic-v1', 'request_key' => '00000000-0000-4000-8000-000000000001', 'school_snapshot' => '{}', 'policy_snapshot' => '{}', 'input_manifest' => '{}', 'processed_by' => $this->admin->id]);
+        $this->rejected(fn () => DB::table('exam_classes')->where('id', $this->f['class'])->update(['result_state' => 'Processed', 'revision' => 2, 'result_generation' => 1]), 1644, 'Complete class');
+        DB::table('examinations')->where('id', $this->f['exam'])->update(['status' => 'Processing']);
         $this->postJson($this->marksUrl(), $this->draft())->assertConflict();
         $this->postJson($this->marksUrl(), $this->submission())->assertConflict();
         $this->assertNull(Mark::sole()->submitted_at);

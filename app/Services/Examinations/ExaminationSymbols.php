@@ -24,7 +24,7 @@ class ExaminationSymbols
             $class = $exam->examClasses()->whereKey($classId)->lockForUpdate()->firstOrFail();
             abort_unless($class->roster_confirmed_at !== null, 409, 'Finalize the roster first.');
             $classIds = $exam->examClasses()->pluck('id');
-            abort_if(DB::table('publications')->whereIn('exam_class_id', $classIds)->lockForUpdate()->exists() || DB::table('result_runs')->whereIn('exam_class_id', $classIds)->lockForUpdate()->exists(), 409, 'Published or processed history requires deferred rekey/revision services.');
+            abort_if(DB::table('exam_classes')->whereIn('id', $classIds)->where('result_generation', '>', 0)->lockForUpdate()->exists(), 409, 'Published or processed history requires deferred rekey/revision services.');
             abort_unless(in_array($exam->status, ['Draft', 'Scheduled', 'In Progress', 'Marks Entry'], true), 409);
             $participant = $class->participants()->whereKey($data['participant_id'])->where('roster_status', 'Included')->lockForUpdate()->firstOrFail();
             abort_if($participant->symbol !== null, 409, 'This participant already owns a permanent symbol.');

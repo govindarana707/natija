@@ -90,7 +90,7 @@ class ExaminationScheduling
             abort_unless($exam->status === 'Draft', 409, 'Scheduling changes require Draft.');
             $class = $exam->examClasses()->whereKey($classId)->lockForUpdate()->firstOrFail();
             $this->configurationComplete($exam);
-            abort_if(DB::table('marks')->where('exam_class_id', $class->id)->where('status', '<>', 'Pending')->lockForUpdate()->exists() || DB::table('result_runs')->where('exam_class_id', $class->id)->lockForUpdate()->exists(), 409, 'Marks/result readiness is unavailable for historical rescheduling.');
+            abort_if(DB::table('marks')->where('exam_class_id', $class->id)->where('status', '<>', 'Pending')->lockForUpdate()->exists() || $class->hasOutput(), 409, 'Marks/result readiness is unavailable for historical rescheduling.');
             $subject = $class->examSubjects()->whereKey($data['exam_subject_id'])->lockForUpdate()->firstOrFail();
             $start = CarbonImmutable::createFromFormat('!Y-m-d\TH:i:s', $data['starts_at'], 'Asia/Kathmandu');
             $end = CarbonImmutable::createFromFormat('!Y-m-d\TH:i:s', $data['ends_at'], 'Asia/Kathmandu');

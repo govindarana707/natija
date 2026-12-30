@@ -34,6 +34,6 @@ class ProcessingReadinessTest extends ResultWorkflowTestCase
         $this->postJson($url, $data)->assertUnprocessable();
         CombinedTeacherFixtures::asTeacher($this->admin);
         $this->postJson($url, $data)->assertForbidden();
-        $this->assertDatabaseCount('result_runs', 0);
+        $this->assertSame(0, DB::table('exam_classes')->sum('result_generation'));
     }
 }

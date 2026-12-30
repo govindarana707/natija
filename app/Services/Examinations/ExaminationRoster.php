@@ -65,7 +65,7 @@ class ExaminationRoster
             abort_unless($exam->status === 'Draft', 409, 'Roster changes require Draft.');
             $class = $exam->examClasses()->whereKey($classId)->lockForUpdate()->firstOrFail();
             abort_unless($class->roster_confirmed_at === null && $class->roster_revision === (int) $data['roster_revision'], 409, 'Roster is finalized or stale.');
-            abort_if(DB::table('marks')->where('exam_class_id', $class->id)->where('status', '<>', 'Pending')->lockForUpdate()->exists() || DB::table('result_runs')->where('exam_class_id', $class->id)->lockForUpdate()->exists(), 409, 'Historical marks/results prevent roster changes.');
+            abort_if(DB::table('marks')->where('exam_class_id', $class->id)->where('status', '<>', 'Pending')->lockForUpdate()->exists() || $class->hasOutput(), 409, 'Historical marks/results prevent roster changes.');
             $rows = $this->candidates($class, true);
             $participants = $class->participants()->orderBy('id')->lockForUpdate()->get();
             if ($data['action'] === 'prepare') {

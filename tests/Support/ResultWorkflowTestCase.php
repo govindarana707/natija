@@ -3,7 +3,7 @@
 namespace Tests\Support;
 
 use App\Models\Mark;
-use App\Services\Examinations\ProvisionInitialGradingPolicy;
+use App\Services\Results\GradingRegistry;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 
@@ -15,11 +15,10 @@ abstract class ResultWorkflowTestCase extends ExaminationWorkflowTestCase
 
     protected function prepareResultSource(bool $verifyAll = true): void
     {
-        $policy = app(ProvisionInitialGradingPolicy::class)->provision($this->admin->id, 1, 'Explicit isolated result fixture');
         $offering = DB::table('classes')->insertGetId(['session_id' => $this->f['session'], 'name' => 'Class 10', 'name_normalized' => 'class 10', 'section_mode' => 'Sectioned']);
         $this->resultCohorts = ['A', 'B'];
         $exam = DB::table('examinations')->insertGetId($this->examRow($this->f['session'], 'EXM000002', 'Result Test Examination'));
-        $class = DB::table('exam_classes')->insertGetId(['exam_id' => $exam, 'session_id' => $this->f['session'], 'class_id' => $offering, 'grading_policy_id' => $policy->id]);
+        $class = DB::table('exam_classes')->insertGetId(['exam_id' => $exam, 'session_id' => $this->f['session'], 'class_id' => $offering, 'grading_version' => GradingRegistry::VERSION]);
         foreach (['MATH', 'SCI'] as $i => $code) {
             $course = $this->subject($offering, $code, 'Compulsory');
             $this->resultSubjects[] = DB::table('exam_subjects')->insertGetId(['exam_class_id' => $class, 'class_id' => $offering, 'subject_id' => $course, 'code_snapshot' => $code, 'name_snapshot' => $code.' Synthetic Subject', 'requirement_kind' => 'Compulsory', 'credit_hours' => $i === 0 ? '4.00' : '1.00', 'theory_max' => '100.00', 'theory_pass' => '35.00']);

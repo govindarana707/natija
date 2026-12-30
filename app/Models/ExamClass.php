@@ -12,7 +12,7 @@ class ExamClass extends Model
 
     protected $dateFormat = 'Y-m-d H:i:s.u';
 
-    protected $fillable = ['exam_id', 'session_id', 'class_id', 'grading_policy_id'];
+    protected $fillable = ['exam_id', 'session_id', 'class_id', 'grading_version'];
 
     protected function casts(): array
     {
@@ -20,13 +20,22 @@ class ExamClass extends Model
             'exam_id' => 'integer',
             'session_id' => 'integer',
             'class_id' => 'integer',
-            'grading_policy_id' => 'integer',
             'configuration_revision' => 'integer',
             'roster_revision' => 'integer',
             'source_revision' => 'integer',
             'roster_confirmed_by' => 'integer',
-            'last_run_number' => 'integer',
-            'current_publication_id' => 'integer',
+            'revision' => 'integer',
+            'result_generation' => 'integer',
+            'processed_source_revision' => 'integer',
+            'verified_source_revision' => 'integer',
+            'processed_by' => 'integer',
+            'verified_by' => 'integer',
+            'published_by' => 'integer',
+            'withdrawn_by' => 'integer',
+            'processed_at' => 'immutable_datetime',
+            'verified_at' => 'immutable_datetime',
+            'published_at' => 'immutable_datetime',
+            'withdrawn_at' => 'immutable_datetime',
             'grant_epoch' => 'integer',
             'roster_confirmed_at' => 'immutable_datetime',
             'created_at' => 'immutable_datetime',
@@ -49,11 +58,6 @@ class ExamClass extends Model
         return $this->belongsTo(SchoolClass::class, 'class_id');
     }
 
-    public function gradingPolicy(): BelongsTo
-    {
-        return $this->belongsTo(GradingPolicy::class, 'grading_policy_id');
-    }
-
     public function rosterConfirmedBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'roster_confirmed_by');
@@ -74,18 +78,18 @@ class ExamClass extends Model
         return $this->hasMany(Mark::class, 'exam_class_id');
     }
 
-    public function resultRuns(): HasMany
+    public function studentResults(): HasMany
     {
-        return $this->hasMany(ResultRun::class, 'exam_class_id');
+        return $this->hasMany(StudentResult::class);
     }
 
-    public function publications(): HasMany
+    public function hasOutput(): bool
     {
-        return $this->hasMany(Publication::class, 'exam_class_id');
+        return $this->result_state !== 'Pending';
     }
 
-    public function currentPublication(): BelongsTo
+    public function isPublished(): bool
     {
-        return $this->belongsTo(Publication::class, 'current_publication_id');
+        return $this->result_state === 'Published';
     }
 }

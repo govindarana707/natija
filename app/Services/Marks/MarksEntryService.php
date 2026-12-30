@@ -9,7 +9,6 @@ use App\Models\ExamClass;
 use App\Models\Examination;
 use App\Models\ExamSubject;
 use App\Models\Mark;
-use App\Models\ResultRun;
 use App\Models\SchoolClass;
 use App\Models\SchoolProfile;
 use App\Models\Student;
@@ -62,7 +61,7 @@ class MarksEntryService
             abort_unless(in_array($exam->status, ['Marks Entry', 'Processing'], true)
                 && $exam->configuration_locked_at && $class->roster_confirmed_at
                 && in_array($session->status, ['Planned', 'Active'], true), 409, 'This examination is closed for marks entry.');
-            abort_if($class->current_publication_id || $class->publications()->lockForUpdate()->exists(), 409, 'Publication permanently seals this class.');
+            abort_if($class->published_at, 409, 'Publication permanently seals this class.');
             $roster = Mark::where('exam_subject_id', $subject->id)->where('section_label', $sectionLabel)
                 ->whereHas('participant', fn ($q) => $q->where('roster_status', 'Included'))
                 ->orderBy('id')->lockForUpdate()->get()->keyBy('id');
@@ -122,10 +121,7 @@ class MarksEntryService
             if (! $changes) {
                 return;
             }
-            $runs = $class->resultRuns()->whereIn('status', ['Running', 'Complete', 'Failed'])->orderBy('id')->lockForUpdate()->get();
-            abort_if($runs->isNotEmpty() && $action !== 'correct', 409, 'Only controlled correction can invalidate class output.');
-            abort_if($runs->contains('status', 'Running'), 409, 'Processing in progress.');
-            $runs = $runs->where('status', 'Complete');
+            abort_if($class->hasOutput() && $action !== 'correct', 409, 'Only controlled correction can invalidate class output.');
             $correlation = (string) Str::uuid();
             foreach ($changes as $id => $updates) {
                 $mark = $roster->get($id);
@@ -136,11 +132,8 @@ class MarksEntryService
                     'save' => 'marks.draft_saved','submit' => 'marks.submitted','return' => 'marks.returned','verify' => 'marks.verified','correct' => 'marks.correction_authorized',
                 };
                 $receipt = $this->evidence($actor, $actionName, 'Mark', $mark->id, $correlation, $reason, $before, $mark->getAttributes() + ['source_revision' => $class->source_revision + 1]);
-                if ($action === 'correct' && $runs->isNotEmpty()) {
-                    foreach ($runs as $run) {
-                        $this->invalidate($run, $actor, $receipt, $correlation, $reason);
-                    }
-                    $runs = collect();
+                if ($action === 'correct' && $class->hasOutput()) {
+                    $this->invalidate($class, $actor, $receipt, $correlation, $reason);
                 }
                 $mark->audit_id = $receipt->id;
                 $mark->save();
@@ -196,12 +189,15 @@ class MarksEntryService
             'correlation_id' => $correlation, 'reason' => $reason !== '' ? $reason : null, 'before_data' => $before, 'after_data' => $after, 'occurred_at' => now()]);
     }
 
-    private function invalidate(ResultRun $run, User $actor, AuditEvent $receipt, string $correlation, string $reason): void
+    private function invalidate(ExamClass $class, User $actor, AuditEvent $receipt, string $correlation, string $reason): void
     {
-        $before = $run->only(['run_no', 'source_revision', 'status', 'rank_ready', 'verified_by', 'verified_source_revision', 'verified_at', 'processed_by', 'processed_at']);
-        $before['manifest_sha256'] = hash('sha256', ExactArithmetic::canonical($run->input_manifest));
-        $this->evidence($actor, 'results.invalidated', 'ResultRun', $run->id, $correlation, $reason, $before, ['status' => 'Invalidated', 'authorization_event_id' => $receipt->id]);
-        $run->forceFill(['status' => 'Invalidated', 'rank_ready' => false, 'verified_by' => null, 'verified_at' => null, 'verified_source_revision' => null, 'invalidation_event_id' => $receipt->id])->save();
+        $before = $class->only(['result_generation', 'source_revision', 'result_state', 'verified_by', 'verified_source_revision', 'verified_at', 'processed_by', 'processed_at', 'processing_request_key']);
+        $before['input_sha256'] = bin2hex($class->input_digest);
+        $before['outputs_sha256'] = hash('sha256', ExactArithmetic::canonical($class->studentResults()->orderBy('participant_id')->lockForUpdate()->get()->map(fn ($row) => [$row->participant_id, bin2hex($row->document_digest)])->all()));
+        $this->evidence($actor, 'results.invalidated', 'ExamClass', $class->id, $correlation, $reason, $before, ['result_state' => 'Pending', 'authorization_event_id' => $receipt->id]);
+        $class->forceFill(['result_state' => 'Pending', 'revision' => $class->revision + 1, 'processed_by' => null, 'processed_at' => null, 'processed_source_revision' => null,
+            'input_digest' => null, 'processing_request_key' => null, 'verified_at' => null, 'verified_source_revision' => null, 'verified_by' => null, 'correction_event_id' => $receipt->id])->save();
+        $class->studentResults()->delete();
     }
 
     public function valid(bool $valid, string $message, string $field = 'marks'): void

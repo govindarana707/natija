@@ -9,17 +9,18 @@ class ResultDocument
 {
     public function project(StudentResult $result, string $label = 'Published'): array
     {
-        $run = $result->resultRun;
-        $publication = $run->publication;
-        abort_if($publication && $publication->template_version !== 'NATIJA-A4-v1', 503, 'This historical document template is unsupported.');
-        $school = array_intersect_key($run->school_snapshot, array_flip(['name', 'address', 'phone', 'email', 'principal_name']));
-        $identity = array_intersect_key($result->identity_snapshot, array_flip(['student_code', 'full_name', 'class', 'section', 'session', 'symbol', 'roll_number', 'dob']));
-        $subjects = $result->subjectResults()->orderBy('id')->get()->map(fn ($s) => ['code' => $s->configuration_snapshot['code_snapshot'], 'name' => $s->configuration_snapshot['name_snapshot'], 'full_marks' => $s->subject_max, 'obtained' => $s->subject_obtained, 'grade' => $s->grade_code])->all();
+        $class = $result->examClass;
+        $document = $result->document();
+        abort_if($class->published_at && $class->template_version !== 'NATIJA-A4-v1', 503, 'Unsupported document template.');
+        $subjects = collect($document['subjects'])->map(fn ($line) => ['code' => $line['configuration']['code_snapshot'], 'name' => $line['configuration']['name_snapshot'], 'full_marks' => $line['subject_max'], 'obtained' => $line['subject_obtained'], 'grade' => $line['grade_code']])->all();
 
-        return ['school' => $school, 'logo' => $this->logo($run->school_snapshot['logo_path'] ?? null), 'identity' => $identity, 'exam' => $run->examClass->examination->name, 'subjects' => $subjects, 'totals' => $result->only(['obtained_total', 'applicable_max_total', 'percentage_display', 'gpa_display', 'result_status', 'rank_number']), 'label' => $label, 'revision' => 'Run '.$run->run_no.' / Source '.$run->source_revision];
+        return ['school' => array_intersect_key($document['school'], array_flip(['name', 'address', 'phone', 'email', 'principal_name'])),
+            'logo' => $document['school']['logo'] ?? null, 'identity' => array_intersect_key($document['identity'], array_flip(['student_code', 'full_name', 'class', 'section', 'session', 'symbol', 'roll_number', 'dob'])),
+            'exam' => $document['exam'], 'subjects' => $subjects, 'totals' => $document['totals'], 'label' => $label,
+            'revision' => 'Generation '.$class->result_generation.' / Source '.$class->processed_source_revision];
     }
 
-    private function logo(?string $path): ?string
+    public function logo(?string $path): ?string
     {
         // Never feed database paths/URLs or SVG into the PDF renderer.
         if (! $path || ! preg_match('~\Aschool-logos/[A-Za-z0-9._-]+\.(?:png|jpe?g)\z~D', $path)) {

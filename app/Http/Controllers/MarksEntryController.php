@@ -74,7 +74,7 @@ class MarksEntryController extends Controller
             $rows = $query->orderByRaw('p.roll_snapshot IS NULL')->orderByRaw('CAST(p.roll_snapshot AS UNSIGNED)')->orderBy('p.student_id')->paginate(25)->appends($filters);
             abort_if($rows->currentPage() > $rows->lastPage(), 404);
             $scope = ['exam_id' => $exam->id, 'class_id' => $class->class_id, 'section_label' => $sectionLabel, 'exam_subject_id' => $subject->id, 'expected_exam_revision' => $exam->revision, 'configuration_revision' => $class->configuration_revision, 'roster_revision' => $class->roster_revision, 'source_revision' => $class->source_revision];
-            $open = in_array($exam->status, ['Marks Entry', 'Processing'], true) && $exam->configuration_locked_at && $class->roster_confirmed_at && ! $class->publications()->exists() && ! $class->current_publication_id;
+            $open = in_array($exam->status, ['Marks Entry', 'Processing'], true) && $exam->configuration_locked_at && $class->roster_confirmed_at && ! $class->published_at;
             $reviewable = ! $teacher && $open;
             $editable = $open && (clone $query)->whereIn('ps.status', ['Pending', 'Draft', 'Returned'])->when($exam->status === 'Processing', fn ($q) => $q->whereNotNull('ps.correction_authorized_by'))->exists();
         }

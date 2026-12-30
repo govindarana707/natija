@@ -48,8 +48,6 @@ class ExaminationLifecycle
             $this->valid($classes->isNotEmpty() && $exam->configuration_locked_at !== null, 'Finalize the configured examination rosters first.');
             foreach ($classes as $class) {
                 $this->valid($class->roster_confirmed_at !== null, 'Every examination class requires an explicitly finalized roster.');
-                $policy = $class->gradingPolicy;
-                $this->valid(app(ProvisionInitialGradingPolicy::class)->validInitial($policy), 'An approved supported D06/A04 policy and complete grade bands are required.');
                 $subjects = $class->examSubjects()->orderBy('id')->lockForUpdate()->get();
                 $this->valid($subjects->isNotEmpty(), 'Each class requires valid configured subjects.');
                 foreach ($subjects as $subject) {

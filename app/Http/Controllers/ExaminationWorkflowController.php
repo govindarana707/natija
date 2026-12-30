@@ -52,7 +52,7 @@ class ExaminationWorkflowController extends Controller
         abort_if($subjects->currentPage() > $subjects->lastPage(), 404);
 
         $symbolsEditable = in_array($exam->status, ['Draft', 'Scheduled', 'In Progress', 'Marks Entry'], true)
-            && ! $exam->examClasses()->where(fn ($q) => $q->whereHas('resultRuns')->orWhereHas('publications'))->exists();
+            && ! $exam->examClasses()->where('result_generation', '>', 0)->exists();
 
         return view('admin.examination-workflow', compact('exam', 'class', 'participants', 'subjects', 'symbolsEditable') + ['preview' => ['school' => SchoolProfile::find(1)?->name ?? 'NATIJA', 'year' => AcademicSession::where('status', 'Active')->value('label') ?? 'Not set']]);
     }

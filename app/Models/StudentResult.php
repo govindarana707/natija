@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\Results\ExactArithmetic;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -14,12 +15,12 @@ class StudentResult extends Model
 
     protected $fillable = [];
 
-    protected $hidden = ['comparability_signature'];
+    protected $hidden = ['comparability_signature', 'lookup_digest', 'document_digest', 'document_snapshot'];
 
     protected function casts(): array
     {
         return [
-            'result_run_id' => 'integer',
+            'student_id' => 'integer',
             'exam_class_id' => 'integer',
             'participant_id' => 'integer',
             'rank_number' => 'integer',
@@ -29,16 +30,11 @@ class StudentResult extends Model
             'credit_sum' => 'decimal:2',
             'gpa_display' => 'decimal:2',
             'weighted_grade_sum' => 'decimal:4',
-            'identity_snapshot' => 'array',
-            'comparability_snapshot' => 'array',
+            'document_snapshot' => 'array',
+            'lookup_identity_revision' => 'integer',
             'created_at' => 'immutable_datetime',
             'updated_at' => 'immutable_datetime',
         ];
-    }
-
-    public function resultRun(): BelongsTo
-    {
-        return $this->belongsTo(ResultRun::class, 'result_run_id');
     }
 
     public function examClass(): BelongsTo
@@ -51,18 +47,21 @@ class StudentResult extends Model
         return $this->belongsTo(ExamParticipant::class, 'participant_id');
     }
 
-    public function subjectResults(): HasMany
-    {
-        return $this->hasMany(SubjectResult::class, 'student_result_id');
-    }
-
-    public function lookupKeys(): HasMany
-    {
-        return $this->hasMany(ResultLookupKey::class, 'student_result_id');
-    }
-
     public function accessGrants(): HasMany
     {
         return $this->hasMany(ResultAccessGrant::class, 'student_result_id');
+    }
+
+    public function document(): array
+    {
+        $document = $this->document_snapshot;
+        abort_unless(is_array($document) && hash_equals($this->document_digest, self::digest($document)), 409, 'Sealed result evidence mismatch.');
+
+        return $document;
+    }
+
+    public static function digest(array $document): string
+    {
+        return hash('sha256', ExactArithmetic::canonical($document), true);
     }
 }

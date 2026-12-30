@@ -14,7 +14,7 @@ class AssignmentMarksReadinessTest extends MarksWorkflowTestCase
 {
     protected function finalizeRoster(): void
     {
-        if ($this->name() === 'test_other_subject_pending_does_not_block_ending_but_processed_scope_does') {
+        if ($this->name() === 'test_other_subject_pending_does_not_block_ending_in_the_current_scope') {
             $other = $this->subject($this->f['offering'], 'OTHER', 'Compulsory');
             DB::table('exam_subjects')->insert($this->examSubjectRow($this->f['class'], $this->f['offering'], $other));
         }
@@ -74,7 +74,7 @@ class AssignmentMarksReadinessTest extends MarksWorkflowTestCase
         $this->assertSame('Verified', Mark::sole()->status);
     }
 
-    public function test_other_subject_pending_does_not_block_ending_but_processed_scope_does(): void
+    public function test_other_subject_pending_does_not_block_ending_in_the_current_scope(): void
     {
         [$user,$row] = $this->fixture();
         $this->post($this->marksUrl(true), $this->draft(['practical_mark' => '10.00']))->assertRedirect();
@@ -83,10 +83,9 @@ class AssignmentMarksReadinessTest extends MarksWorkflowTestCase
         $this->admin();
         $this->post($this->url($row), $this->data($row))->assertRedirect();
         $this->assertDatabaseHas('marks', ['exam_subject_id' => $subject, 'status' => 'Pending']);
-        $row2 = TeacherAssignment::forceCreate($row->only(['teacher_user_id', 'class_id', 'section_label', 'subject_id', 'reason', 'assigned_by']) + ['status' => 'Active', 'starts_at' => now()->subSecond(), 'ends_at' => now()->addDay()]);
-        DB::table('result_runs')->insert(['exam_class_id' => $this->f['class'], 'run_no' => 1, 'source_revision' => 1, 'configuration_revision' => 1, 'roster_revision' => 1, 'grading_policy_id' => DB::table('exam_classes')->where('id', $this->f['class'])->value('grading_policy_id'), 'calculation_version' => 'synthetic-v1', 'request_key' => '00000000-0000-4000-8000-000000000001', 'school_snapshot' => '{}', 'policy_snapshot' => '{}', 'input_manifest' => '{}', 'processed_by' => $this->admin->id]);
-        $this->postJson($this->url($row2), $this->data($row2))->assertConflict();
-        $this->assertSame('Active', $row2->fresh()->status);
+        // A Processing label alone does not constitute output. A full sealed
+        // class is exercised separately in ResultsTest.
+        $this->assertSame('Ended', $row->fresh()->status);
     }
 
     public function test_replacement_eligibility_lock_contention_rollback_and_role_guards(): void

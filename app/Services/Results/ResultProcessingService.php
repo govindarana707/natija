@@ -2,11 +2,10 @@
 
 namespace App\Services\Results;
 
+use App\Models\AuditEvent;
 use App\Models\ExamClass;
-use App\Models\ResultRun;
 use App\Models\SchoolProfile;
 use App\Models\StudentResult;
-use App\Models\SubjectResult;
 use App\Services\Examinations\ExaminationMutation;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
@@ -27,63 +26,73 @@ class ResultProcessingService
         abort_unless($class->source_revision === (int) $data['source_revision'] && $class->configuration_revision === (int) $data['configuration_revision'] && $class->roster_revision === (int) $data['roster_revision'], 409, 'Class source/configuration/roster changed.');
     }
 
-    public function process(int $actorId, int $version, int $examId, int $classId, array $data): ResultRun
+    private function calculate(ExamClass $class): array
+    {
+        $source = $this->source->load($class);
+        $digest = hash('sha256', ExactArithmetic::canonical($source['manifest']), true);
+        $prepared = [];
+        foreach ($source['students'] as $id => $student) {
+            $calculated = $this->calculator->calculate($student['subjects'], $source['policy']['bands']);
+            $this->valid(in_array($calculated['result_status'], ['Pass', 'NG'], true), 'Incomplete or invalid result.');
+            foreach (['obtained' => 14, 'maximum' => 14, 'credits' => 14, 'weighted' => 20] as $key => $limit) {
+                $this->valid(strlen((string) ($calculated['exact'][$key] ?? '')) <= $limit, 'Result exceeds approved precision.');
+            }
+            $prepared[$id] = $calculated + ['student_code' => $student['participant']->identity_snapshot['student_code'],
+                'comparability_snapshot' => $this->calculator->descriptor($student['subjects'], $source['policy'])];
+        }
+
+        return [$digest, $this->merit->rank($prepared), $source];
+    }
+
+    private function output(ExamClass $class, array $input, array $calculated, array $school): array
+    {
+        $participant = $input['participant'];
+        $identity = array_replace($participant->identity_snapshot, ['symbol' => $participant->symbol, 'roll_number' => $participant->roll_snapshot]);
+        $lines = [];
+        foreach ($input['subjects'] as $id => $subject) {
+            $lines[] = $calculated['subjects'][$id] + $subject;
+        }
+        $totals = array_intersect_key($calculated, array_flip(['applicable_max_total', 'obtained_total', 'percentage_display', 'weighted_grade_sum', 'credit_sum', 'gpa_display', 'result_status', 'rank_number']));
+        $document = ['school' => $school, 'identity' => $identity, 'exam' => $class->examination->name, 'subjects' => $lines, 'totals' => $totals,
+            'exact' => $calculated['exact'], 'grading_version' => $class->grading_version, 'calculation_version' => ResultCalculator::VERSION,
+            'comparability' => $calculated['comparability_snapshot']];
+
+        return $totals + ['exam_class_id' => $class->id, 'participant_id' => $participant->id, 'student_id' => $participant->student_id,
+            'comparability_signature' => $calculated['comparability_signature'], 'document_snapshot' => $document, 'document_digest' => StudentResult::digest($document)];
+    }
+
+    public function process(int $actorId, int $version, int $examId, int $classId, array $data): ExamClass
     {
         $result = null;
-        // Null parent revision is limited to this idempotent operation; new work checks it below.
         $this->mutation->run($actorId, $version, $examId, null, function ($exam, $actor) use ($classId, $data, &$result) {
-            Gate::forUser($actor)->authorize('process', ResultRun::class);
-            abort_unless($exam->status === 'Processing', 409, 'Explicitly open Processing after full examination readiness.');
+            Gate::forUser($actor)->authorize('process', StudentResult::class);
+            abort_unless($exam->status === 'Processing', 409, 'Open Processing first.');
             $class = $exam->examClasses()->whereKey($classId)->lockForUpdate()->firstOrFail();
             $this->revisions($class, $data);
-            abort_if($class->publications()->lockForUpdate()->exists(), 409, 'Publication history requires deferred replacement/invalidation services.');
-            $source = $this->source->load($class);
-            $manifest = ExactArithmetic::canonical($source['manifest']);
             $key = strtolower($data['request_key']);
-            $byKey = ResultRun::where('request_key', $key)->lockForUpdate()->first();
-            if ($byKey) {
-                abort_unless($byKey->exam_class_id === $class->id && $byKey->source_revision === $class->source_revision && $byKey->grading_policy_id === $class->grading_policy_id && $byKey->calculation_version === ResultCalculator::VERSION, 409, 'Request key belongs to another source identity.');
-            }
-            $existing = $byKey ?? ResultRun::where('exam_class_id', $class->id)->where('source_revision', $class->source_revision)->where('grading_policy_id', $class->grading_policy_id)->where('calculation_version', ResultCalculator::VERSION)->lockForUpdate()->first();
-            if ($existing) {
-                abort_unless(ExactArithmetic::canonical($existing->input_manifest) === $manifest, 409, 'Stored and current source manifests differ.');
-                if ($existing->status === 'Complete') {
-                    $result = $existing;
+            abort_if($class->published_at || ExamClass::where('processing_request_key', $key)->whereKeyNot($class->id)->exists(), 409, 'Class sealed or conflicting request key.');
+            if ($class->hasOutput()) {
+                $this->assertCurrentOutput($class);
+                $result = $class;
 
-                    return false;
-                }
-                abort_unless($existing->status === 'Failed' && $existing->request_key === $key && ! $existing->studentResults()->exists() && $existing->verified_at === null, 409, 'Unsealed legacy staging requires controlled reconciliation.');
+                return false;
             }
-            abort_unless($exam->revision === (int) $data['expected_exam_revision'], 409, 'Examination changed. Refresh before new processing.');
-            $prepared = [];
+            abort_if(AuditEvent::where('action', 'results.processed')->where('after_data->request_key', $key)->exists(), 409, 'Retired processing request.');
+            abort_unless($exam->revision === (int) $data['expected_exam_revision'], 409, 'Examination changed. Refresh.');
+            [$digest,$prepared,$source] = $this->calculate($class);
+            $school = SchoolProfile::findOrFail(1)->only(['name', 'address', 'phone', 'email', 'principal_name', 'logo_path']);
+            $school['logo'] = app(ResultDocument::class)->logo($school['logo_path']);
+            unset($school['logo_path']);
+            abort_if($class->studentResults()->exists(), 409, 'Unexpected pending output.');
             foreach ($source['students'] as $id => $student) {
-                $calculated = $this->calculator->calculate($student['subjects'], $source['policy']['bands']);
-                $this->valid(in_array($calculated['result_status'], ['Pass', 'NG'], true), 'Incomplete/invalid results cannot seal a class run.');
-                $this->valid(strlen($calculated['exact']['obtained']) <= 14 && strlen($calculated['exact']['maximum']) <= 14 && strlen($calculated['exact']['credits']) <= 14 && ($calculated['exact']['weighted'] === null || strlen($calculated['exact']['weighted']) <= 20), 'Calculated values exceed approved fixed-precision storage.');
-                $prepared[$id] = $calculated + ['student_code' => $student['participant']->identity_snapshot['student_code'], 'comparability_snapshot' => $this->calculator->descriptor($student['subjects'], $source['policy'])];
+                $calculated = $prepared[$id];
+                StudentResult::forceCreate($this->output($class, $source['students'][$id], $calculated, $school));
             }
-            $prepared = $this->merit->rank($prepared);
-            if ($existing) {
-                $run = $existing;
-                $run->forceFill(['status' => 'Running', 'failure_code' => null, 'processed_at' => null, 'rank_ready' => false])->save();
-            } else {
-                $next = $class->last_run_number + 1;
-                abort_if(ResultRun::where('exam_class_id', $class->id)->where('run_no', '>=', $next)->exists(), 409, 'Run counter requires approved reconciliation.');
-                $run = ResultRun::forceCreate(['exam_class_id' => $class->id, 'run_no' => $next, 'source_revision' => $class->source_revision, 'configuration_revision' => $class->configuration_revision, 'roster_revision' => $class->roster_revision, 'grading_policy_id' => $class->grading_policy_id, 'calculation_version' => ResultCalculator::VERSION, 'request_key' => $key, 'status' => 'Running', 'school_snapshot' => SchoolProfile::findOrFail(1)->only(['name', 'address', 'phone', 'email', 'principal_name', 'logo_path']), 'policy_snapshot' => $source['policy'], 'input_manifest' => $source['manifest'], 'processed_by' => $actor->id]);
-                $class->last_run_number = $next;
-                $class->save();
-            }
-            foreach ($prepared as $id => $calculated) {
-                $input = $source['students'][$id];
-                $participant = $input['participant'];
-                $record = StudentResult::forceCreate(array_intersect_key($calculated, array_flip(['applicable_max_total', 'obtained_total', 'percentage_display', 'weighted_grade_sum', 'credit_sum', 'gpa_display', 'result_status', 'comparability_signature', 'comparability_snapshot', 'rank_number'])) + ['result_run_id' => $run->id, 'exam_class_id' => $class->id, 'participant_id' => $id, 'identity_snapshot' => array_replace($participant->identity_snapshot, ['symbol' => $participant->symbol, 'roll_number' => $participant->roll_snapshot])]);
-                foreach ($input['subjects'] as $psId => $subject) {
-                    SubjectResult::forceCreate($calculated['subjects'][$psId] + ['student_result_id' => $record->id, 'participant_id' => $id, 'mark_id' => $psId, 'mark_revision' => $subject['mark_revision'], 'configuration_snapshot' => $subject['configuration'] + ['subject_id' => $subject['subject_id']]]);
-                }
-            }
-            $run->forceFill(['status' => 'Complete', 'processed_at' => now(), 'rank_ready' => true])->save();
-            $this->mutation->audit($actor, $existing ? 'results.run_retried' : 'results.processed', 'ResultRun', $run->id, ['run_no' => $run->run_no, 'source_revision' => $run->source_revision, 'students' => count($prepared), 'manifest_sha256' => hash('sha256', $manifest)]);
-            $result = $run;
+            $class->forceFill(['result_state' => 'Processed', 'revision' => $class->revision + 1, 'result_generation' => $class->result_generation + 1,
+                'processing_request_key' => $key, 'input_digest' => $digest, 'processed_by' => $actor->id, 'processed_at' => now(),
+                'processed_source_revision' => $class->source_revision])->save();
+            $this->mutation->audit($actor, 'results.processed', 'ExamClass', $class->id, ['request_key' => $key, 'generation' => $class->result_generation, 'source_revision' => $class->source_revision, 'students' => count($prepared), 'input_sha256' => bin2hex($digest)]);
+            $result = $class;
 
             return true;
         });
@@ -91,39 +100,36 @@ class ResultProcessingService
         return $result;
     }
 
-    public function verify(int $actorId, int $version, int $examId, int $classId, int $runId, array $data): void
+    public function verify(int $actorId, int $version, int $examId, int $classId, int $generation, array $data): void
     {
-        $this->mutation->run($actorId, $version, $examId, (int) $data['expected_exam_revision'], function ($exam, $actor) use ($classId, $runId, $data): void {
-            abort_unless($exam->status === 'Processing', 409);
+        $this->mutation->run($actorId, $version, $examId, (int) $data['expected_exam_revision'], function ($exam, $actor) use ($classId, $generation, $data) {
             $class = $exam->examClasses()->whereKey($classId)->lockForUpdate()->firstOrFail();
+            Gate::forUser($actor)->authorize('verify', [StudentResult::class, $class]);
             $this->revisions($class, $data);
-            $run = ResultRun::whereKey($runId)->where('exam_class_id', $class->id)->lockForUpdate()->firstOrFail();
-            Gate::forUser($actor)->authorize('verify', $run);
-            abort_unless($run->status === 'Complete' && $run->rank_ready && $run->verified_at === null && $run->source_revision === $class->source_revision && $run->configuration_revision === $class->configuration_revision && $run->roster_revision === $class->roster_revision && $run->grading_policy_id === $class->grading_policy_id && $run->calculation_version === ResultCalculator::VERSION, 409, 'Run is stale, unsupported or already verified.');
-            abort_if($class->publications()->lockForUpdate()->exists(), 409, 'Publication workflow remains unavailable.');
-            $this->assertCurrentOutput($class, $run);
-            $run->forceFill(['verified_by' => $actor->id, 'verified_at' => now(), 'verified_source_revision' => $run->source_revision])->save();
-            $this->mutation->audit($actor, 'results.verified', 'ResultRun', $run->id, ['source_revision' => $run->source_revision, 'reason' => $data['reason']]);
+            abort_unless($exam->status === 'Processing' && $class->result_state === 'Processed' && $generation === $class->result_generation, 409, 'Verify only the current processed class.');
+            $this->assertCurrentOutput($class);
+            $class->forceFill(['result_state' => 'Verified', 'verified_by' => $actor->id, 'verified_at' => now(), 'verified_source_revision' => $class->source_revision, 'revision' => $class->revision + 1])->save();
+            $this->mutation->audit($actor, 'results.verified', 'ExamClass', $classId, ['generation' => $generation, 'source_revision' => $class->source_revision, 'reason' => $data['reason']]);
         });
     }
 
-    public function assertCurrentOutput(ExamClass $class, ResultRun $run): void
+    public function assertCurrentOutput(ExamClass $class): void
     {
-        abort_unless($run->status === 'Complete' && $run->rank_ready && $run->source_revision === $class->source_revision && $run->configuration_revision === $class->configuration_revision && $run->roster_revision === $class->roster_revision && $run->grading_policy_id === $class->grading_policy_id && $run->calculation_version === ResultCalculator::VERSION, 409, 'Result revision is stale or unsupported.');
-        $source = $this->source->load($class);
-        abort_unless(ExactArithmetic::canonical($source['manifest']) === ExactArithmetic::canonical($run->input_manifest), 409, 'Current inputs differ from the sealed manifest.');
-        $records = $run->studentResults()->with('subjectResults')->orderBy('participant_id')->get()->keyBy('participant_id');
-        $this->valid($records->count() === count($source['students']), 'Incomplete class output.');
-        foreach ($source['students'] as $id => $input) {
+        abort_unless($class->hasOutput() && $class->processed_source_revision === $class->source_revision, 409, 'Current processed output required.');
+        [$digest,$prepared,$source] = $this->calculate($class);
+        abort_unless(hash_equals($class->input_digest, $digest), 409, 'Verified inputs have changed.');
+        $records = $class->studentResults()->orderBy('participant_id')->lockForUpdate()->get()->keyBy('participant_id');
+        $this->valid($records->count() === count($prepared), 'Incomplete class output.');
+        $school = $records->first()->document()['school'];
+        foreach ($prepared as $id => $calculated) {
             $record = $records->get($id);
-            $this->valid($record !== null && in_array($record->result_status, ['Pass', 'NG'], true), 'Invalid/incomplete student output.');
-            $this->valid($record->subjectResults->count() === count($input['subjects']), 'Incomplete subject output.');
-            $actual = $record->subjectResults->keyBy('mark_id');
-            foreach ($input['subjects'] as $psId => $subject) {
-                $output = $actual->get($psId);
-                $this->valid($output !== null && $output->mark_revision === $subject['mark_revision'], 'Subject output has the wrong verified source.');
+            $this->valid($record !== null, 'Missing student output.');
+            $record->document();
+            foreach ($this->output($class,$source['students'][$id],$calculated,$school) as $field => $value) {
+                if ($field !== 'document_snapshot') {
+                    $this->valid($value === $record->$field,'Sealed output differs from recalculation.');
+                }
             }
-            $this->valid($record->result_status === 'Pass' ? ($record->rank_number !== null && $record->gpa_display !== null) : ($record->rank_number === null && $record->gpa_display === null), 'Invalid merit/GPA eligibility.');
         }
     }
 }

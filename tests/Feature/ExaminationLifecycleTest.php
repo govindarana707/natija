@@ -3,7 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\ExamParticipant;
-use App\Services\Examinations\ProvisionInitialGradingPolicy;
+use App\Services\Results\GradingRegistry;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Tests\Support\CombinedTeacherFixtures;
@@ -29,8 +29,7 @@ class ExaminationLifecycleTest extends ExaminationWorkflowTestCase
     private function ready(bool $allocate = true): void
     {
         $this->finalizeRoster();
-        $policy = app(ProvisionInitialGradingPolicy::class)->provision($this->admin->id, 1, 'Explicit test fixture');
-        DB::table('exam_classes')->where('id', $this->f['class'])->update(['grading_policy_id' => $policy->id]);
+        DB::table('exam_classes')->where('id', $this->f['class'])->update(['grading_version' => GradingRegistry::VERSION]);
         if ($allocate) {
             $this->post($this->workflowUrl('symbols'), ['expected_revision' => $this->expected(), 'participant_id' => ExamParticipant::sole()->id, 'mode' => 'Automatic', 'reason' => 'Synthetic symbol', 'confirmed' => 1])->assertRedirect();
         }

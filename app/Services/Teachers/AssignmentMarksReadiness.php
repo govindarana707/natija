@@ -14,7 +14,7 @@ class AssignmentMarksReadiness
 {
     public function check(int $offering, string $sectionLabel, int $subject, bool $ending): void
     {
-        foreach (['exam_subjects', 'exam_classes', 'exam_participants', 'marks', 'result_runs', 'publications'] as $table) {
+        foreach (['exam_subjects', 'exam_classes', 'exam_participants', 'marks'] as $table) {
             abort_unless(Schema::hasTable($table), 409, 'Marks readiness schema is unavailable.');
         }
         $subjects = ExamSubject::where('class_id', $offering)->where('subject_id', $subject)->orderBy('id')->get();
@@ -33,7 +33,7 @@ class AssignmentMarksReadiness
         Examination::whereIn('id', $examIds)->orderBy('id')->lockForUpdate()->get(['id']);
         $classes = ExamClass::whereIn('id', $relevant)->orderBy('id')->lockForUpdate()->get();
         foreach ($classes as $class) {
-            abort_if($class->resultRuns()->lockForUpdate()->exists() || $class->publications()->lockForUpdate()->exists(), 409, 'Processed/published scope requires deferred correction/invalidation services.');
+            abort_if($class->hasOutput(), 409, 'Processed/published scope requires deferred correction/invalidation services.');
         }
         $marks = Mark::whereIn('exam_subject_id', $subjects->pluck('id'))->where('section_label', $sectionLabel)->orderBy('id')->lockForUpdate()->get();
         if ($ending) {

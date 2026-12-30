@@ -2,16 +2,17 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\AuditEvent;
+use App\Models\ExamSubject;
 use App\Models\Mark;
-use App\Models\MarksImport;
 use App\Models\SchoolProfile;
 use App\Models\User;
-use App\Services\Examinations\ExaminationMutation;
 use App\Services\Spreadsheets\MarksWorkbook;
 use App\Support\SectionLabel;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Storage;
 
 class MarksWorkbookController extends Controller
 {
@@ -47,28 +48,69 @@ class MarksWorkbookController extends Controller
         return response($bytes)->header('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')->header('Content-Disposition', 'attachment; filename="marks-template.xlsx"')->header('Cache-Control', 'no-store, private');
     }
 
-    private function authorized(Request $request, int $id): MarksImport
+    private function authorized(Request $request, string $id, bool $optional = false): ?object
     {
         $this->guard();
-        $import = MarksImport::findOrFail($id);
-        abort_unless($request->user()->role === 'Admin' || $import->requested_by === $request->user()->id, 403);
-        Gate::authorize('enter', [Mark::class, $import->examSubject, $import->section_label]);
+        $receipt = AuditEvent::where('correlation_id', $id)->whereIn('action', ['marks.import_applied', 'marks.import_cancelled'])->first();
+        if ($receipt) {
+            $data = $receipt->after_data;
+            $record = (object) [
+                'id' => $id, 'requested_by' => $receipt->actor_id, 'auth_version' => $data['auth_version'],
+                'session_hash' => $data['session_hash'], 'exam_subject_id' => $receipt->entity_id,
+                'section_label' => $data['scope']['section_label'], 'metadata_snapshot' => ['apply_scope' => $data['scope']],
+                'file_checksum' => $data['checksum'], 'row_count' => $data['row_count'], 'private_path' => null,
+                'status' => $receipt->action === 'marks.import_applied' ? 'Applied' : 'Cancelled',
+                'source_name' => 'Marks workbook', 'outcome' => [],
+            ];
+        } else {
+            $record = $request->session()->get('marks_preview');
+            if (! $record || $record->id !== $id) {
+                abort_unless($optional, 403);
 
-        return $import;
+                return null;
+            }
+            // Authorization and rendering must not attach live Eloquent relations to the stored preview.
+            $record = clone $record;
+            if ($record->delete_after <= now()) {
+                $this->discard($request, $record);
+                abort(409, 'Preview expired. Upload a fresh template.');
+            }
+        }
+        abort_unless($record->requested_by === $request->user()->id
+            && $record->auth_version === $request->session()->get('staff_auth_version')
+            && hash_equals($record->session_hash, hash('sha256', $request->session()->getId())), 403);
+        $record->examSubject = ExamSubject::findOrFail($record->exam_subject_id);
+        Gate::authorize('enter', [Mark::class, $record->examSubject, $record->section_label]);
+
+        return $record;
+    }
+
+    private function discard(Request $request, object $record): void
+    {
+        if ($record->private_path) {
+            Storage::disk('local')->delete($record->private_path);
+        }
+        if ($request->session()->get('marks_preview')?->id === $record->id) {
+            $request->session()->forget('marks_preview');
+        }
     }
 
     public function upload(Request $request, MarksWorkbook $service)
     {
         $data = $this->scope($request, true);
-        $existing = MarksImport::where('requested_by', $request->user()->id)->where('request_key', strtolower($data['request_key']))->first();
+        $existing = $this->authorized($request, strtolower($data['request_key']), true);
         if ($existing) {
-            $this->authorized($request, $existing->id);
-            foreach (['exam_id', 'class_id', 'section_label', 'exam_subject_id'] as $key) {
-                abort_unless($key === 'section_label' ? (string) $data[$key] === (string) $existing->metadata_snapshot['apply_scope'][$key] : (int) $data[$key] === (int) $existing->metadata_snapshot['apply_scope'][$key], 409);
+            foreach ($existing->metadata_snapshot['apply_scope'] as $key => $value) {
+                $matches = $key === 'section_label'
+                    ? (string) $data[$key] === (string) $value
+                    : (int) $data[$key] === (int) $value;
+                abort_unless($matches, 409, 'Request scope changed.');
             }
-            abort_unless(hash_equals($existing->file_checksum, hash_file('sha256', $request->file('file')->getRealPath(), true)), 409);
+            abort_unless(hash_equals($existing->file_checksum, hash_file('sha256', $request->file('file')->getRealPath())), 409);
 
-            return redirect()->route('marks.import.show', $existing);
+            abort_if($existing->status === 'Cancelled', 409);
+
+            return redirect()->route('marks.import.show', $existing->id);
         }
         $file = $request->file('file');
         unset($data['file']);
@@ -76,10 +118,15 @@ class MarksWorkbookController extends Controller
         unset($data['request_key']);
         $import = $service->upload($request->user()->id, $request->session()->get('staff_auth_version'), $data, $file, $key);
 
-        return redirect()->route('marks.import.show', $import);
+        if ($previous = $request->session()->get('marks_preview')) {
+            $this->discard($request, $previous);
+        }
+        $request->session()->put('marks_preview', $import);
+
+        return redirect()->route('marks.import.show', $import->id);
     }
 
-    public function show(Request $request, int $import, MarksWorkbook $service)
+    public function show(Request $request, string $import, MarksWorkbook $service)
     {
         $record = $this->authorized($request, $import);
         $previewRows = $record->status === 'Validated' && $record->delete_after > now() ? $service->prepare($record) : null;
@@ -87,24 +134,26 @@ class MarksWorkbookController extends Controller
         return response()->view('marks.import', compact('record', 'previewRows') + ['preview' => ['school' => SchoolProfile::find(1)?->name ?? 'NATIJA', 'year' => $record->examSubject->examClass->session->label]])->header('Cache-Control', 'no-store, private');
     }
 
-    public function apply(Request $request, int $import, MarksWorkbook $service)
+    public function apply(Request $request, string $import, MarksWorkbook $service)
     {
         $this->confirmed($request);
         $record = $this->authorized($request, $import);
+        abort_unless(in_array($record->status, ['Applied', 'Validated'], true), 409);
         $prepared = $record->status === 'Applied' ? null : $service->prepare($record);
         // The common school lock serializes duplicate confirmation before revision-sensitive draft work.
         DB::transaction(function () use ($request, $record, $service, $prepared): void {
             SchoolProfile::whereKey(1)->lockForUpdate()->firstOrFail();
             $actor = User::whereKey($request->user()->id)->lockForUpdate()->firstOrFail();
             abort_unless($actor->auth_version === $request->session()->get('staff_auth_version'), 403);
-            $record->refresh();
-            Gate::forUser($actor)->authorize('enter', [Mark::class, $record->examSubject, $record->section_label]);
-            if ($record->status !== 'Applied') {
-                $service->apply($actor->id, $actor->auth_version, $record, $prepared);
+            $current = $this->authorized($request, $record->id);
+            Gate::forUser($actor)->authorize('enter', [Mark::class, $current->examSubject, $current->section_label]);
+            if ($current->status !== 'Applied') {
+                $service->apply($actor->id, $actor->auth_version, $current, $prepared);
             }
         });
+        $this->discard($request, $record);
 
-        return redirect()->route('marks.import.show', $record)->with('importSaved', 'Import applied once to the draft. No marks were submitted.');
+        return redirect()->route('marks.import.show', $record->id)->with('importSaved', 'Import applied once to the draft. No marks were submitted.');
     }
 
     private function confirmed(Request $request): void
@@ -113,7 +162,7 @@ class MarksWorkbookController extends Controller
         abort_if(array_diff(array_keys($request->all()), ['_token', 'confirmed', 'reason']), 422);
     }
 
-    public function cancel(Request $request, int $import)
+    public function cancel(Request $request, string $import)
     {
         $this->confirmed($request);
         $request->validate(['reason' => ['nullable', 'string', 'max:500']]);
@@ -122,13 +171,13 @@ class MarksWorkbookController extends Controller
             SchoolProfile::whereKey(1)->lockForUpdate()->firstOrFail();
             $actor = User::whereKey($request->user()->id)->lockForUpdate()->firstOrFail();
             abort_unless($actor->auth_version === $request->session()->get('staff_auth_version'), 403);
-            $locked = MarksImport::whereKey($record->id)->lockForUpdate()->firstOrFail();
-            Gate::forUser($actor)->authorize('enter', [Mark::class, $locked->examSubject, $locked->section_label]);
-            abort_unless(in_array($locked->status, ['Uploaded', 'Validated'], true), 409, 'Only unapplied imports can be cancelled.');
-            $locked->forceFill(['status' => 'Cancelled', 'cancelled_by' => $actor->id, 'cancelled_at' => now(), 'cancel_reason' => $request->input('reason')])->save();
-            app(ExaminationMutation::class)->audit($actor, 'marks.import_cancelled', 'MarksImport', $locked->id, []);
+            $current = $this->authorized($request, $record->id);
+            Gate::forUser($actor)->authorize('enter', [Mark::class, $current->examSubject, $current->section_label]);
+            abort_unless(in_array($current->status, ['Validated', 'Rejected'], true), 409);
+            app(MarksWorkbook::class)->record($actor, $current, 'cancelled');
         });
+        $this->discard($request, $record);
 
-        return redirect()->route('marks.import.show', $record);
+        return redirect()->route('marks.import.show', $record->id);
     }
 }

@@ -2,8 +2,8 @@
 
 namespace App\Services\Spreadsheets;
 
-use App\Models\MarksImport;
-use App\Services\Examinations\ExaminationMutation;
+use App\Models\AuditEvent;
+use App\Models\User;
 use App\Services\Marks\MarksEntryService;
 use App\Services\Results\ExactArithmetic;
 use Illuminate\Http\UploadedFile;
@@ -172,10 +172,10 @@ class MarksWorkbook
         return ['rows' => $changes, 'outcome' => ['supplied_rows' => count($parsed['rows']), 'missing_rows' => count(array_diff_key($context['students'], $seen)), 'errors' => $errors]];
     }
 
-    public function upload(int $actorId, int $version, array $scope, UploadedFile $file, string $key): MarksImport
+    public function upload(int $actorId, int $version, array $scope, UploadedFile $file, string $key): object
     {
         $this->marks->valid($file->isValid() && strtolower($file->getClientOriginalExtension()) === 'xlsx' && $file->getSize() > 0 && $file->getSize() <= 5000000, 'Upload a valid XLSX file, at most 5,000,000 bytes.');
-        $checksum = hash_file('sha256', $file->getRealPath(), true);
+        $checksum = hash_file('sha256', $file->getRealPath());
         $parsed = null;
         $failure = null;
         try {
@@ -186,12 +186,7 @@ class MarksWorkbook
         $path = null;
         try {
             return $this->marks->withScope($actorId, $version, $scope, function ($actor, $assignment, $exam, $class, $subject, $sectionLabel, $config, $roster) use ($scope, $file, $key, $checksum, $parsed, $failure, &$path) {
-                $existing = MarksImport::where('requested_by', $actor->id)->where('request_key', $key)->lockForUpdate()->first();
-                if ($existing) {
-                    abort_unless($existing->exam_subject_id === $subject->id && $existing->section_label === $sectionLabel && hash_equals($existing->file_checksum, $checksum), 409, 'Import request key was already used.');
-
-                    return $existing;
-                }
+                abort_if(AuditEvent::where('correlation_id', $key)->where('action', 'like', 'marks.import_%')->exists(), 409, 'Use a new request key.');
                 abort_unless($roster->contains(fn ($mark) => in_array($mark->status, ['Pending', 'Draft', 'Returned'], true)
                     && ($exam->status === 'Marks Entry' || $mark->correction_authorized_by)
                 ), 409, 'No editable marks remain in this scope.');
@@ -209,8 +204,25 @@ class MarksWorkbook
                     $path = 'marks-imports/'.Str::uuid().'.xlsx';
                     abort_unless(Storage::disk('local')->put($path, file_get_contents($file->getRealPath())), 503, 'Private upload storage unavailable.');
                 }
-                $import = MarksImport::forceCreate(['exam_subject_id' => $subject->id, 'section_label' => $sectionLabel, 'requested_by' => $actor->id, 'request_key' => $key, 'template_version' => SafeWorkbook::VERSION, 'expected_source_revision' => $class->source_revision, 'expected_configuration_revision' => $class->configuration_revision, 'expected_roster_revision' => $class->roster_revision, 'metadata_snapshot' => ['template' => $context['metadata'], 'apply_scope' => $applyScope], 'source_name' => substr(preg_replace('/[^A-Za-z0-9._-]/', '_', basename($file->getClientOriginalName())), 0, 255), 'file_checksum' => $checksum, 'size_bytes' => $file->getSize(), 'row_count' => count($parsed['rows'] ?? []), 'private_path' => $path, 'status' => $outcome['errors'] ? 'Rejected' : 'Validated', 'outcome' => $outcome, 'delete_after' => now()->addHours(23)]);
-                app(ExaminationMutation::class)->audit($actor, 'marks.import_previewed', 'MarksImport', $import->id, ['status' => $import->status, 'rows' => $import->row_count, 'error_count' => count($outcome['errors']), 'checksum' => bin2hex($checksum)]);
+                $import = (object) [
+                    'id' => $key,
+                    'exam_subject_id' => $subject->id,
+                    'section_label' => $sectionLabel,
+                    'requested_by' => $actor->id,
+                    'auth_version' => $actor->auth_version,
+                    'session_hash' => hash('sha256', session()->getId()),
+                    'metadata_snapshot' => ['template' => $context['metadata'], 'apply_scope' => $applyScope],
+                    'source_name' => substr(preg_replace('/[^A-Za-z0-9._-]/', '_', basename($file->getClientOriginalName())), 0, 255),
+                    'file_checksum' => $checksum,
+                    'row_count' => count($parsed['rows'] ?? []),
+                    'private_path' => $path,
+                    'status' => $outcome['errors'] ? 'Rejected' : 'Validated',
+                    'outcome' => $outcome,
+                    'delete_after' => now()->addMinutes(15),
+                ];
+                $this->record($actor, $import, 'previewed', [
+                    'status' => $import->status, 'rows' => $import->row_count, 'error_count' => count($outcome['errors']),
+                ]);
 
                 return $import;
             });
@@ -222,14 +234,13 @@ class MarksWorkbook
         }
     }
 
-    public function apply(int $actorId, int $version, MarksImport $import, ?array $prepared = null): void
+    public function apply(int $actorId, int $version, object $import, ?array $prepared = null): void
     {
         abort_unless($import->status === 'Validated' && $import->delete_after > now(), 409, 'Import is not available for apply.');
         $parsed = $prepared ?? $this->prepare($import);
         $scope = $import->metadata_snapshot['apply_scope'];
         $this->marks->withScope($actorId, $version, $scope, function ($actor, $assignment, $exam, $class, $subject, $sectionLabel, $config, $roster) use ($import, $scope, $parsed): void {
-            $locked = MarksImport::whereKey($import->id)->lockForUpdate()->firstOrFail();
-            abort_unless($locked->status === 'Validated' && $locked->delete_after > now() && $locked->exam_subject_id === $subject->id && $locked->section_label === $sectionLabel, 409);
+            abort_unless($import->delete_after > now() && $import->exam_subject_id === $subject->id && $import->section_label === $sectionLabel, 409);
             $context = $this->context($exam, $class, $subject, $sectionLabel, $config, $roster);
             $expected = $context['metadata'];
             abort_unless(ExactArithmetic::canonical($expected) === ExactArithmetic::canonical($import->metadata_snapshot['template']) && ExactArithmetic::canonical($parsed['metadata']) === ExactArithmetic::canonical($expected), 409, 'Stale template, roster, identity or draft.');
@@ -238,21 +249,34 @@ class MarksWorkbook
             if ($validated['rows']) {
                 $this->marks->save($actor->id, $actor->auth_version, $scope + ['action' => 'save', 'rows' => $validated['rows']]);
             }
-            $locked->forceFill(['status' => 'Applied', 'applied_at' => now(), 'outcome' => $validated['outcome']])->save();
-            app(ExaminationMutation::class)->audit($actor, 'marks.import_applied', 'MarksImport', $locked->id, ['exam_subject_id' => $subject->id, 'section_label' => $sectionLabel, 'changed_or_supplied_rows' => count($validated['rows'])]);
+            $this->record($actor, $import, 'applied', ['changed_or_supplied_rows' => count($validated['rows'])]);
         });
     }
 
-    public function prepare(MarksImport $import): array
+    public function record(User $actor, object $import, string $event, array $summary = []): void
+    {
+        AuditEvent::forceCreate([
+            'actor_id' => $actor->id, 'actor_kind' => 'Staff', 'action' => 'marks.import_'.$event,
+            'entity_type' => 'ExamSubject', 'entity_id' => $import->exam_subject_id,
+            'correlation_id' => $import->id, 'occurred_at' => now(),
+            'after_data' => $summary + [
+                'scope' => $import->metadata_snapshot['apply_scope'],
+                'checksum' => $import->file_checksum, 'auth_version' => $actor->auth_version,
+                'session_hash' => $import->session_hash, 'row_count' => $import->row_count,
+            ],
+        ]);
+    }
+
+    public function prepare(object $import): array
     {
         return $this->parse($this->path($import));
     }
 
-    public function path(MarksImport $import): string
+    public function path(object $import): string
     {
         abort_unless(is_string($import->private_path) && preg_match('~\Amarks-imports/[0-9a-f-]{36}\.xlsx\z~D', $import->private_path), 409, 'Private import artifact is unavailable.');
         $path = Storage::disk('local')->path($import->private_path);
-        abort_unless(is_file($path) && hash_equals($import->file_checksum, hash_file('sha256', $path, true)), 409, 'Private artifact is missing or changed.');
+        abort_unless(is_file($path) && hash_equals($import->file_checksum, hash_file('sha256', $path)), 409, 'Private artifact is missing or changed.');
 
         return $path;
     }

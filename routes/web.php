@@ -186,9 +186,9 @@ foreach (['admin' => 'Admin', 'teacher' => 'Teacher'] as $portal => $role) {
     });
 }
 Route::middleware(['auth', EnsureStaffSession::class, 'throttle:20,1,marks-import'])->group(function () {
-    Route::get('/staff/marks-imports/{import}', [MarksWorkbookController::class, 'show'])->whereNumber('import')->name('marks.import.show');
-    Route::post('/staff/marks-imports/{import}/apply', [MarksWorkbookController::class, 'apply'])->whereNumber('import')->name('marks.import.apply');
-    Route::post('/staff/marks-imports/{import}/cancel', [MarksWorkbookController::class, 'cancel'])->whereNumber('import')->name('marks.import.cancel');
+    Route::get('/staff/marks-imports/{import}', [MarksWorkbookController::class, 'show'])->whereUuid('import')->name('marks.import.show');
+    Route::post('/staff/marks-imports/{import}/apply', [MarksWorkbookController::class, 'apply'])->whereUuid('import')->name('marks.import.apply');
+    Route::post('/staff/marks-imports/{import}/cancel', [MarksWorkbookController::class, 'cancel'])->whereUuid('import')->name('marks.import.cancel');
 });
 
 Route::get('/admin/exports/{kind}', [SpreadsheetExportController::class, 'download'])->whereIn('kind', ['students', 'marks', 'results', 'merit'])->middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':Admin', 'throttle:10,1,exports'])->name('admin.exports');

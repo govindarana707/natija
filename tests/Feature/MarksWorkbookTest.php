@@ -3,7 +3,6 @@
 namespace Tests\Feature;
 
 use App\Models\Mark;
-use App\Models\MarksImport;
 use App\Services\Spreadsheets\ImportCleanup;
 use App\Services\Spreadsheets\MarksWorkbook;
 use App\Services\Spreadsheets\SafeWorkbook;
@@ -49,21 +48,33 @@ class MarksWorkbookTest extends MarksWorkflowTestCase
         }
     }
 
-    private function upload(UploadedFile $file, ?string $key = null): MarksImport
+    private function upload(UploadedFile $file, ?string $key = null): object
     {
         $role = auth()->user()->role === 'Admin' ? 'admin' : 'teacher';
         $this->post('/'.$role.'/marks-xlsx/upload', $this->marksScope() + ['request_key' => $key ?? (string) Str::uuid(), 'file' => $file])->assertRedirect();
 
-        return MarksImport::latest('id')->firstOrFail();
+        $this->withCredentials()->withCookie(config('session.cookie'), session()->getId());
+
+        return session('marks_preview');
     }
 
     public function test_blank_preserve_zero_absence_preview_atomic_apply_and_idempotency(): void
     {
+        config(['session.driver' => 'database', 'session.connection' => 'academic_testing', 'session.encrypt' => true]);
+        app('session')->forgetDrivers();
+        app()->forgetInstance('session.store');
+        app('auth')->forgetGuards();
+        $this->actingAs($this->admin)->withSession(['staff_auth_version' => 1]);
         $this->post($this->marksUrl(), $this->draft(['theory_mark' => '10.00', 'practical_mark' => '2.00']))->assertRedirect();
+        $this->withCookie(config('session.cookie'), session()->getId());
         $file = $this->file(['C2' => '0', 'F2' => true]);
+        $originalScope = $this->marksScope();
         $key = (string) Str::uuid();
         $import = $this->upload($file, $key);
         $this->assertSame('Validated', $import->status);
+        $session = DB::table('sessions')->where('id', session()->getId())->sole();
+        $this->assertStringNotContainsString($import->id, base64_decode($session->payload));
+        $this->assertSame(1, DB::table('sessions')->where('user_id', $this->admin->id)->where('auth_version', 1)->count());
         $this->get('/staff/marks-imports/'.$import->id)->assertOk()->assertSee('Apply Marks');
         $this->assertSame('10.00', Mark::sole()->theory_mark);
         $this->post('/staff/marks-imports/'.$import->id.'/apply', ['confirmed' => 1])->assertRedirect();
@@ -75,8 +86,11 @@ class MarksWorkbookTest extends MarksWorkflowTestCase
         $this->post('/staff/marks-imports/'.$import->id.'/apply', ['confirmed' => 1])->assertRedirect();
         $this->assertSame($revision, $entry->fresh()->revision);
         $this->assertNull(Mark::sole()->submitted_at);
-        $this->post('/admin/marks-xlsx/upload', $this->marksScope() + ['request_key' => $key, 'file' => $file])->assertRedirect();
-        $this->assertDatabaseCount('marks_imports', 1);
+        $this->post('/admin/marks-xlsx/upload', $originalScope + ['request_key' => $key, 'file' => $file])->assertRedirect();
+        $this->assertSame(1, DB::table('audit_events')->where('action', 'marks.import_applied')->where('correlation_id', $key)->count());
+        Storage::disk('local')->assertMissing($import->private_path);
+        $this->assertNull(session('marks_preview'));
+        $this->postJson('/admin/marks-xlsx/upload', $originalScope + ['request_key' => $key, 'file' => $this->file()])->assertConflict();
         $blank = $this->upload($this->file());
         $this->post('/staff/marks-imports/'.$blank->id.'/apply', ['confirmed' => 1])->assertRedirect();
         $this->assertSame('0.00', $entry->fresh()->theory_mark);
@@ -118,23 +132,43 @@ class MarksWorkbookTest extends MarksWorkflowTestCase
         $this->postJson('/staff/marks-imports/'.$import->id.'/apply', ['confirmed' => 1])->assertStatus(500);
         $this->assertSame('Pending', Mark::sole()->status);
         $this->assertNull(Mark::sole()->author_id);
-        $this->assertSame('Validated', $import->fresh()->status);
+        $this->assertSame('Validated', session('marks_preview')->status);
         DB::unprepared('DROP TRIGGER reject_import_apply');
         $this->post($this->marksUrl(true), $this->draft(['theory_mark' => '5.00']))->assertRedirect();
         $this->postJson('/staff/marks-imports/'.$import->id.'/apply', ['confirmed' => 1])->assertConflict();
         $fresh = $this->upload($this->file(['C2' => '20', 'E2' => '10']));
+        $submittedFile = $this->fileForSubmitted($fresh);
         $this->post('/staff/marks-imports/'.$fresh->id.'/apply', ['confirmed' => 1])->assertRedirect();
         $this->post($this->marksUrl(true), $this->transition('submit'))->assertRedirect();
-        $this->postJson('/teacher/marks-xlsx/upload', $this->marksScope() + ['file' => $this->fileForSubmitted($import), 'request_key' => (string) Str::uuid()])->assertConflict();
+        $this->postJson('/teacher/marks-xlsx/upload', $this->marksScope() + ['file' => $submittedFile, 'request_key' => (string) Str::uuid()])->assertConflict();
         $this->postJson('/staff/marks-imports/'.$fresh->id.'/cancel', ['confirmed' => 1])->assertConflict();
         $assignment->forceFill(['ends_at' => now()->subSecond()])->save();
         $this->get('/staff/marks-imports/'.$import->id)->assertForbidden();
         $this->get('/teacher/exports/marks?exam_subject_id='.$this->f['examSubject'].'&section_label='.$this->f['cohort'])->assertForbidden();
-        $this->travelTo($fresh->delete_after);
-        app(ImportCleanup::class)->run();
-        $this->assertNull($fresh->fresh()->private_path);
-        $this->assertSame('Applied', $fresh->fresh()->status);
-        $this->assertNotNull($fresh->fresh()->cleaned_at);
+        Storage::disk('local')->assertMissing([$import->private_path, $fresh->private_path]);
+        $this->assertDatabaseHas('audit_events', ['action' => 'marks.import_applied', 'correlation_id' => $fresh->id]);
+        Storage::disk('local')->put('unrelated/example.xlsx', 'keep');
+        Storage::disk('local')->put($fresh->private_path, 'synthetic abandoned preview');
+        $this->travel(16)->minutes();
+        $this->assertSame(1, app(ImportCleanup::class)->run());
+        Storage::disk('local')->assertMissing($fresh->private_path);
+        Storage::disk('local')->assertExists('unrelated/example.xlsx');
+    }
+
+    public function test_preview_is_session_bound_and_expires_without_changing_marks(): void
+    {
+        $preview = $this->upload($this->file(['C2' => '0']));
+        $this->assertArrayNotHasKey('rows', $preview->metadata_snapshot);
+        $this->assertEqualsWithDelta(900, now()->diffInSeconds($preview->delete_after), 5);
+        $this->travelTo($preview->delete_after);
+        $this->postJson('/staff/marks-imports/'.$preview->id.'/apply', ['confirmed' => 1])->assertConflict();
+        Storage::disk('local')->assertMissing($preview->private_path);
+        $this->travelBack();
+        $next = $this->upload($this->file(['C2' => '1']));
+        session()->regenerate();
+        $this->withCredentials()->withCookie(config('session.cookie'), session()->getId());
+        $this->postJson('/staff/marks-imports/'.$next->id.'/apply', ['confirmed' => 1])->assertForbidden();
+        $this->assertSame('Pending', Mark::sole()->status);
     }
 
     public function test_missing_rows_warn_partial_apply_and_cancellation_preserve_marks(): void
@@ -145,7 +179,8 @@ class MarksWorkbookTest extends MarksWorkflowTestCase
         $this->assertSame(1, Mark::where('status', 'Draft')->count());
         $cancel = $this->upload($this->file(['C2' => '25']));
         $this->post('/staff/marks-imports/'.$cancel->id.'/cancel', ['confirmed' => 1, 'reason' => 'Wrong file selected'])->assertRedirect();
-        $this->assertSame('Cancelled', $cancel->fresh()->status);
+        Storage::disk('local')->assertMissing($cancel->private_path);
+        $this->get('/staff/marks-imports/'.$cancel->id)->assertOk()->assertSee('Cancelled');
         $this->postJson('/staff/marks-imports/'.$cancel->id.'/apply', ['confirmed' => 1])->assertConflict();
         $this->assertSame('20.00', Mark::where('status', 'Draft')->sole()->theory_mark);
         $this->assertDatabaseHas('audit_events', ['action' => 'marks.import_cancelled']);
@@ -182,7 +217,7 @@ class MarksWorkbookTest extends MarksWorkflowTestCase
         $this->assertNull(Mark::sole()->author_id);
     }
 
-    private function fileForSubmitted(MarksImport $import): UploadedFile
+    private function fileForSubmitted(object $import): UploadedFile
     {
         return UploadedFile::fake()->createWithContent('marks.xlsx', Storage::disk('local')->get($import->private_path));
     }

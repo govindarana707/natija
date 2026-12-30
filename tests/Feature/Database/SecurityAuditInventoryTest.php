@@ -9,14 +9,12 @@ use Tests\Support\SecurityDatabaseTestCase;
 
 class SecurityAuditInventoryTest extends SecurityDatabaseTestCase
 {
-    private const IMPORTS = '2026_12_22_001500_create_marks_imports.php';
-
     private const AUDIT = '2026_12_22_001600_create_audit_events.php';
 
     protected function setUp(): void
     {
         parent::setUp();
-        foreach ([self::ACCESS, self::IMPORTS, self::AUDIT] as $file) {
+        foreach ([self::ACCESS, self::AUDIT] as $file) {
             $this->migrateFile($file);
         }
     }
@@ -139,15 +137,15 @@ class SecurityAuditInventoryTest extends SecurityDatabaseTestCase
 
     public function test_reverse_empty_rollback_reapplication_and_session_infrastructure_preservation(): void
     {
-        foreach (array_reverse([self::ACCESS, self::IMPORTS, self::AUDIT]) as $file) {
+        foreach (array_reverse([self::ACCESS, self::AUDIT]) as $file) {
             $this->rollbackFile($file);
         }
-        foreach (['result_lookup_keys', 'result_access_grants', 'marks_imports', 'audit_events'] as $table) {
+        foreach (['result_lookup_keys', 'audit_events'] as $table) {
             $this->assertFalse(Schema::hasTable($table));
         }
         $this->assertFalse(Schema::hasColumn('sessions', 'auth_version'));
         $this->assertTrue(Schema::hasColumn('users', 'username'));
-        foreach ([self::ACCESS, self::IMPORTS, self::AUDIT] as $file) {
+        foreach ([self::ACCESS, self::AUDIT] as $file) {
             $this->migrateFile($file);
         }
         $this->assertTrue(Schema::hasColumn('sessions', 'auth_version'));

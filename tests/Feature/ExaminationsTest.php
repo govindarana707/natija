@@ -3,7 +3,6 @@
 namespace Tests\Feature;
 
 use App\Models\Examination;
-use App\Models\IdentifierSequence;
 use App\Models\SchoolProfile;
 use App\Models\User;
 use App\Services\Examinations\CreateExamination;
@@ -42,11 +41,11 @@ class ExaminationsTest extends ExaminationDatabaseTestCase
         $this->assertSame('EXM000001', $exam->code);
         $this->assertSame('Draft', $exam->status);
         $this->assertSame(2, $exam->examClasses()->count());
-        $this->assertSame(2, IdentifierSequence::sole()->next_number);
+        $this->assertSame(2, SchoolProfile::sole()->next_exam);
         $this->get('/admin/examinations?search=EXM000001&status=Draft&class_id='.$second)->assertOk()->assertSee('1 matching / 1 examinations')->assertSee('First Terminal');
         $this->get('/admin/examinations/'.$exam->id)->assertOk()->assertSee('Class 10')->assertSee('Draft');
         $this->postJson('/admin/examinations', array_replace($this->payload, ['name' => ' FIRST   TERMINAL ']))->assertUnprocessable();
-        $this->assertSame(2, IdentifierSequence::sole()->next_number);
+        $this->assertSame(2, SchoolProfile::sole()->next_exam);
         $this->post('/admin/examinations', array_replace($this->payload, ['name' => 'Second Terminal']))->assertRedirect();
         $this->assertDatabaseHas('examinations', ['code' => 'EXM000002']);
         $this->assertDatabaseCount('audit_events', 2);
@@ -65,7 +64,7 @@ class ExaminationsTest extends ExaminationDatabaseTestCase
         $this->payload['grading_version'] = 'unsupported';
         $this->postJson('/admin/examinations', $this->payload)->assertUnprocessable();
         $this->assertDatabaseCount('examinations', 0);
-        $this->assertDatabaseCount('identifier_sequences', 0);
+        $this->assertDatabaseHas('school_profile', ['next_exam' => 1]);
     }
 
     public function test_atomic_audit_and_exhaustion(): void
@@ -79,9 +78,9 @@ class ExaminationsTest extends ExaminationDatabaseTestCase
         }
         $this->assertDatabaseCount('examinations', 0);
         $this->assertDatabaseCount('exam_classes', 0);
-        $this->assertDatabaseCount('identifier_sequences', 0);
+        $this->assertDatabaseHas('school_profile', ['next_exam' => 1]);
         DB::unprepared('DROP TRIGGER reject_exam_audit');
-        IdentifierSequence::forceCreate(['kind' => 'Examination', 'scope_key' => 'global', 'next_number' => 1000000]);
+        SchoolProfile::whereKey(1)->update(['next_exam' => 1000000]);
         $this->postJson('/admin/examinations', $this->payload)->assertUnprocessable();
     }
 
@@ -104,15 +103,14 @@ class ExaminationsTest extends ExaminationDatabaseTestCase
 
     public function test_identifier_lock_contention_and_stale_counter_protection(): void
     {
-        IdentifierSequence::forceCreate(['kind' => 'Examination', 'scope_key' => 'global', 'next_number' => 1]);
         $config = config('database.connections.academic_testing');
         config(['database.connections.exam_contender' => $config]);
         $other = DB::connection('exam_contender');
         $other->statement('SET SESSION innodb_lock_wait_timeout=1');
         DB::beginTransaction();
-        DB::table('identifier_sequences')->where('kind', 'Examination')->lockForUpdate()->first();
+        DB::table('school_profile')->where('id', 1)->lockForUpdate()->first();
         try {
-            $other->transaction(fn () => $other->table('identifier_sequences')->where('kind', 'Examination')->lockForUpdate()->first());
+            $other->transaction(fn () => $other->table('school_profile')->where('id', 1)->lockForUpdate()->first());
             $this->fail('Concurrent allocation must wait');
         } catch (QueryException $e) {
             $this->assertSame(1205, $e->errorInfo[1]);
@@ -121,8 +119,13 @@ class ExaminationsTest extends ExaminationDatabaseTestCase
             DB::purge('exam_contender');
         }
         $this->post('/admin/examinations', $this->payload)->assertRedirect();
-        IdentifierSequence::query()->update(['next_number' => 1]);
-        $this->postJson('/admin/examinations', array_replace($this->payload, ['name' => 'Another']))->assertUnprocessable();
+        try {
+            SchoolProfile::whereKey(1)->update(['next_exam' => 1]);
+            $this->fail('Counter regression must be rejected');
+        } catch (QueryException $e) {
+            $this->assertSame(1644, $e->errorInfo[1]);
+        }
+        $this->assertDatabaseHas('school_profile', ['next_exam' => 2]);
         $this->assertDatabaseCount('examinations', 1);
     }
 }

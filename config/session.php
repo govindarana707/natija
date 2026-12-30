@@ -3,6 +3,10 @@
 use Illuminate\Support\Str;
 
 return [
+    // Serialize payload saves, grant replacement, XLSX confirmation and session rotation.
+    'block' => true,
+    'block_lock_seconds' => 120,
+    'block_wait_seconds' => 10,
 
     /*
     |--------------------------------------------------------------------------
@@ -47,7 +51,7 @@ return [
     |
     */
 
-    'encrypt' => env('SESSION_ENCRYPT', false),
+    'encrypt' => env('SESSION_ENCRYPT', true),
 
     /*
     |--------------------------------------------------------------------------

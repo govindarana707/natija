@@ -6,7 +6,6 @@ use App\Models\AcademicSession;
 use App\Models\AuditEvent;
 use App\Models\ExamClass;
 use App\Models\Examination;
-use App\Models\IdentifierSequence;
 use App\Models\SchoolClass;
 use App\Models\SchoolProfile;
 use App\Models\User;
@@ -23,7 +22,7 @@ class CreateExamination
     {
         try {
             return DB::transaction(function () use ($actorId, $version, $data) {
-                abort_unless(SchoolProfile::whereKey(1)->lockForUpdate()->first(), 409, 'Configure the school first.');
+                abort_unless($school = SchoolProfile::whereKey(1)->lockForUpdate()->first(), 409, 'Configure the school first.');
                 $actor = User::whereKey($actorId)->lockForUpdate()->first();
                 abort_unless($actor && $actor->auth_version === $version, 403);
                 Gate::forUser($actor)->authorize('create', Examination::class);
@@ -37,12 +36,7 @@ class CreateExamination
                 $name = \Normalizer::normalize(trim($data['name']), \Normalizer::FORM_C);
                 $normalized = mb_strtolower(preg_replace('/\s+/u', ' ', $name));
                 $this->require($name !== '' && mb_strlen($normalized) <= 150 && mb_strlen($name) <= 150, 'name', 'Enter a valid examination name.');
-                $sequence = IdentifierSequence::where('kind', 'Examination')->where('scope_key', 'global')->lockForUpdate()->first();
-                if (! $sequence) {
-                    $this->require(! Examination::exists(), 'examination', 'Existing examinations require approved sequence reconciliation.');
-                    $sequence = IdentifierSequence::forceCreate(['kind' => 'Examination', 'scope_key' => 'global', 'next_number' => 1]);
-                }
-                $number = $sequence->next_number;
+                $number = $school->next_exam;
                 $this->require($number >= 1 && $number <= 999999, 'examination', 'Examination code sequence exhausted.');
                 $code = 'EXM'.str_pad((string) $number, 6, '0', STR_PAD_LEFT);
                 $this->require(! Examination::where('code', '>=', $code)->exists(), 'examination', 'Sequence reconciliation required; code allocation refused.');
@@ -50,8 +44,8 @@ class CreateExamination
                 foreach ($offerings as $offering) {
                     ExamClass::forceCreate(['exam_id' => $exam->id, 'session_id' => $session->id, 'class_id' => $offering->id, 'grading_version' => GradingRegistry::VERSION]);
                 }
-                $sequence->next_number = $number + 1;
-                $sequence->save();
+                $school->next_exam = $number + 1;
+                $school->save();
                 AuditEvent::forceCreate(['actor_id' => $actor->id, 'actor_kind' => 'Staff', 'action' => 'exam.created', 'entity_type' => 'Examination', 'entity_id' => $exam->id, 'correlation_id' => (string) Str::uuid(), 'before_data' => null, 'after_data' => ['code' => $code, 'session_id' => $session->id, 'class_ids' => $ids, 'grading_version' => GradingRegistry::VERSION, 'status' => 'Draft', 'symbol_bs_year' => $exam->symbol_bs_year], 'occurred_at' => now()]);
 
                 return $exam;

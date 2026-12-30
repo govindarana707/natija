@@ -35,7 +35,10 @@ use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Contracts\Validation\UncompromisedVerifier;
 use Illuminate\Http\Client\Factory;
 use Illuminate\Http\Request;
+use Illuminate\Queue\Events\JobFailed;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 
@@ -54,6 +57,10 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        Queue::failing(static function (JobFailed $event): void {
+            Log::error('Synchronous work failed.', ['connection' => $event->connectionName, 'failure_type' => $event->exception::class]);
+        });
+
         Gate::policy(StudentResult::class, ClassResultPolicy::class);
         Gate::policy(Mark::class, MarkPolicy::class);
         Gate::policy(User::class, UserPolicy::class);

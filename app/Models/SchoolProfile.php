@@ -21,6 +21,10 @@ class SchoolProfile extends Model
         return [
             'profile_revision' => 'integer',
             'next_symbol' => 'integer',
+            'next_student' => 'integer',
+            'next_teacher' => 'integer',
+            'next_exam' => 'integer',
+            'lookup_maintenance' => 'boolean',
             'created_at' => 'immutable_datetime',
             'updated_at' => 'immutable_datetime',
         ];

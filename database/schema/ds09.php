@@ -38,6 +38,7 @@ CREATE TABLE `audit_events` (
   PRIMARY KEY (`id`),
   KEY `audit_events_entity_type_entity_id_occurred_at_index` (`entity_type`,`entity_id`,`occurred_at`),
   KEY `audit_events_actor_id_occurred_at_index` (`actor_id`,`occurred_at`),
+  UNIQUE KEY uq_import_receipt ((CASE WHEN action='marks.import_applied' THEN correlation_id ELSE NULL END)),
   KEY `audit_events_correlation_id_index` (`correlation_id`),
   CONSTRAINT `ck_audit_events_actor_kind` CHECK ((`actor_kind` in (_utf8mb4'Staff',_utf8mb4'System'))),
   CONSTRAINT `ck_audit_events_staff_actor` CHECK (((`actor_kind` <> _utf8mb4'Staff') or (`actor_id` is not null)))
@@ -290,61 +291,6 @@ CREATE TABLE `examinations` (
   CONSTRAINT `ck_examinations_year` CHECK ((`symbol_bs_year` between 1000 and 9999))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci
 SQL,
-        'failed_jobs' => <<<'SQL'
-CREATE TABLE `failed_jobs` (
-  `id` bigint unsigned NOT NULL AUTO_INCREMENT,
-  `uuid` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,
-  `connection` text COLLATE utf8mb4_unicode_ci NOT NULL,
-  `queue` text COLLATE utf8mb4_unicode_ci NOT NULL,
-  `payload` longtext COLLATE utf8mb4_unicode_ci NOT NULL,
-  `exception` longtext COLLATE utf8mb4_unicode_ci NOT NULL,
-  `failed_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `failed_jobs_uuid_unique` (`uuid`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
-SQL,
-        'identifier_sequences' => <<<'SQL'
-CREATE TABLE `identifier_sequences` (
-  `id` bigint unsigned NOT NULL AUTO_INCREMENT,
-  `kind` varchar(15) NOT NULL,
-  `scope_key` varchar(80) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
-  `next_number` bigint unsigned NOT NULL DEFAULT '1',
-  `created_at` datetime(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
-  `updated_at` datetime(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `uq_identifier_sequences_1` (`kind`,`scope_key`),
-  CONSTRAINT `ck_identifier_sequences_kind` CHECK ((`kind` in (_utf8mb4'Student',_utf8mb4'Teacher',_utf8mb4'Examination'))),
-  CONSTRAINT `ck_identifier_sequences_positive` CHECK ((`next_number` >= 1))
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci
-SQL,
-        'job_batches' => <<<'SQL'
-CREATE TABLE `job_batches` (
-  `id` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,
-  `name` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,
-  `total_jobs` int NOT NULL,
-  `pending_jobs` int NOT NULL,
-  `failed_jobs` int NOT NULL,
-  `failed_job_ids` longtext COLLATE utf8mb4_unicode_ci NOT NULL,
-  `options` mediumtext COLLATE utf8mb4_unicode_ci,
-  `cancelled_at` int DEFAULT NULL,
-  `created_at` int NOT NULL,
-  `finished_at` int DEFAULT NULL,
-  PRIMARY KEY (`id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
-SQL,
-        'jobs' => <<<'SQL'
-CREATE TABLE `jobs` (
-  `id` bigint unsigned NOT NULL AUTO_INCREMENT,
-  `queue` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,
-  `payload` longtext COLLATE utf8mb4_unicode_ci NOT NULL,
-  `attempts` tinyint unsigned NOT NULL,
-  `reserved_at` int unsigned DEFAULT NULL,
-  `available_at` int unsigned NOT NULL,
-  `created_at` int unsigned NOT NULL,
-  PRIMARY KEY (`id`),
-  KEY `jobs_queue_index` (`queue`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
-SQL,
         'marks' => <<<'SQL'
 CREATE TABLE marks (
   id bigint unsigned NOT NULL AUTO_INCREMENT,
@@ -400,81 +346,6 @@ CREATE TABLE marks (
     OR (correction_authorized_by IS NOT NULL AND correction_authorized_at IS NOT NULL AND status IN ('Returned','Draft','Submitted')))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci
 SQL,
-        'marks_imports' => <<<'SQL'
-CREATE TABLE `marks_imports` (
-  `id` bigint unsigned NOT NULL AUTO_INCREMENT,
-  exam_subject_id bigint unsigned NOT NULL,
-  section_label varchar(40) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL DEFAULT '',
-  `requested_by` bigint unsigned NOT NULL,
-  `request_key` char(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
-  `template_version` varchar(40) NOT NULL,
-  `expected_source_revision` bigint unsigned NOT NULL,
-  `expected_configuration_revision` bigint unsigned NOT NULL,
-  `expected_roster_revision` bigint unsigned NOT NULL,
-  `metadata_snapshot` json NOT NULL,
-  `source_name` varchar(255) NOT NULL,
-  `file_checksum` binary(32) NOT NULL,
-  `size_bytes` int unsigned NOT NULL,
-  `row_count` smallint unsigned NOT NULL DEFAULT '0',
-  `private_path` varchar(255) DEFAULT NULL,
-  `validation_report_path` varchar(255) DEFAULT NULL,
-  `status` varchar(12) NOT NULL DEFAULT 'Uploaded',
-  `outcome` json DEFAULT NULL,
-  `applied_at` datetime(6) DEFAULT NULL,
-  `delete_after` datetime(6) NOT NULL,
-  `cleaned_at` datetime(6) DEFAULT NULL,
-  `cancelled_by` bigint unsigned DEFAULT NULL,
-  `cancelled_at` datetime(6) DEFAULT NULL,
-  `cancel_reason` varchar(500) DEFAULT NULL,
-  `created_at` datetime(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
-  `updated_at` datetime(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `uq_marks_imports_1` (`requested_by`,`request_key`),
-  KEY `ix_import_subject_status` (`exam_subject_id`,`status`),
-  KEY `marks_imports_file_checksum_index` (`file_checksum`),
-  KEY `marks_imports_delete_after_index` (`delete_after`),
-  CONSTRAINT `ck_marks_imports_applied` CHECK ((((`status` = _utf8mb4'Applied') and (`applied_at` is not null) and (`cancelled_at` is null)) or ((`status` <> _utf8mb4'Applied') and (`applied_at` is null)))),
-  CONSTRAINT `ck_marks_imports_cancel_actor_pair` CHECK (((`cancelled_by` is null) = (`cancelled_at` is null))),
-  CONSTRAINT `ck_marks_imports_cancelled` CHECK ((((`status` = _utf8mb4'Cancelled') and (`cancelled_at` is not null) and (`applied_at` is null)) or ((`status` <> _utf8mb4'Cancelled') and (`cancelled_at` is null)))),
-  CONSTRAINT `ck_marks_imports_cleanup` CHECK (((`delete_after` <= (`created_at` + interval 24 hour)) and (`delete_after` >= `created_at`))),
-  CONSTRAINT `ck_marks_imports_limits` CHECK (((`size_bytes` > 0) and (`size_bytes` <= 5000000) and (`row_count` <= 1000))),
-  CONSTRAINT `ck_marks_imports_status` CHECK ((`status` in (_utf8mb4'Uploaded',_utf8mb4'Validated',_utf8mb4'Rejected',_utf8mb4'Applied',_utf8mb4'Expired',_utf8mb4'Cancelled'))),
-  CONSTRAINT `ck_marks_imports_versions` CHECK (((`expected_source_revision` >= 1) and (`expected_configuration_revision` >= 1) and (`expected_roster_revision` >= 1)))
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci
-SQL,
-        'password_reset_tokens' => <<<'SQL'
-CREATE TABLE `password_reset_tokens` (
-  `email` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,
-  `token` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,
-  `created_at` timestamp NULL DEFAULT NULL,
-  PRIMARY KEY (`email`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
-SQL,
-        'result_access_grants' => <<<'SQL'
-CREATE TABLE `result_access_grants` (
-  `id` bigint unsigned NOT NULL AUTO_INCREMENT,
-  `session_id` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
-  `token_digest` binary(32) NOT NULL,
-  `exam_class_id` bigint unsigned NOT NULL,
-  `student_result_id` bigint unsigned NOT NULL,
-  `student_id` bigint unsigned NOT NULL,
-  `identity_revision` bigint unsigned NOT NULL,
-  `grant_epoch` bigint unsigned NOT NULL,
-  `issued_at` datetime(6) NOT NULL,
-  `expires_at` datetime(6) NOT NULL,
-  `revoked_at` datetime(6) DEFAULT NULL,
-  `revoke_reason` varchar(100) DEFAULT NULL,
-  `created_at` datetime(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
-  `updated_at` datetime(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `uq_result_access_grants_1` (`token_digest`),
-  KEY `result_access_grants_session_id_expires_at_index` (`session_id`,`expires_at`),
-  KEY `result_access_grants_expires_at_index` (`expires_at`),
-  KEY `result_access_grants_student_id_identity_revision_index` (`student_id`,`identity_revision`),
-  KEY `result_access_grants_exam_class_id_index` (`exam_class_id`),
-  CONSTRAINT `ck_result_access_grants_time` CHECK (((`expires_at` = (`issued_at` + interval 15 minute)) and (`identity_revision` >= 1) and (`grant_epoch` >= 1)))
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci
-SQL,
         'school_profile' => <<<'SQL'
 CREATE TABLE `school_profile` (
   `id` bigint unsigned NOT NULL DEFAULT '1',
@@ -487,7 +358,12 @@ CREATE TABLE `school_profile` (
   `profile_revision` bigint unsigned NOT NULL DEFAULT '1',
   `created_at` datetime(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
   `updated_at` datetime(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+  next_student bigint unsigned NOT NULL DEFAULT 1,
+  next_teacher bigint unsigned NOT NULL DEFAULT 1,
+  next_exam bigint unsigned NOT NULL DEFAULT 1,
+  lookup_maintenance boolean NOT NULL DEFAULT 0,
   next_symbol bigint unsigned NOT NULL DEFAULT 1,
+  CONSTRAINT ck_school_counters CHECK (next_student BETWEEN 1 AND 1000000 AND next_teacher BETWEEN 1 AND 10000 AND next_exam BETWEEN 1 AND 1000000 AND lookup_maintenance IN (0,1)),
   CONSTRAINT ck_school_symbol CHECK (next_symbol BETWEEN 1 AND 1000000),
   PRIMARY KEY (`id`),
   CONSTRAINT `ck_school_profile_revision` CHECK ((`profile_revision` >= 1)),
@@ -504,6 +380,18 @@ CREATE TABLE `sessions` (
   `last_activity` int NOT NULL,
   `auth_version` bigint unsigned DEFAULT NULL,
   PRIMARY KEY (`id`),
+  grant_result_id bigint unsigned NULL,
+  grant_token_digest binary(32) NULL,
+  grant_identity_revision bigint unsigned NULL,
+  grant_epoch bigint unsigned NULL,
+  grant_issued_at datetime(6) NULL,
+  grant_expires_at datetime(6) NULL,
+  UNIQUE KEY uq_session_grant(grant_token_digest),
+  KEY ix_grant_expiry(grant_expires_at),
+  KEY ix_grant_result(grant_result_id),
+  CONSTRAINT ck_grant_fields CHECK (
+    (grant_result_id IS NULL AND grant_token_digest IS NULL AND grant_identity_revision IS NULL AND grant_epoch IS NULL AND grant_issued_at IS NULL AND grant_expires_at IS NULL)
+    OR (grant_result_id IS NOT NULL AND grant_token_digest IS NOT NULL AND grant_identity_revision IS NOT NULL AND grant_identity_revision>0 AND grant_epoch IS NOT NULL AND grant_epoch>0 AND grant_issued_at IS NOT NULL AND grant_expires_at IS NOT NULL AND grant_expires_at=grant_issued_at+INTERVAL 15 MINUTE)),
   KEY `sessions_user_id_index` (`user_id`),
   KEY `sessions_last_activity_index` (`last_activity`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
@@ -671,6 +559,9 @@ SQL,
     ],
     'foreign_keys' => [
         <<<'SQL'
+ALTER TABLE sessions ADD CONSTRAINT fk_session_current_result FOREIGN KEY (grant_result_id) REFERENCES student_results(id) ON DELETE RESTRICT
+SQL,
+        <<<'SQL'
 ALTER TABLE exam_classes ADD FOREIGN KEY (processed_by) REFERENCES users(id)
 SQL,
         <<<'SQL'
@@ -696,9 +587,6 @@ ALTER TABLE marks
  ADD CONSTRAINT fk_mark_reviewer FOREIGN KEY (reviewed_by) REFERENCES users(id),
  ADD CONSTRAINT fk_mark_correction FOREIGN KEY (correction_authorized_by) REFERENCES users(id),
  ADD CONSTRAINT fk_mark_evidence FOREIGN KEY (audit_id) REFERENCES audit_events(id)
-SQL,
-        <<<'SQL'
-ALTER TABLE marks_imports ADD CONSTRAINT fk_import_subject FOREIGN KEY (exam_subject_id) REFERENCES exam_subjects(id)
 SQL,
         <<<'SQL'
 ALTER TABLE exam_participants ADD CONSTRAINT fk_participant_allocator FOREIGN KEY (allocated_by) REFERENCES users(id) ON DELETE RESTRICT ON UPDATE RESTRICT
@@ -756,21 +644,6 @@ ALTER TABLE `exam_subjects` ADD CONSTRAINT `fk_exam_subjects_2` FOREIGN KEY (`su
 SQL,
         <<<'SQL'
 ALTER TABLE `examinations` ADD CONSTRAINT `fk_examinations_1` FOREIGN KEY (`session_id`) REFERENCES `academic_sessions` (`id`) ON DELETE RESTRICT ON UPDATE RESTRICT
-SQL,
-        <<<'SQL'
-ALTER TABLE `marks_imports` ADD CONSTRAINT `fk_marks_imports_2` FOREIGN KEY (`requested_by`) REFERENCES `users` (`id`) ON DELETE RESTRICT ON UPDATE RESTRICT
-SQL,
-        <<<'SQL'
-ALTER TABLE `marks_imports` ADD CONSTRAINT `fk_marks_imports_3` FOREIGN KEY (`cancelled_by`) REFERENCES `users` (`id`) ON DELETE RESTRICT ON UPDATE RESTRICT
-SQL,
-        <<<'SQL'
-ALTER TABLE `result_access_grants` ADD CONSTRAINT `fk_result_access_grants_1` FOREIGN KEY (`session_id`) REFERENCES `sessions` (`id`) ON DELETE CASCADE ON UPDATE RESTRICT
-SQL,
-        <<<'SQL'
-ALTER TABLE result_access_grants ADD CONSTRAINT fk_grant_owner FOREIGN KEY (student_result_id,exam_class_id,student_id) REFERENCES student_results(id,exam_class_id,student_id) ON DELETE RESTRICT
-SQL,
-        <<<'SQL'
-ALTER TABLE `result_access_grants` ADD CONSTRAINT `fk_result_access_grants_4` FOREIGN KEY (`student_id`) REFERENCES `students` (`id`) ON DELETE RESTRICT ON UPDATE RESTRICT
 SQL,
         <<<'SQL'
 ALTER TABLE `sessions` ADD CONSTRAINT `fk_sessions_1` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE ON UPDATE RESTRICT
@@ -912,7 +785,7 @@ END
 SQL,
         <<<'SQL'
 CREATE TRIGGER trg_symbol_counter BEFORE UPDATE ON school_profile FOR EACH ROW BEGIN
- IF NEW.next_symbol<OLD.next_symbol THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Symbol counter cannot decrease'; END IF;
+ IF NEW.next_student<OLD.next_student OR NEW.next_teacher<OLD.next_teacher OR NEW.next_exam<OLD.next_exam OR NEW.next_symbol<OLD.next_symbol THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='School counters cannot decrease'; END IF;
 END
 SQL,
         <<<'SQL'
@@ -972,31 +845,6 @@ CREATE TRIGGER trg_examinations_identity BEFORE UPDATE ON examinations FOR EACH 
                 IF OLD.symbol_year_locked_at IS NOT NULL AND
                     (NOT (NEW.symbol_year_locked_at <=> OLD.symbol_year_locked_at) OR NEW.symbol_bs_year <> OLD.symbol_bs_year) THEN
                     SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Examination symbol year lock is permanent';
-                END IF;
-            END
-SQL,
-        <<<'SQL'
-CREATE TRIGGER trg_marks_imports_history BEFORE UPDATE ON marks_imports FOR EACH ROW BEGIN
-                IF NEW.id<>OLD.id OR NEW.exam_subject_id<>OLD.exam_subject_id OR BINARY NEW.section_label<>BINARY OLD.section_label OR NEW.requested_by<>OLD.requested_by
-                    OR NOT (NEW.request_key <=> OLD.request_key) OR NOT (CAST(NEW.template_version AS BINARY) <=> CAST(OLD.template_version AS BINARY))
-                    OR NEW.expected_source_revision<>OLD.expected_source_revision OR NEW.expected_configuration_revision<>OLD.expected_configuration_revision
-                    OR NEW.expected_roster_revision<>OLD.expected_roster_revision OR NOT (NEW.metadata_snapshot <=> OLD.metadata_snapshot)
-                    OR NOT (CAST(NEW.source_name AS BINARY) <=> CAST(OLD.source_name AS BINARY)) OR NOT (NEW.file_checksum <=> OLD.file_checksum)
-                    OR NEW.size_bytes<>OLD.size_bytes OR NEW.created_at<>OLD.created_at THEN
-                    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Import source identity and revision metadata are immutable';
-                END IF;
-                IF OLD.status IN ('Cancelled','Applied') AND NOT (CAST(NEW.status AS BINARY) <=> CAST(OLD.status AS BINARY)) THEN
-                    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Cancelled and Applied imports are terminal';
-                END IF;
-                IF NEW.status='Cancelled' AND OLD.status NOT IN ('Uploaded','Validated','Cancelled') THEN
-                    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Only unapplied Uploaded or Validated imports may be cancelled';
-                END IF;
-                IF OLD.status='Cancelled' AND (NOT (NEW.cancelled_by <=> OLD.cancelled_by) OR NOT (NEW.cancelled_at <=> OLD.cancelled_at)
-                    OR NOT (CAST(NEW.cancel_reason AS BINARY) <=> CAST(OLD.cancel_reason AS BINARY))) THEN
-                    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Import cancellation history is immutable';
-                END IF;
-                IF OLD.applied_at IS NOT NULL AND NOT (NEW.applied_at <=> OLD.applied_at) THEN
-                    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Import application history is immutable';
                 END IF;
             END
 SQL,

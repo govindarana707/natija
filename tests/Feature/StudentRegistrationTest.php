@@ -3,14 +3,15 @@
 namespace Tests\Feature;
 
 use App\Models\AuditEvent;
-use App\Models\IdentifierSequence;
 use App\Models\SchoolProfile;
 use App\Models\Student;
 use App\Models\User;
 use App\Services\Students\RegisterStudent;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Tests\Support\AcademicDatabaseTestCase;
+use Tests\Support\CombinedTeacherFixtures;
 
 class StudentRegistrationTest extends AcademicDatabaseTestCase
 {
@@ -39,9 +40,9 @@ class StudentRegistrationTest extends AcademicDatabaseTestCase
         $this->assertSame('contact@example.test', $student->email);
         $this->assertSame('Active', $student->status);
         $this->assertDatabaseCount('enrollments', 0);
-        $this->assertDatabaseCount('roll_allocations', 0);
+        $this->assertFalse(Schema::hasTable('roll_allocations'));
         $this->assertDatabaseCount('users', 1);
-        $this->assertDatabaseHas('identifier_sequences', ['kind' => 'Student', 'scope_key' => 'global', 'next_number' => 2]);
+        $this->assertDatabaseHas('school_profile', ['next_student' => 2]);
         $event = AuditEvent::sole();
         $this->assertSame($this->admin->id, $event->actor_id);
         $this->assertArrayNotHasKey('dob', $event->after_data);
@@ -55,7 +56,7 @@ class StudentRegistrationTest extends AcademicDatabaseTestCase
             $this->postJson('/admin/students', $this->input($change))->assertUnprocessable();
         }
         $this->assertDatabaseCount('students', 0);
-        $this->assertDatabaseCount('identifier_sequences', 0);
+        $this->assertDatabaseHas('school_profile', ['next_student' => 1]);
         $this->assertDatabaseCount('audit_events', 0);
     }
 
@@ -69,13 +70,12 @@ class StudentRegistrationTest extends AcademicDatabaseTestCase
             $this->assertStringContainsString('Synthetic audit rejection', $e->getMessage());
         }
         $this->assertDatabaseCount('students', 0);
-        $this->assertDatabaseCount('identifier_sequences', 0);
+        $this->assertDatabaseHas('school_profile', ['next_student' => 1]);
         DB::unprepared('DROP TRIGGER reject_registration_audit');
         $this->student();
         $this->postJson('/admin/students', $this->input())->assertUnprocessable();
-        IdentifierSequence::forceCreate(['kind' => 'Student', 'scope_key' => 'global', 'next_number' => 1]);
         $this->postJson('/admin/students', $this->input())->assertUnprocessable();
-        IdentifierSequence::query()->update(['next_number' => 1000000]);
+        SchoolProfile::whereKey(1)->update(['next_student' => 1000000]);
         $this->postJson('/admin/students', $this->input())->assertUnprocessable();
         $this->from('/admin/students/create')->post('/admin/students', $this->input())->assertSessionHasErrors('identity', null, 'studentRegistration');
         $this->assertDatabaseCount('students', 1);
@@ -101,8 +101,7 @@ class StudentRegistrationTest extends AcademicDatabaseTestCase
         $this->post('/admin/students', $this->input())->assertRedirect();
         $this->post('/admin/students', $this->input())->assertRedirect();
         $this->assertSame(['ST000001', 'ST000002'], Student::orderBy('id')->pluck('student_code')->all());
-        $this->admin->role = 'Teacher';
-        $this->admin->save();
+        CombinedTeacherFixtures::asTeacher($this->admin);
         $this->postJson('/admin/students', $this->input())->assertForbidden();
         $this->get('/admin/students/create')->assertForbidden();
         $this->assertDatabaseCount('students', 2);

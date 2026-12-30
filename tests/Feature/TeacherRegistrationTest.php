@@ -3,7 +3,6 @@
 namespace Tests\Feature;
 
 use App\Models\AuditEvent;
-use App\Models\IdentifierSequence;
 use App\Models\SchoolProfile;
 use App\Models\Teacher;
 use App\Models\User;
@@ -39,14 +38,14 @@ class TeacherRegistrationTest extends CombinedStaffLifecycleTestCase
         $this->assertSame('TCH0001', $teacher->teacher_code);
         $this->assertSame("Synthetic \u{00c9}ducator", $teacher->full_name);
         $this->assertSame('contact@example.test', $teacher->email);
-        $this->assertSame($teacher->id, $teacher->user_id);
+        $this->assertSame($teacher->id, $teacher->user->id);
         $this->assertTrue($teacher->user->must_change_password);
         $this->assertNull($teacher->user->email);
         $this->assertNull($teacher->photo_path);
         $this->assertSame('Active', $teacher->employment_status);
         $this->assertDatabaseCount('users', 2);
         $this->assertDatabaseCount('teacher_assignments', 0);
-        $this->assertDatabaseHas('identifier_sequences', ['kind' => 'Teacher', 'scope_key' => 'global', 'next_number' => 2]);
+        $this->assertDatabaseHas('school_profile', ['next_teacher' => 2]);
         $this->assertDatabaseHas('audit_events', ['entity_type' => 'User', 'actor_id' => $this->admin->id, 'action' => 'teacher.registered']);
         $audit = AuditEvent::where('action', 'teacher.registered')->sole();
         $this->assertArrayNotHasKey('dob', $audit->after_data);
@@ -62,7 +61,7 @@ class TeacherRegistrationTest extends CombinedStaffLifecycleTestCase
             $this->postJson('/admin/teachers', $this->input($change))->assertUnprocessable();
         }
         $this->assertSame(0, Teacher::count());
-        $this->assertDatabaseCount('identifier_sequences', 0);
+        $this->assertDatabaseHas('school_profile', ['next_teacher' => 1]);
         $this->assertDatabaseCount('audit_events', 0);
         $this->from('/admin/teachers/create')->post('/admin/teachers', $this->input(['qualification' => '']))->assertSessionHasErrors('qualification', null, 'teacherRegistration');
         $this->get('/admin/teachers/create')->assertOk()->assertSee('data-open-academic-form');
@@ -78,13 +77,12 @@ class TeacherRegistrationTest extends CombinedStaffLifecycleTestCase
             $this->assertStringContainsString('Synthetic teacher audit failure', $e->getMessage());
         }
         $this->assertSame(0, Teacher::count());
-        $this->assertDatabaseCount('identifier_sequences', 0);
+        $this->assertDatabaseHas('school_profile', ['next_teacher' => 1]);
         DB::unprepared('DROP TRIGGER reject_teacher_audit');
         CombinedTeacherFixtures::create($this->input() + ['teacher_code' => 'TCH0001']);
         $this->postJson('/admin/teachers', $this->input())->assertUnprocessable();
-        IdentifierSequence::forceCreate(['kind' => 'Teacher', 'scope_key' => 'global', 'next_number' => 1]);
         $this->postJson('/admin/teachers', $this->input())->assertUnprocessable();
-        IdentifierSequence::query()->update(['next_number' => 10000]);
+        SchoolProfile::whereKey(1)->update(['next_teacher' => 10000]);
         $this->postJson('/admin/teachers', $this->input())->assertUnprocessable();
         $this->assertSame(1, Teacher::count());
         $this->assertDatabaseCount('audit_events', 0);
@@ -126,7 +124,7 @@ class TeacherRegistrationTest extends CombinedStaffLifecycleTestCase
             $this->post('/admin/teachers', $this->input())->assertRedirect(isset($change['must_change_password']) ? '/staff/password-change-required' : '/login');
         }
         $this->assertSame(0, Teacher::count());
-        $this->assertDatabaseCount('identifier_sequences', 0);
+        $this->assertDatabaseHas('school_profile', ['next_teacher' => 1]);
         $this->assertDatabaseCount('audit_events', 0);
     }
 }

@@ -3,7 +3,6 @@
 namespace App\Services\Teachers;
 
 use App\Models\AuditEvent;
-use App\Models\IdentifierSequence;
 use App\Models\SchoolProfile;
 use App\Models\Teacher;
 use App\Models\User;
@@ -24,17 +23,11 @@ class RegisterTeacher
     public function register(int $actorId, int $version, array $data): IssuedStaffCredential
     {
         return DB::transaction(function () use ($actorId, $version, $data): IssuedStaffCredential {
-            abort_unless(SchoolProfile::whereKey(1)->lockForUpdate()->first(), 409, 'Configure the school first.');
+            abort_unless($school = SchoolProfile::whereKey(1)->lockForUpdate()->first(), 409, 'Configure the school first.');
             $actor = User::whereKey($actorId)->lockForUpdate()->first();
             abort_unless($actor && $actor->auth_version === $version, 403);
             Gate::forUser($actor)->authorize('create', Teacher::class);
-            $sequence = IdentifierSequence::where('kind', 'Teacher')->where('scope_key', 'global')->lockForUpdate()->first();
-            if (! $sequence) {
-                if (Teacher::exists()) {
-                    $this->fail('Existing profiles require approved Teacher sequence reconciliation.');
-                }$sequence = IdentifierSequence::forceCreate(['kind' => 'Teacher', 'scope_key' => 'global', 'next_number' => 1]);
-            }
-            $number = $sequence->next_number;
+            $number = $school->next_teacher;
             if ($number < 1 || $number > 9999) {
                 $this->fail('The permanent Teacher ID sequence is exhausted.');
             }$code = 'TCH'.str_pad((string) $number, 4, '0', STR_PAD_LEFT);
@@ -55,8 +48,8 @@ class RegisterTeacher
             $issued = app(StaffAccounts::class)->provisionTeacher($actorId, $version,
                 ['name' => $values['full_name'], 'username' => $data['username'], 'email' => $data['login_email'] ?? null],
                 $values + ['teacher_code' => $code]);
-            $sequence->next_number = $number + 1;
-            $sequence->save();
+            $school->next_teacher = $number + 1;
+            $school->save();
             AuditEvent::forceCreate(['actor_id' => $actor->id, 'actor_kind' => 'Staff', 'action' => 'teacher.registered', 'entity_type' => 'User', 'entity_id' => $issued->user->id, 'correlation_id' => (string) Str::uuid(), 'before_data' => null, 'after_data' => ['teacher_code' => $code, 'employment_status' => 'Active'], 'occurred_at' => now()]);
 
             return $issued;

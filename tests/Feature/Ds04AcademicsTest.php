@@ -82,8 +82,17 @@ class Ds04AcademicsTest extends Ds04DatabaseTestCase
     {
         $c = $this->context();
         $schema = DB::getSchemaBuilder();
-        $this->assertCount(26, $schema->getTableListing(DB::connection()->getDatabaseName()));
-        foreach (['sections', 'class_offerings', 'cohorts', 'subject_offerings', 'progression_policies', 'class_progression_rules', 'teachers'] as $table) {
+        $this->assertTrue(config('session.block'));
+        $this->assertTrue(config('session.encrypt'));
+        $cache = app('cache')->store('database');
+        $lock = $cache->lock('ds09-scope', 60);
+        $this->assertTrue($lock->get());
+        $this->assertFalse($cache->lock('ds09-scope', 60)->get());
+        $cache->put('ds09-limit', 0, 60);
+        $this->assertSame(1, $cache->increment('ds09-limit'));
+        $this->assertTrue($lock->release());
+        $this->assertCount(19, $schema->getTableListing(DB::connection()->getDatabaseName()));
+        foreach (['sections', 'class_offerings', 'cohorts', 'subject_offerings', 'progression_policies', 'class_progression_rules', 'teachers', 'identifier_sequences', 'marks_imports', 'result_access_grants', 'jobs', 'job_batches', 'failed_jobs', 'password_reset_tokens'] as $table) {
             $this->assertFalse($schema->hasTable($table));
         }
         $second = AcademicSession::create(['label' => '2084', 'starts_on' => '2027-04-14', 'ends_on' => '2028-04-13']);

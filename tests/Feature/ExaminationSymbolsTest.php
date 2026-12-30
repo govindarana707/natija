@@ -80,7 +80,7 @@ class ExaminationSymbolsTest extends ExaminationWorkflowTestCase
         $this->postJson($this->workflowUrl('symbols'), $this->payload(['mode' => 'Automatic', 'symbol' => null]))->assertStatus(500);
         $this->assertNull(ExamParticipant::sole()->symbol);
         $this->assertDatabaseHas('school_profile', ['next_symbol' => 1]);
-        $this->assertDatabaseCount('identifier_sequences', 0);
+        $this->assertDatabaseHas('school_profile', ['next_symbol' => 1]);
         $this->assertNull(DB::table('examinations')->where('id', $this->f['exam'])->value('symbol_year_locked_at'));
         DB::unprepared('DROP TRIGGER reject_symbol_audit');
         DB::table('school_profile')->update(['next_symbol' => 1000000]);

@@ -2,7 +2,6 @@
 
 namespace Tests\Feature\Database;
 
-use App\Models\IdentifierSequence;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -17,7 +16,7 @@ class AcademicAssignmentsTest extends AcademicDatabaseTestCase
         '2026_12_22_000400_create_teacher_assignments_and_sequences.php',
     ];
 
-    private const TABLES = ['class_offerings', 'cohorts', 'subjects', 'subject_offerings', 'roll_allocations', 'enrollments', 'enrollment_subject_choices', 'teacher_assignments', 'identifier_sequences'];
+    private const TABLES = ['class_offerings', 'cohorts', 'subjects', 'subject_offerings', 'roll_allocations', 'enrollments', 'enrollment_subject_choices', 'teacher_assignments'];
 
     protected function setUp(): void
     {
@@ -113,30 +112,6 @@ class AcademicAssignmentsTest extends AcademicDatabaseTestCase
         $this->assertSame($actor, $current->assignedBy->id);
         $this->assertInstanceOf(CarbonImmutable::class, $current->starts_at);
         $this->rejected(fn () => DB::table('teachers')->where('id', $teacher)->delete(), 1451, 'fk_teacher_assignments_1');
-    }
-
-    public function test_sequence_kinds_scopes_keys_and_positive_counters(): void
-    {
-        foreach ([['Student', 'global'], ['Teacher', 'global'], ['Examination', 'global'], ['Symbol', 'bs:2083'], ['Symbol', 'bs:2084'], ['Roll', 'cohort:1'], ['Roll', 'cohort:2']] as [$kind, $scope]) {
-            DB::table('identifier_sequences')->insert(['kind' => $kind, 'scope_key' => $scope]);
-            $this->rejected(fn () => DB::table('identifier_sequences')->insert(['kind' => $kind, 'scope_key' => $scope]), 1062, 'uq_identifier_sequences_1');
-        }
-        $this->rejected(fn () => DB::table('identifier_sequences')->insert(['kind' => 'Unknown', 'scope_key' => 'global']), 3819, 'ck_identifier_sequences_kind');
-        $this->rejected(fn () => DB::table('identifier_sequences')->where('kind', 'Examination')->update(['next_number' => 0]), 3819, 'ck_identifier_sequences_positive');
-        $sequence = IdentifierSequence::where('kind', 'Examination')->sole();
-        $this->assertSame(1, $sequence->next_number);
-        $this->assertSame('global', $sequence->scope_key);
-        $this->assertFalse($sequence->isFillable('next_number'));
-        $this->assertSame(7, IdentifierSequence::count());
-        $migration = require database_path('migrations/'.self::MIGRATIONS[2]);
-        try {
-            $migration->down();
-            $this->fail('Populated counters must block rollback.');
-        } catch (\RuntimeException $error) {
-            $this->assertStringContainsString('Rollback refused', $error->getMessage());
-        }
-        $this->assertTrue(Schema::hasTable('teacher_assignments'));
-        $this->assertSame(7, IdentifierSequence::count());
     }
 
     private function teacher(string $code): int

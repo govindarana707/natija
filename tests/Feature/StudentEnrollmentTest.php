@@ -104,7 +104,7 @@ class StudentEnrollmentTest extends AcademicDatabaseTestCase
             $this->assertStringContainsString('Synthetic enrollment failure', $e->getMessage());
         }
         $this->assertDatabaseCount('enrollments', 0);
-        $this->assertDatabaseCount('identifier_sequences', 0);
+        $this->assertDatabaseHas('school_profile', ['next_student' => 1]);
         $this->assertDatabaseCount('audit_events', 0);
     }
 

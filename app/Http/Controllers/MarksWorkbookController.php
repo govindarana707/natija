@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Mark;
 use App\Models\MarksImport;
 use App\Models\SchoolProfile;
 use App\Models\User;
@@ -28,7 +29,7 @@ class MarksWorkbookController extends Controller
         }
         $request->merge(['section_label' => SectionLabel::normalize($request->input('section_label'))]);
         $rules['section_label'] = ['present', 'string', 'max:40'];
-        $rules['batch_revision'] = ['required', 'integer', 'min:0'];
+        $rules['source_revision'] = ['required', 'integer', 'min:0'];
         if ($upload) {
             $rules += ['file' => ['required', 'file', 'max:4883'], 'request_key' => ['required', 'uuid']];
         }
@@ -51,7 +52,7 @@ class MarksWorkbookController extends Controller
         $this->guard();
         $import = MarksImport::findOrFail($id);
         abort_unless($request->user()->role === 'Admin' || $import->requested_by === $request->user()->id, 403);
-        Gate::authorize('view', $import->batch);
+        Gate::authorize('enter', [Mark::class, $import->examSubject, $import->section_label]);
 
         return $import;
     }
@@ -83,7 +84,7 @@ class MarksWorkbookController extends Controller
         $record = $this->authorized($request, $import);
         $previewRows = $record->status === 'Validated' && $record->delete_after > now() ? $service->prepare($record) : null;
 
-        return response()->view('marks.import', compact('record', 'previewRows') + ['preview' => ['school' => SchoolProfile::find(1)?->name ?? 'NATIJA', 'year' => $record->batch->examSubject->examClass->session->label]])->header('Cache-Control', 'no-store, private');
+        return response()->view('marks.import', compact('record', 'previewRows') + ['preview' => ['school' => SchoolProfile::find(1)?->name ?? 'NATIJA', 'year' => $record->examSubject->examClass->session->label]])->header('Cache-Control', 'no-store, private');
     }
 
     public function apply(Request $request, int $import, MarksWorkbook $service)
@@ -97,7 +98,7 @@ class MarksWorkbookController extends Controller
             $actor = User::whereKey($request->user()->id)->lockForUpdate()->firstOrFail();
             abort_unless($actor->auth_version === $request->session()->get('staff_auth_version'), 403);
             $record->refresh();
-            Gate::forUser($actor)->authorize('view', $record->batch);
+            Gate::forUser($actor)->authorize('enter', [Mark::class, $record->examSubject, $record->section_label]);
             if ($record->status !== 'Applied') {
                 $service->apply($actor->id, $actor->auth_version, $record, $prepared);
             }
@@ -122,7 +123,7 @@ class MarksWorkbookController extends Controller
             $actor = User::whereKey($request->user()->id)->lockForUpdate()->firstOrFail();
             abort_unless($actor->auth_version === $request->session()->get('staff_auth_version'), 403);
             $locked = MarksImport::whereKey($record->id)->lockForUpdate()->firstOrFail();
-            Gate::forUser($actor)->authorize('view', $locked->batch);
+            Gate::forUser($actor)->authorize('enter', [Mark::class, $locked->examSubject, $locked->section_label]);
             abort_unless(in_array($locked->status, ['Uploaded', 'Validated'], true), 409, 'Only unapplied imports can be cancelled.');
             $locked->forceFill(['status' => 'Cancelled', 'cancelled_by' => $actor->id, 'cancelled_at' => now(), 'cancel_reason' => $request->input('reason')])->save();
             app(ExaminationMutation::class)->audit($actor, 'marks.import_cancelled', 'MarksImport', $locked->id, []);

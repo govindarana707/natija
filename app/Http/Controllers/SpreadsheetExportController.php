@@ -5,7 +5,7 @@ namespace App\Http\Controllers;
 use App\Authorization\AcademicRecordReads;
 use App\Authorization\MarksAccess;
 use App\Models\ExamClass;
-use App\Models\MarksBatch;
+use App\Models\Mark;
 use App\Models\SchoolProfile;
 use App\Models\Student;
 use App\Models\User;
@@ -42,8 +42,7 @@ class SpreadsheetExportController extends Controller
             if ($kind === 'students') {
                 if ($actor->role === 'Teacher') {
                     $service = app(TeacherRoster::class);
-                    $assignment = $service->assignment($actor, $data['assignment_id']);
-                    $rows = $service->query($actor, $assignment)->orderBy('s.student_code')->offset((($data['page'] ?? 1) - 1) * 1000)->limit(1000)->get()->map(fn ($r) => [(string) $r->student_id, $r->full_name, $r->roll_number, $r->class, $r->section])->all();
+                    $rows = $service->roster($actor, (int) $data['assignment_id'])->orderBy('s.student_code')->offset((($data['page'] ?? 1) - 1) * 1000)->limit(1000)->get()->map(fn ($r) => [(string) $r->student_id, $r->full_name, $r->roll_number, $r->class, $r->section])->all();
                     $headers = ['Student ID', 'Name', 'Roll', 'Class', 'Section'];
                 } else {
                     Gate::forUser($actor)->authorize('read-academic-records', [Student::class]);
@@ -69,21 +68,16 @@ class SpreadsheetExportController extends Controller
                 abort_unless($subject, 403);
                 $sectionLabel = SectionLabel::normalize($data['section_label'] ?? '');
                 abort_unless(MarksAccess::allowed($actor, $subject, $sectionLabel), 403);
-                Gate::forUser($actor)->authorize('enter', [MarksBatch::class, $subject, $sectionLabel]);
-                $batch = MarksBatch::where('exam_subject_id', $subject->id)->where('section_label', $sectionLabel)->first();
+                Gate::forUser($actor)->authorize('enter', [Mark::class, $subject, $sectionLabel]);
+                $source = 'UNPUBLISHED / source '.$subject->examClass->source_revision;
                 $query = MarksAccess::roster($actor, $subject, $sectionLabel);
-                if ($batch?->current_submission_id && in_array($batch->status, ['Submitted', 'Verified'], true)) {
-                    $query->leftJoin('submitted_marks as sm', fn ($j) => $j->on('sm.participant_subject_id', '=', 'ps.id')->where('sm.submission_id', $batch->current_submission_id));
-                    $query->addSelect(['sm.theory_mark', 'sm.practical_mark', 'sm.theory_absent', 'sm.practical_absent']);
-                }
+
                 $published = $subject->examClass->currentPublication;
                 if ($published) {
-                    $query = DB::table('subject_results as r')->join('student_results as sr', 'sr.id', '=', 'r.student_result_id')->join('participant_subjects as ps', 'ps.id', '=', 'r.participant_subject_id')->join('exam_participants as p', 'p.id', '=', 'ps.participant_id')->join('submitted_marks as sm', 'sm.id', '=', 'r.submitted_mark_id')->where('sr.result_run_id', $published->result_run_id)->where('ps.exam_subject_id', $subject->id)->where('ps.section_label', $sectionLabel)->select(['sm.theory_mark', 'sm.practical_mark', 'sm.theory_absent', 'sm.practical_absent'])->selectRaw("JSON_UNQUOTE(JSON_EXTRACT(sr.identity_snapshot,'$.student_code')) AS student_code,JSON_UNQUOTE(JSON_EXTRACT(sr.identity_snapshot,'$.full_name')) AS full_name,JSON_UNQUOTE(JSON_EXTRACT(sr.identity_snapshot,'$.roll_number')) AS roll_snapshot");
-                }
-                $source = 'UNPUBLISHED '.($batch?->status ?? 'Pending').' / draft '.($batch?->draft_revision ?? 0).' / submission '.($batch?->current_submission_id ?? 'none');
-                if ($published) {
+                    $query = DB::table('subject_results as r')->join('student_results as sr', 'sr.id', '=', 'r.student_result_id')->join('marks as ps', 'ps.id', '=', 'r.mark_id')->join('exam_participants as p', 'p.id', '=', 'ps.participant_id')->whereColumn('ps.revision', 'r.mark_revision')->where('sr.result_run_id', $published->result_run_id)->where('ps.exam_subject_id', $subject->id)->where('ps.section_label', $sectionLabel)->select(['ps.theory_mark', 'ps.practical_mark', 'ps.theory_absent', 'ps.practical_absent'])->selectRaw("JSON_UNQUOTE(JSON_EXTRACT(sr.identity_snapshot,'$.student_code')) AS student_code,JSON_UNQUOTE(JSON_EXTRACT(sr.identity_snapshot,'$.full_name')) AS full_name,JSON_UNQUOTE(JSON_EXTRACT(sr.identity_snapshot,'$.roll_number')) AS roll_snapshot");
                     $source = 'PUBLISHED '.$published->id.' / run '.$published->result_run_id;
                 }
+
                 $source .= ' / '.$subject->examClass->examination->code.' / '.$subject->code_snapshot.' / cohort '.$sectionLabel;
                 $parts = array_values(array_filter(['theory', 'practical'], fn ($part) => $subject->{$part.'_max'} !== null));
                 $headers = ['Student ID', 'Name', 'Roll'];

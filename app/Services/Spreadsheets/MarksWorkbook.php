@@ -2,7 +2,6 @@
 
 namespace App\Services\Spreadsheets;
 
-use App\Models\MarksBatch;
 use App\Models\MarksImport;
 use App\Services\Examinations\ExaminationMutation;
 use App\Services\Marks\MarksEntryService;
@@ -21,16 +20,16 @@ class MarksWorkbook
 {
     public function __construct(private SafeWorkbook $xlsx, private MarksEntryService $marks) {}
 
-    private function context($exam, $class, $subject, $sectionLabel, $config, $roster, $batch, $entries): array
+    private function context($exam, $class, $subject, $sectionLabel, $config, $roster): array
     {
         $roster->load(['participant:id,student_id,identity_snapshot', 'participant.student:id,identity_revision']);
         abort_if($roster->count() > 1000, 422, 'Split this scope before exporting a 1000-row import template.');
         $students = [];
-        foreach ($roster as $ps) {
-            $p = $ps->participant;
-            $students[$p->identity_snapshot['student_code']] = ['id' => $ps->id, 'name' => $p->identity_snapshot['full_name'], 'identity_revision' => $p->student->identity_revision, 'entry_revision' => $entries->get($ps->id)?->revision ?? 0];
+        foreach ($roster as $mark) {
+            $p = $mark->participant;
+            $students[$p->identity_snapshot['student_code']] = ['id' => $mark->id, 'name' => $p->identity_snapshot['full_name'], 'identity_revision' => $p->student->identity_revision, 'mark_revision' => $mark->revision];
         }
-        $scope = ['exam_id' => $exam->id, 'class_id' => $class->class_id, 'exam_subject_id' => $subject->id, 'section_label' => $sectionLabel, 'expected_exam_revision' => $exam->revision, 'configuration_revision' => $class->configuration_revision, 'roster_revision' => $class->roster_revision, 'batch_revision' => $batch?->draft_revision ?? 0];
+        $scope = ['exam_id' => $exam->id, 'class_id' => $class->class_id, 'exam_subject_id' => $subject->id, 'section_label' => $sectionLabel, 'expected_exam_revision' => $exam->revision, 'configuration_revision' => $class->configuration_revision, 'roster_revision' => $class->roster_revision, 'source_revision' => $class->source_revision];
         $headers = ['Student ID', 'Student Name'];
         foreach (['theory' => 'Theory', 'practical' => 'Practical'] as $component => $name) {
             if ($config[$component]['max'] !== null) {
@@ -44,7 +43,7 @@ class MarksWorkbook
 
     public function template(int $actorId, int $version, array $scope): string
     {
-        $context = $this->marks->withScope($actorId, $version, $scope, fn ($actor, $assignment, $exam, $class, $subject, $sectionLabel, $config, $roster, $batch, $entries) => $this->context($exam, $class, $subject, $sectionLabel, $config, $roster, $batch, $entries));
+        $context = $this->marks->withScope($actorId, $version, $scope, fn ($actor, $assignment, $exam, $class, $subject, $sectionLabel, $config, $roster) => $this->context($exam, $class, $subject, $sectionLabel, $config, $roster));
         $book = new Spreadsheet;
         $sheet = $book->getActiveSheet()->setTitle('Marks');
         foreach ($context['headers'] as $c => $header) {
@@ -106,7 +105,7 @@ class MarksWorkbook
         }
     }
 
-    private function validateRows(array $parsed, array $context, $config, $entries): array
+    private function validateRows(array $parsed, array $context, $config, $roster): array
     {
         if ($parsed['headers'] !== $context['headers'] || ! $parsed['rows']) {
             $this->xlsx->reject('Use the unmodified headers and at least one student row.');
@@ -132,7 +131,7 @@ class MarksWorkbook
 
                 continue;
             }
-            $row = ['participant_subject_id' => $student['id'], 'expected_revision' => $student['entry_revision']];
+            $row = ['mark_id' => $student['id'], 'expected_revision' => $student['mark_revision']];
             $column = 2;
             try {
                 foreach (['theory', 'practical'] as $part) {
@@ -157,7 +156,13 @@ class MarksWorkbook
                         $row[$part.'_absent'] = $absent;
                     }
                 }
-                $this->marks->values($row, $entries->get($student['id']), $config);
+                // A template includes the whole section. Blank locked students are references only.
+                if (count($row) === 2) {
+                    continue;
+                }
+                $target = $roster->get($student['id']);
+                $this->marks->valid(in_array($target->status, ['Pending', 'Draft', 'Returned'], true), 'This mark is locked.');
+                $this->marks->values($row, $target, $config);
                 $changes[] = $row;
             } catch (ValidationException $e) {
                 $errors[] = ['row' => $number, 'message' => collect($e->errors())->flatten()->first()];
@@ -180,30 +185,31 @@ class MarksWorkbook
         }
         $path = null;
         try {
-            return $this->marks->withScope($actorId, $version, $scope, function ($actor, $assignment, $exam, $class, $subject, $sectionLabel, $config, $roster, $batch, $entries) use ($scope, $file, $key, $checksum, $parsed, $failure, &$path) {
+            return $this->marks->withScope($actorId, $version, $scope, function ($actor, $assignment, $exam, $class, $subject, $sectionLabel, $config, $roster) use ($scope, $file, $key, $checksum, $parsed, $failure, &$path) {
                 $existing = MarksImport::where('requested_by', $actor->id)->where('request_key', $key)->lockForUpdate()->first();
                 if ($existing) {
-                    abort_unless($existing->batch_id === $batch?->id && hash_equals($existing->file_checksum, $checksum), 409, 'Import request key was already used.');
+                    abort_unless($existing->exam_subject_id === $subject->id && $existing->section_label === $sectionLabel && hash_equals($existing->file_checksum, $checksum), 409, 'Import request key was already used.');
 
                     return $existing;
                 }
-                $context = $this->context($exam, $class, $subject, $sectionLabel, $config, $roster, $batch, $entries);
+                abort_unless($roster->contains(fn ($mark) => in_array($mark->status, ['Pending', 'Draft', 'Returned'], true)
+                    && ($exam->status === 'Marks Entry' || $mark->correction_authorized_by)
+                ), 409, 'No editable marks remain in this scope.');
+                $context = $this->context($exam, $class, $subject, $sectionLabel, $config, $roster);
                 $outcome = ['errors' => [['row' => 0, 'message' => $failure ?? 'Stale or mismatched template metadata.']], 'missing_rows' => $roster->count()];
                 if ($parsed && ExactArithmetic::canonical($parsed['metadata']) === ExactArithmetic::canonical($context['metadata'])) {
                     try {
-                        $outcome = $this->validateRows($parsed, $context, $config, $entries)['outcome'];
+                        $outcome = $this->validateRows($parsed, $context, $config, $roster)['outcome'];
                     } catch (ValidationException $e) {
                         $outcome['errors'] = [['row' => 0, 'message' => collect($e->errors())->flatten()->first()]];
                     }
                 }
-                $batch ??= MarksBatch::forceCreate(['exam_subject_id' => $subject->id, 'exam_class_id' => $class->id, 'class_id' => $class->class_id, 'section_label' => $sectionLabel, 'status' => 'Pending', 'draft_revision' => 1, 'last_submission_no' => 0]);
                 $applyScope = $scope;
-                $applyScope['batch_revision'] = $batch->draft_revision;
                 if (! $outcome['errors']) {
                     $path = 'marks-imports/'.Str::uuid().'.xlsx';
                     abort_unless(Storage::disk('local')->put($path, file_get_contents($file->getRealPath())), 503, 'Private upload storage unavailable.');
                 }
-                $import = MarksImport::forceCreate(['batch_id' => $batch->id, 'requested_by' => $actor->id, 'request_key' => $key, 'template_version' => SafeWorkbook::VERSION, 'expected_draft_revision' => $batch->draft_revision, 'expected_configuration_revision' => $class->configuration_revision, 'expected_roster_revision' => $class->roster_revision, 'metadata_snapshot' => ['template' => $context['metadata'], 'apply_scope' => $applyScope], 'source_name' => substr(preg_replace('/[^A-Za-z0-9._-]/', '_', basename($file->getClientOriginalName())), 0, 255), 'file_checksum' => $checksum, 'size_bytes' => $file->getSize(), 'row_count' => count($parsed['rows'] ?? []), 'private_path' => $path, 'status' => $outcome['errors'] ? 'Rejected' : 'Validated', 'outcome' => $outcome, 'delete_after' => now()->addHours(23)]);
+                $import = MarksImport::forceCreate(['exam_subject_id' => $subject->id, 'section_label' => $sectionLabel, 'requested_by' => $actor->id, 'request_key' => $key, 'template_version' => SafeWorkbook::VERSION, 'expected_source_revision' => $class->source_revision, 'expected_configuration_revision' => $class->configuration_revision, 'expected_roster_revision' => $class->roster_revision, 'metadata_snapshot' => ['template' => $context['metadata'], 'apply_scope' => $applyScope], 'source_name' => substr(preg_replace('/[^A-Za-z0-9._-]/', '_', basename($file->getClientOriginalName())), 0, 255), 'file_checksum' => $checksum, 'size_bytes' => $file->getSize(), 'row_count' => count($parsed['rows'] ?? []), 'private_path' => $path, 'status' => $outcome['errors'] ? 'Rejected' : 'Validated', 'outcome' => $outcome, 'delete_after' => now()->addHours(23)]);
                 app(ExaminationMutation::class)->audit($actor, 'marks.import_previewed', 'MarksImport', $import->id, ['status' => $import->status, 'rows' => $import->row_count, 'error_count' => count($outcome['errors']), 'checksum' => bin2hex($checksum)]);
 
                 return $import;
@@ -221,18 +227,19 @@ class MarksWorkbook
         abort_unless($import->status === 'Validated' && $import->delete_after > now(), 409, 'Import is not available for apply.');
         $parsed = $prepared ?? $this->prepare($import);
         $scope = $import->metadata_snapshot['apply_scope'];
-        $this->marks->withScope($actorId, $version, $scope, function ($actor, $assignment, $exam, $class, $subject, $sectionLabel, $config, $roster, $batch, $entries) use ($import, $scope, $parsed): void {
+        $this->marks->withScope($actorId, $version, $scope, function ($actor, $assignment, $exam, $class, $subject, $sectionLabel, $config, $roster) use ($import, $scope, $parsed): void {
             $locked = MarksImport::whereKey($import->id)->lockForUpdate()->firstOrFail();
-            abort_unless($locked->status === 'Validated' && $locked->delete_after > now() && $locked->batch_id === $batch->id, 409);
-            $context = $this->context($exam, $class, $subject, $sectionLabel, $config, $roster, $batch, $entries);
+            abort_unless($locked->status === 'Validated' && $locked->delete_after > now() && $locked->exam_subject_id === $subject->id && $locked->section_label === $sectionLabel, 409);
+            $context = $this->context($exam, $class, $subject, $sectionLabel, $config, $roster);
             $expected = $context['metadata'];
-            $expected['scope']['batch_revision'] = $import->metadata_snapshot['template']['scope']['batch_revision'];
             abort_unless(ExactArithmetic::canonical($expected) === ExactArithmetic::canonical($import->metadata_snapshot['template']) && ExactArithmetic::canonical($parsed['metadata']) === ExactArithmetic::canonical($expected), 409, 'Stale template, roster, identity or draft.');
-            $validated = $this->validateRows($parsed, $context, $config, $entries);
+            $validated = $this->validateRows($parsed, $context, $config, $roster);
             $this->marks->valid(! $validated['outcome']['errors'], 'Import rows failed revalidation.');
-            $this->marks->save($actor->id, $actor->auth_version, $scope + ['rows' => $validated['rows']]);
+            if ($validated['rows']) {
+                $this->marks->save($actor->id, $actor->auth_version, $scope + ['action' => 'save', 'rows' => $validated['rows']]);
+            }
             $locked->forceFill(['status' => 'Applied', 'applied_at' => now(), 'outcome' => $validated['outcome']])->save();
-            app(ExaminationMutation::class)->audit($actor, 'marks.import_applied', 'MarksImport', $locked->id, ['batch_id' => $batch->id, 'changed_or_supplied_rows' => count($validated['rows'])]);
+            app(ExaminationMutation::class)->audit($actor, 'marks.import_applied', 'MarksImport', $locked->id, ['exam_subject_id' => $subject->id, 'section_label' => $sectionLabel, 'changed_or_supplied_rows' => count($validated['rows'])]);
         });
     }
 

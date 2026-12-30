@@ -17,7 +17,7 @@ class LifecycleConfigurationController extends Controller
         Gate::authorize('access-admin-portal');
         $data = $request->validate(['class_id' => ['nullable', 'integer', 'min:1']]);
         $classes = SchoolClass::with('session')->orderByDesc('session_id')->orderBy('display_order')->paginate(25);
-        $schoolClass = isset($data['class_id']) ? SchoolClass::with('examClasses.examination', 'examClasses.currentPublication')->findOrFail($data['class_id']) : null;
+        $schoolClass = isset($data['class_id']) ? SchoolClass::with('examClasses.examination')->findOrFail($data['class_id']) : null;
 
         return view('admin.lifecycle-configuration', compact('classes', 'schoolClass') + ['preview' => ['school' => SchoolProfile::find(1)?->name ?? 'NATIJA', 'year' => AcademicSession::where('status', 'Active')->value('label') ?? 'Not set']]);
     }
@@ -30,6 +30,6 @@ class LifecycleConfigurationController extends Controller
         abort_if(array_diff(array_keys($request->all()), ['_token', ...array_keys($data)]), 422);
         $service->approve($request->user()->id, $request->session()->get('staff_auth_version'), $data);
 
-        return redirect()->route('admin.lifecycle-configuration', ['class_id' => $data['class_id']])->with('configurationSaved','Class progression source saved.');
+        return redirect()->route('admin.lifecycle-configuration', ['class_id' => $data['class_id']])->with('configurationSaved', 'Class progression source saved.');
     }
 }

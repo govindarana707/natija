@@ -3,8 +3,8 @@
 namespace Tests\Feature;
 
 use App\Models\AuditEvent;
+use App\Models\ExamClass;
 use App\Models\Mark;
-use App\Models\ResultRun;
 use App\Models\Subject;
 use App\Services\Dashboard\AdminDashboard;
 use Illuminate\Support\Facades\DB;
@@ -57,19 +57,19 @@ class AdminDashboardTest extends PublishedResultTestCase
         $this->post('/admin/marks-entry', $this->sourceScope($mark->exam_subject_id, $mark->section_label) + ['action' => 'verify', 'reason' => 'Separate verification', 'confirmed' => 1])->assertRedirect();
         $this->openProcessing();
         $this->post('/admin/results/process', $this->resultPayload())->assertRedirect();
-        $run = ResultRun::sole();
+        $class = ExamClass::findOrFail($this->f['class']);
         $verify = $this->resultPayload();
         unset($verify['request_key']);
         $this->assertStringContainsString('awaiting verification', implode(' ', array_column(app(AdminDashboard::class)->read($this->admin)['pendingWork'], 'label')));
-        $this->post('/admin/results/'.$run->id.'/verify', $verify + ['reason' => 'Separate result review'])->assertRedirect();
+        $this->post('/admin/results/'.$class->result_generation.'/verify', $verify + ['reason' => 'Separate result review'])->assertRedirect();
         $this->assertStringContainsString('for publication', implode(' ', array_column(app(AdminDashboard::class)->read($this->admin)['pendingWork'], 'label')));
         config(['result_lookup.keys' => ['v1' => base64_encode(str_repeat('x', 32))], 'result_lookup.active_version' => 'v1']);
-        $this->post('/admin/results/publication', $this->publicationPayload($run))->assertRedirect();
+        $this->post('/admin/results/publication', $this->publicationPayload($class))->assertRedirect();
         $published = app(AdminDashboard::class)->read($this->admin);
         $this->assertSame('Published', collect($published['examinations'])->firstWhere('name', 'Result Test Examination')['status']);
-        $this->post('/admin/results/publication', $this->publicationPayload($run, ['action' => 'withdraw']))->assertRedirect();
+        $this->post('/admin/results/publication', $this->publicationPayload($class, ['action' => 'withdraw', 'withdrawal_category' => 'incorrect']))->assertRedirect();
         $withdrawn = app(AdminDashboard::class)->read($this->admin);
-        $this->assertSame('Processing', collect($withdrawn['examinations'])->firstWhere('name', 'Result Test Examination')['status']);
+        $this->assertSame('Withdrawn', collect($withdrawn['examinations'])->firstWhere('name', 'Result Test Examination')['status']);
     }
 
     public function test_returned_and_draft_scopes_offer_only_the_existing_marks_workflow(): void

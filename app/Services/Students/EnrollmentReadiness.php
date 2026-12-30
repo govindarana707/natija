@@ -20,11 +20,11 @@ class EnrollmentReadiness
         $revisions = [];
         if ($sourceId) {
             $class = ExamClass::whereKey($sourceId)->where('class_id', $entry->class_id)->where('session_id', $entry->session_id)->lockForUpdate()->firstOrFail();
-            $run = app(PublishedReadiness::class)->classResult($class);
+            app(PublishedReadiness::class)->classResult($class);
             $participant = $class->participants()->where('student_id', $entry->student_id)->where('roster_status', 'Included')->lockForUpdate()->first();
             abort_unless($participant, 409, 'Selected progression examination requires Included participation.');
-            $result = StudentResult::where('result_run_id', $run->id)->where('participant_id', $participant->id)->sole();
-            $revisions = [['exam_class_id' => $class->id, 'source_revision' => $class->source_revision, 'result_run_id' => $run->id, 'publication_id' => $class->current_publication_id]];
+            $result = StudentResult::where('exam_class_id', $class->id)->where('participant_id', $participant->id)->sole();
+            $revisions = [['exam_class_id' => $class->id, 'source_revision' => $class->source_revision, 'result_generation' => $class->result_generation, 'grant_epoch' => $class->grant_epoch]];
         }
         if ($requirePass) {
             abort_unless($result && $result->result_status === 'Pass', 409, 'A current selected Published Pass result is required.');

@@ -14,7 +14,7 @@ class Ds05ProgressionTest extends PublishedResultTestCase
     {
         $run = $this->verifiedRun();
         $this->post('/admin/results/publication', $this->publicationPayload($run))->assertRedirect();
-        $result = StudentResult::where('result_run_id', $run->id)->where('result_status', 'Pass')->firstOrFail();
+        $result = StudentResult::where('exam_class_id', $run->id)->where('result_status', 'Pass')->firstOrFail();
         $source = Enrollment::findOrFail($result->participant->enrollment_id);
         DB::table('academic_sessions')->where('id', $source->session_id)->update(['status' => 'Active']);
         DB::table('classes')->where('id', $source->class_id)->update(['progression_exam_class_id' => $this->f['class'], 'revision' => 2]);
@@ -41,12 +41,12 @@ class Ds05ProgressionTest extends PublishedResultTestCase
         $this->assertSame('Pending', $destination->status);
         $this->post('/admin/enrollment-lifecycle/apply', ['preview_token' => $token, 'confirmed' => 1])->assertRedirect();
         $this->assertSame(1, Enrollment::where('previous_enrollment_id', $source->id)->count());
-        $failing = StudentResult::where('result_run_id', $run->id)->where('result_status', '<>', 'Pass')->firstOrFail();
+        $failing = StudentResult::where('exam_class_id', $run->id)->where('result_status', '<>', 'Pass')->firstOrFail();
         $data['request_key'] = '12345678-0000-4000-8000-000000000010';
         $data['entries'][0]['enrollment_id'] = $failing->participant->enrollment_id;
         $this->post('/admin/enrollment-lifecycle/preview', $data)->assertConflict();
         $this->assertSame(1, Enrollment::where('session_id', $target)->count());
         $this->assertSame(4, DB::table('exam_participants')->where('exam_id', $this->f['exam'])->count());
-        $this->assertDatabaseHas('publications', ['result_run_id' => $run->id]);
+        $this->assertDatabaseHas('exam_classes', ['id' => $run->id, 'result_state' => 'Published']);
     }
 }

@@ -3,11 +3,11 @@
 **Document:** 14-PROJECT-STATUS.md\
 **Type:** Living project record\
 **Initial baseline:** 2026-12-13\
-**Current phase:** DS06 - Examination consolidation verified. DS07 awaits authorization\
+**Current phase:** DS07 - Marks consolidation verified. DS08 awaits authorization\
 **Release status:** Owner-approved frontend preview baseline; no production release\
-**Owner acceptance:** DS01.5 and amendments approved through DS06. DS07 requires separate authorization.
+**Owner acceptance:** DS01.5 and amendments approved through DS07. DS08 requires separate authorization.
 
-The F16 record below is historical. Current database direction and phase evidence are recorded in [DS01.5](DS01.5-REDUCED-ACADEMIC-CONTRACT.md), [DS02](DS02-BACKUP-AND-RESTORE-VERIFICATION.md) and [DS03](DS03-TEACHER-USER-CONSOLIDATION.md). The reduced 15-business/19-physical target is approved; [DS06 examination consolidation](DS06-EXAMINATION-CONSOLIDATION.md) reached 30 business / 38 physical tables. Existing runtime behavior governs later phases until their approved migrations are completed.
+The F16 record below is historical. Current database direction and phase evidence are recorded in [DS01.5](DS01.5-REDUCED-ACADEMIC-CONTRACT.md), [DS02](DS02-BACKUP-AND-RESTORE-VERIFICATION.md) and [DS03](DS03-TEACHER-USER-CONSOLIDATION.md). The reduced 15-business/19-physical target is approved; [DS07 marks consolidation](DS07-MARKS-CONSOLIDATION.md) reached 26 business / 34 physical tables. Existing runtime behavior governs later phases until their approved migrations are completed.
 
 ## F16 — Current verified checkpoint
 

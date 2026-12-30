@@ -35,10 +35,10 @@ class CorrectStudent
             if ($student->identity_revision !== (int) $data['expected_revision']) {
                 $this->fail('Student identity changed; reload before correcting.');
             }
-            if ($student->examParticipants()->whereHas('examination', fn ($e) => $e->where('status', 'Archived'))->whereHas('studentResults.resultRun.publication')->exists()) {
+            if ($student->examParticipants()->whereHas('examination', fn ($e) => $e->where('status', 'Archived'))->whereHas('examClass', fn ($c) => $c->whereNotNull('published_at'))->exists()) {
                 $this->fail('Archived publication identity dependencies require the separately approved exceptional recovery workflow.');
             }
-            $publicDependencies = $student->resultAccessGrants()->exists() || $student->examParticipants()->whereHas('studentResults', fn ($q) => $q->whereHas('lookupKeys')->orWhereHas('resultRun.publication'))->exists();
+            $publicDependencies = $student->resultAccessGrants()->exists() || $student->examParticipants()->whereHas('examClass', fn ($c) => $c->whereNotNull('published_at'))->exists();
             if ($publicDependencies) {
                 try {
                     app(LookupIndex::class)->keys();
@@ -60,8 +60,11 @@ class CorrectStudent
             $student->identity_revision = $revision + 1;
             $student->save();
             foreach ($classes as $class) {
-                $class->source_revision++;
-                $class->save();
+                // Student identity changes never rewrite the frozen roster or academic source.
+                if (! $class->hasOutput()) {
+                    $class->source_revision++;
+                    $class->save();
+                }
             }
             $rekeyed = $publicDependencies ? app(LookupKeyMaintenance::class)->rekeyStudent($student) : 0;
             AuditEvent::forceCreate(['actor_id' => $actor->id, 'actor_kind' => 'Staff', 'action' => 'student.identity_corrected', 'entity_type' => 'Student', 'entity_id' => $id, 'correlation_id' => (string) Str::uuid(), 'reason' => $data['reason'], 'before_data' => ['identity_revision' => $revision], 'after_data' => ['identity_revision' => $student->identity_revision, 'changed_fields' => $changed, 'invalidated_exam_classes' => $classes->pluck('id')->all(), 'rekeyed_lookup_rows' => $rekeyed], 'occurred_at' => now()]);

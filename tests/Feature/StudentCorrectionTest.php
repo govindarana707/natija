@@ -3,27 +3,24 @@
 namespace Tests\Feature;
 
 use App\Models\AuditEvent;
-use App\Models\SchoolProfile;
+use App\Models\ExamClass;
 use App\Models\Student;
-use App\Models\User;
 use App\Services\Students\CorrectStudent;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
-use Tests\Support\ResultDatabaseTestCase;
+use Tests\Support\CombinedTeacherFixtures;
+use Tests\Support\PublishedResultTestCase;
 
-class StudentCorrectionTest extends ResultDatabaseTestCase
+class StudentCorrectionTest extends PublishedResultTestCase
 {
-    private User $admin;
-
     private array $fixture;
 
     protected function setUp(): void
     {
         parent::setUp();
-        SchoolProfile::create(['name' => 'Synthetic School', 'address' => 'Test', 'phone' => '000', 'principal_name' => 'Test Principal']);
-        $this->admin = User::forceCreate(['name' => 'Synthetic Admin', 'username' => 'correction.admin', 'password' => 'synthetic-password', 'role' => 'Admin', 'status' => 'Active', 'auth_version' => 1, 'must_change_password' => false]);
-        $this->fixture = $this->resultFixture();
-        $this->actingAs($this->admin)->withSession(['staff_auth_version' => 1]);
+        $class = $this->verifiedRun();
+        $record = $class->studentResults()->orderBy('participant_id')->firstOrFail();
+        $this->fixture = ['student' => $record->student_id, 'enrollment' => $record->participant->enrollment_id, 'studentResult' => $record->id, 'class' => $class->id];
     }
 
     private function input(array $changes = []): array
@@ -43,33 +40,32 @@ class StudentCorrectionTest extends ResultDatabaseTestCase
     public function test_correction_preserves_permanent_identity_enrollment_and_unpublished_snapshot(): void
     {
         $f = $this->fixture;
-        $snapshot = DB::table('student_results')->where('id', $f['studentResult'])->value('identity_snapshot');
+        $snapshot = DB::table('student_results')->where('id', $f['studentResult'])->value('document_snapshot');
         $enrollment = DB::table('enrollments')->where('id', $f['enrollment'])->first();
         $this->get('/admin/students/'.$f['student'].'/correct')->assertOk()->assertSee('Correct Student Identity');
         $this->patch($this->url(), $this->input(['dob' => '2011-01-01', 'email' => 'NEW@EXAMPLE.TEST']))->assertRedirect();
         $student = Student::find($f['student']);
-        $this->assertSame('ST000001', $student->student_code);
+        $this->assertSame('ST000002', $student->student_code);
         $this->assertSame(2, $student->identity_revision);
         $this->assertSame('new@example.test', $student->email);
-        $this->assertSame($snapshot, DB::table('student_results')->where('id', $f['studentResult'])->value('identity_snapshot'));
+        $this->assertSame($snapshot, DB::table('student_results')->where('id', $f['studentResult'])->value('document_snapshot'));
         $this->assertEquals($enrollment, DB::table('enrollments')->where('id', $f['enrollment'])->first());
-        $audit = AuditEvent::sole();
+        $audit = AuditEvent::where('action', 'student.identity_corrected')->sole();
         $this->assertSame(['changed_fields', 'identity_revision'], array_values(array_intersect(['changed_fields', 'identity_revision'], array_keys($audit->after_data))));
         $this->assertArrayNotHasKey('dob', $audit->after_data);
     }
 
     public function test_published_and_lookup_linked_identity_fails_closed(): void
     {
-        config(['result_lookup.keys' => []]);
         $f = $this->fixture;
-        DB::table('result_runs')->where('id', $f['run'])->update(['status' => 'Complete', 'processed_at' => '2026-07-17 01:00:00', 'rank_ready' => 1]);
-        DB::table('result_runs')->where('id', $f['run'])->update(['verified_by' => $f['actor'], 'verified_at' => '2026-07-17 02:00:00', 'verified_source_revision' => 1]);
-        $pub = DB::table('publications')->insertGetId(['exam_class_id' => $f['class'], 'result_run_id' => $f['run'], 'published_by' => $f['actor'], 'published_at' => '2026-07-17 03:00:00', 'reason' => 'Synthetic publication', 'template_version' => 'synthetic-v1']);
+        $class = ExamClass::findOrFail($f['class']);
+        $this->post('/admin/results/publication', $this->publicationPayload($class))->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('student_results', ['id' => $f['studentResult'], 'lookup_version' => 'v2']);
+        config(['result_lookup.keys' => []]);
         $this->patchJson($this->url(), $this->input(['dob' => '2011-01-01']))->assertUnprocessable();
-        DB::table('result_lookup_keys')->insert(['publication_id' => $pub, 'student_result_id' => $f['studentResult'], 'key_version' => 'synthetic', 'lookup_digest' => str_repeat('x', 32), 'identity_revision' => 1]);
         $this->patchJson($this->url(), $this->input(['address' => 'Changed']))->assertUnprocessable();
         $this->assertSame(1, Student::find($f['student'])->identity_revision);
-        $this->assertDatabaseCount('audit_events', 0);
+        $this->assertSame(0, AuditEvent::where('action', 'student.identity_corrected')->count());
     }
 
     public function test_reason_validation_scope_forgery_and_teacher_privacy(): void
@@ -77,12 +73,11 @@ class StudentCorrectionTest extends ResultDatabaseTestCase
         foreach ([['reason' => ''], ['dob' => '2026-02-30'], ['student_code' => 'ST123456'], ['status' => 'Archived'], ['photo_path' => 'private/forged'], ['identity_revision' => 9], ['admission_date' => '2026-09-01']] as $change) {
             $this->patchJson($this->url(), $this->input($change))->assertUnprocessable();
         }
-        $this->admin->role = 'Teacher';
-        $this->admin->save();
+        CombinedTeacherFixtures::asTeacher($this->admin);
         $this->patchJson($this->url(), $this->input(['address' => 'Forged']))->assertForbidden();
         $this->patchJson('/admin/students/999999/identity', $this->input())->assertForbidden();
         $this->get('/admin/students/'.$this->fixture['student'].'/correct')->assertForbidden();
-        $this->assertDatabaseCount('audit_events', 0);
+        $this->assertSame(0, AuditEvent::where('action', 'student.identity_corrected')->count());
     }
 
     public function test_stale_concurrent_corrections_and_audit_failure_roll_back(): void
@@ -113,6 +108,6 @@ class StudentCorrectionTest extends ResultDatabaseTestCase
         $this->patch($this->url(), $data)->assertRedirect();
         $this->patchJson($this->url(), $data)->assertUnprocessable();
         $this->assertSame(2, Student::find($this->fixture['student'])->identity_revision);
-        $this->assertDatabaseCount('audit_events', 1);
+        $this->assertSame(1, AuditEvent::where('action', 'student.identity_corrected')->count());
     }
 }

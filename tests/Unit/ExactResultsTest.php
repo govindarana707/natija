@@ -2,8 +2,8 @@
 
 namespace Tests\Unit;
 
-use App\Services\Examinations\ProvisionInitialGradingPolicy;
 use App\Services\Results\ExactArithmetic;
+use App\Services\Results\GradingRegistry;
 use App\Services\Results\MeritRanking;
 use App\Services\Results\ResultCalculator;
 use Tests\TestCase;
@@ -13,11 +13,11 @@ class ExactResultsTest extends TestCase
     private function bands(): array
     {
         $out = [];
-        foreach (ProvisionInitialGradingPolicy::BANDS as $i => [$lower,$upper,$code,$point]) {
+        foreach (GradingRegistry::BANDS as $i => [$lower,$upper,$code,$point]) {
             $out[] = ['id' => $i + 1, 'lower_percent' => $lower, 'upper_percent' => $upper, 'upper_inclusive' => $upper === '100.00', 'grade_code' => $code, 'grade_point' => $point, 'is_ng' => $code === 'NG'];
         }
 
-return $out;
+        return $out;
     }
 
     private function input(mixed $theory = '100.00', array $config = [], array $marks = []): array
@@ -111,13 +111,13 @@ return $out;
     public function test_comparability_canonicalization_ignores_marks_and_section_but_separates_configuration(): void
     {
         $c = new ResultCalculator;
-        $policy = ['name' => 'D06', 'version' => 1, 'rounding_mode' => 'HALF_UP', 'display_places' => 2, 'policy_contract' => ProvisionInitialGradingPolicy::CONTRACT, 'bands' => $this->bands()];
+        $policy = ['name' => 'D06', 'version' => 1, 'rounding_mode' => 'HALF_UP', 'display_places' => 2, 'policy_contract' => GradingRegistry::CONTRACT, 'bands' => $this->bands()];
         $a = $this->input('95.00');
         $b = $this->input('45.00');
         $b['section'] = 'B';
-        $this->assertSame(ExactArithmetic::canonical($c->descriptor([$a], $policy)), ExactArithmetic::canonical($c->descriptor([$b],$policy)));
+        $this->assertSame(ExactArithmetic::canonical($c->descriptor([$a], $policy)), ExactArithmetic::canonical($c->descriptor([$b], $policy)));
         $b['configuration']['credit_hours'] = '2.00';
-        $this->assertNotSame(ExactArithmetic::canonical($c->descriptor([$a],$policy)),ExactArithmetic::canonical($c->descriptor([$b],$policy)));
-        $this->assertSame('{"a":1,"b":2}',ExactArithmetic::canonical(['b' => 2, 'a' => 1]));
+        $this->assertNotSame(ExactArithmetic::canonical($c->descriptor([$a], $policy)), ExactArithmetic::canonical($c->descriptor([$b], $policy)));
+        $this->assertSame('{"a":1,"b":2}', ExactArithmetic::canonical(['b' => 2, 'a' => 1]));
     }
 }

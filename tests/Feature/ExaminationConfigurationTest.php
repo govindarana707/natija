@@ -7,6 +7,7 @@ use App\Models\ExamSubject;
 use App\Models\SchoolProfile;
 use App\Models\User;
 use App\Services\Examinations\ConfigureExamination;
+use App\Services\Results\GradingRegistry;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Tests\Support\CombinedTeacherFixtures;
@@ -28,8 +29,7 @@ class ExaminationConfigurationTest extends MarksDatabaseTestCase
         $session = $this->academicSession();
         [$offering] = $this->scope($session);
         $exam = DB::table('examinations')->insertGetId($this->examRow($session, 'EXM000099'));
-        $policy = $this->policy();
-        DB::table('grading_policies')->where('id', $policy)->update(['status' => 'Active', 'approved_by' => $this->admin->id, 'approved_at' => now()]);
+        $policy = GradingRegistry::VERSION;
         $class = DB::table('exam_classes')->insertGetId($this->examClassRow($exam, $session, $offering));
         $subject = $this->subject($offering, 'MATH-9', 'Compulsory');
         $this->f = compact('exam', 'class', 'session', 'offering', 'policy', 'subject');
@@ -110,7 +110,7 @@ class ExaminationConfigurationTest extends MarksDatabaseTestCase
     {
         [$second] = $this->scope($this->f['session'], 'Class 10');
         $url = '/admin/examinations/'.$this->f['exam'].'/classes';
-        $data = ['expected_revision' => 1, 'class_id' => $second, 'grading_policy_id' => $this->f['policy']];
+        $data = ['expected_revision' => 1, 'class_id' => $second, 'grading_version' => $this->f['policy']];
         $this->post($url, $data)->assertRedirect();
         $this->postJson($url, array_replace($data, ['expected_revision' => 2]))->assertUnprocessable();
         $this->assertDatabaseCount('exam_classes', 2);

@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\SchoolProfile;
 use App\Models\User;
+use App\Services\Results\GradingRegistry;
 use Illuminate\Support\Facades\DB;
 use Tests\Support\ExaminationDatabaseTestCase;
 
@@ -22,9 +23,8 @@ class ExaminationTypesManagementTest extends ExaminationDatabaseTestCase
         $this->actingAs($this->admin)->withSession(['staff_auth_version' => 1]);
         $session = $this->academicSession();
         [$offering] = $this->scope($session);
-        $policy = $this->policy();
-        DB::table('grading_policies')->where('id', $policy)->update(['status' => 'Active', 'approved_by' => $this->admin->id, 'approved_at' => now()]);
-        $this->payload = ['name' => 'First Terminal', 'session_id' => $session, 'type_code' => 'Terminal', 'starts_on' => '2026-07-01', 'ends_on' => '2026-07-15', 'symbol_bs_year' => 2083, 'class_ids' => [$offering], 'grading_policy_id' => $policy];
+        $policy = GradingRegistry::VERSION;
+        $this->payload = ['name' => 'First Terminal', 'session_id' => $session, 'type_code' => 'Terminal', 'starts_on' => '2026-07-01', 'ends_on' => '2026-07-15', 'symbol_bs_year' => 2083, 'class_ids' => [$offering], 'grading_version' => $policy];
     }
 
     public function test_fixed_catalogue_and_scoped_names(): void

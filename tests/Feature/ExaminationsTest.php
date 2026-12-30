@@ -7,6 +7,7 @@ use App\Models\IdentifierSequence;
 use App\Models\SchoolProfile;
 use App\Models\User;
 use App\Services\Examinations\CreateExamination;
+use App\Services\Results\GradingRegistry;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Tests\Support\CombinedTeacherFixtures;
@@ -27,9 +28,8 @@ class ExaminationsTest extends ExaminationDatabaseTestCase
         $this->actingAs($this->admin)->withSession(['staff_auth_version' => 1]);
         $session = $this->academicSession();
         [$offering] = $this->scope($session);
-        $policy = $this->policy();
-        DB::table('grading_policies')->where('id', $policy)->update(['status' => 'Active', 'approved_by' => $this->admin->id, 'approved_at' => now()]);
-        $this->payload = ['name' => 'First Terminal', 'session_id' => $session, 'type_code' => 'Terminal', 'starts_on' => '2026-07-01', 'ends_on' => '2026-07-15', 'symbol_bs_year' => 2083, 'class_ids' => [$offering], 'grading_policy_id' => $policy];
+        $policy = GradingRegistry::VERSION;
+        $this->payload = ['name' => 'First Terminal', 'session_id' => $session, 'type_code' => 'Terminal', 'starts_on' => '2026-07-01', 'ends_on' => '2026-07-15', 'symbol_bs_year' => 2083, 'class_ids' => [$offering], 'grading_version' => $policy];
     }
 
     public function test_creation_multi_class_identifier_and_database_listing(): void
@@ -62,7 +62,7 @@ class ExaminationsTest extends ExaminationDatabaseTestCase
         $other = $this->academicSession('2084');
         [$wrong] = $this->scope($other, 'Class 11');
         $this->postJson('/admin/examinations', array_replace($this->payload, ['class_ids' => [$wrong]]))->assertUnprocessable();
-        DB::table('grading_policies')->where('id', $this->payload['grading_policy_id'])->update(['approved_by' => null, 'approved_at' => null]);
+        $this->payload['grading_version'] = 'unsupported';
         $this->postJson('/admin/examinations', $this->payload)->assertUnprocessable();
         $this->assertDatabaseCount('examinations', 0);
         $this->assertDatabaseCount('identifier_sequences', 0);

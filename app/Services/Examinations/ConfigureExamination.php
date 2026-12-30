@@ -7,11 +7,11 @@ use App\Models\AuditEvent;
 use App\Models\ExamClass;
 use App\Models\Examination;
 use App\Models\ExamSubject;
-use App\Models\GradingPolicy;
 use App\Models\SchoolClass;
 use App\Models\SchoolProfile;
 use App\Models\Subject;
 use App\Models\User;
+use App\Services\Results\GradingRegistry;
 use App\Support\MarksDecimal;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
@@ -49,11 +49,11 @@ class ConfigureExamination
         if ($exists(DB::table('marks')->whereIn('exam_class_id', $ids))) {
             return false;
         }
-        if ($exists(DB::table('result_runs')->whereIn('exam_class_id', $ids))) {
+        if ($exists(DB::table('exam_classes')->whereIn('id', $ids)->where('result_state', '<>', 'Pending'))) {
             return false;
         }
 
-        return ! $exists(DB::table('publications')->whereIn('exam_class_id', $ids));
+        return ! $exists(DB::table('exam_classes')->whereIn('id', $ids)->whereNotNull('published_at'));
     }
 
     public function addClass(int $actorId, int $version, int $examId, array $data): void
@@ -61,10 +61,8 @@ class ConfigureExamination
         $this->change($actorId, $version, $examId, $data, function ($exam, $actor) use ($data) {
             $offering = SchoolClass::find($data['class_id']);
             $this->valid($offering && $offering->session_id === $exam->session_id && $offering->status === 'Active', 'class_id', 'Select an active class in this examination session.');
-            $policy = GradingPolicy::whereKey($data['grading_policy_id'])->lockForUpdate()->first();
-            $this->valid($policy && $policy->status === 'Active' && $policy->approved_by !== null && $policy->approved_at !== null, 'grading_policy_id', 'Select an approved Active grading policy.');
-            $class = ExamClass::forceCreate(['exam_id' => $exam->id, 'session_id' => $exam->session_id, 'class_id' => $offering->id, 'grading_policy_id' => $policy->id]);
-            $this->audit($actor, 'exam.class_added', 'ExamClass', $class->id, null, $class->only(['exam_id', 'class_id', 'grading_policy_id']));
+            $class = ExamClass::forceCreate(['exam_id' => $exam->id, 'session_id' => $exam->session_id, 'class_id' => $offering->id, 'grading_version' => GradingRegistry::VERSION]);
+            $this->audit($actor, 'exam.class_added', 'ExamClass', $class->id, null, $class->only(['exam_id', 'class_id', 'grading_version']));
         }, ['class_id' => $data['class_id']]);
     }
 
@@ -144,7 +142,6 @@ class ConfigureExamination
                     Subject::whereKey($sourceId)->lockForUpdate()->first();
                 }
                 if (isset($scope['class_id'])) {
-                    GradingPolicy::whereKey($data['grading_policy_id'])->lockForUpdate()->first();
                 }
                 $exam = Examination::whereKey($examId)->lockForUpdate()->firstOrFail();
                 abort_unless($exam->session_id === $session->id, 409, 'Examination scope changed; retry.');

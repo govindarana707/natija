@@ -137,7 +137,6 @@ Route::middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':A
     Route::post('/staff/accounts/{user}/status', [StaffAccountController::class, 'status'])->whereNumber('user')->name('staff.accounts.status');
 });
 
-
 Route::get('/admin/students/create', [StudentController::class, 'create'])->middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':Admin'])->name('admin.students.create');
 Route::post('/admin/students', [StudentController::class, 'store'])->middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':Admin'])->name('admin.students.store');
 
@@ -151,8 +150,7 @@ Route::post('/admin/students/{student}/enrollments/{enrollment}/withdraw', [Stud
 
 Route::get('/admin/teachers/create', [TeacherController::class, 'create'])->middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':Admin'])->name('admin.teachers.create');
 Route::post('/admin/teachers', [TeacherController::class, 'store'])->middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':Admin'])->name('admin.teachers.store');
-Route::middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':Admin'])->group(function () {
-});
+Route::middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':Admin'])->group(function () {});
 
 Route::post('/admin/teacher-assignments/{assignment}/lifecycle', [TeacherAssignmentController::class, 'lifecycle'])->whereNumber('assignment')->middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':Admin'])->name('admin.assignments.lifecycle');
 
@@ -168,8 +166,6 @@ Route::middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':T
     Route::get('/teacher/examinations', [TeacherExaminationController::class, 'index'])->name('teacher.examinations');
     Route::get('/teacher/examinations/{assignment}/subjects/{subject}/roster', [TeacherExaminationController::class, 'roster'])->whereNumber('assignment')->whereNumber('subject')->name('teacher.examinations.roster');
 });
-
-Route::post('/admin/grading-policies/initial', [ExaminationController::class, 'provisionGradingPolicy'])->middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':Admin'])->name('admin.grading.initial');
 
 Route::post('/admin/examinations/{exam}/transition', [ExaminationController::class, 'transition'])->whereNumber('exam')->middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':Admin'])->name('admin.examinations.transition');
 

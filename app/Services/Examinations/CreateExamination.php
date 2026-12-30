@@ -6,11 +6,11 @@ use App\Models\AcademicSession;
 use App\Models\AuditEvent;
 use App\Models\ExamClass;
 use App\Models\Examination;
-use App\Models\GradingPolicy;
 use App\Models\IdentifierSequence;
 use App\Models\SchoolClass;
 use App\Models\SchoolProfile;
 use App\Models\User;
+use App\Services\Results\GradingRegistry;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -34,8 +34,6 @@ class CreateExamination
                 $offerings = SchoolClass::whereIn('id', $ids)->orderBy('id')->lockForUpdate()->get();
                 $this->require($offerings->count() === count($ids) && $offerings->every(fn ($o) => $o->session_id === $session->id && $o->status === 'Active'), 'class_ids', 'Select active classes offered in this session.');
                 $this->require(in_array($data['type_code'] ?? null, config('examinations.types'), true), 'type_code', 'Choose a supported examination type.');
-                $policy = GradingPolicy::whereKey($data['grading_policy_id'])->lockForUpdate()->first();
-                $this->require($policy && $policy->status === 'Active' && $policy->approved_by !== null && $policy->approved_at !== null, 'grading_policy_id', 'An explicitly approved Active grading policy is required.');
                 $name = \Normalizer::normalize(trim($data['name']), \Normalizer::FORM_C);
                 $normalized = mb_strtolower(preg_replace('/\s+/u', ' ', $name));
                 $this->require($name !== '' && mb_strlen($normalized) <= 150 && mb_strlen($name) <= 150, 'name', 'Enter a valid examination name.');
@@ -50,11 +48,11 @@ class CreateExamination
                 $this->require(! Examination::where('code', '>=', $code)->exists(), 'examination', 'Sequence reconciliation required; code allocation refused.');
                 $exam = Examination::forceCreate(['session_id' => $session->id, 'type_code' => $data['type_code'], 'code' => $code, 'name' => $name, 'name_normalized' => $normalized, 'starts_on' => $data['starts_on'], 'ends_on' => $data['ends_on'], 'symbol_bs_year' => $data['symbol_bs_year'], 'status' => 'Draft', 'revision' => 1]);
                 foreach ($offerings as $offering) {
-                    ExamClass::forceCreate(['exam_id' => $exam->id, 'session_id' => $session->id, 'class_id' => $offering->id, 'grading_policy_id' => $policy->id]);
+                    ExamClass::forceCreate(['exam_id' => $exam->id, 'session_id' => $session->id, 'class_id' => $offering->id, 'grading_version' => GradingRegistry::VERSION]);
                 }
                 $sequence->next_number = $number + 1;
                 $sequence->save();
-                AuditEvent::forceCreate(['actor_id' => $actor->id, 'actor_kind' => 'Staff', 'action' => 'exam.created', 'entity_type' => 'Examination', 'entity_id' => $exam->id, 'correlation_id' => (string) Str::uuid(), 'before_data' => null, 'after_data' => ['code' => $code, 'session_id' => $session->id, 'class_ids' => $ids, 'grading_policy_id' => $policy->id, 'status' => 'Draft', 'symbol_bs_year' => $exam->symbol_bs_year], 'occurred_at' => now()]);
+                AuditEvent::forceCreate(['actor_id' => $actor->id, 'actor_kind' => 'Staff', 'action' => 'exam.created', 'entity_type' => 'Examination', 'entity_id' => $exam->id, 'correlation_id' => (string) Str::uuid(), 'before_data' => null, 'after_data' => ['code' => $code, 'session_id' => $session->id, 'class_ids' => $ids, 'grading_version' => GradingRegistry::VERSION, 'status' => 'Draft', 'symbol_bs_year' => $exam->symbol_bs_year], 'occurred_at' => now()]);
 
                 return $exam;
             }, 3);

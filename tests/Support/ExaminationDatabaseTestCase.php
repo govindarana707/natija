@@ -19,14 +19,9 @@ abstract class ExaminationDatabaseTestCase extends AcademicDatabaseTestCase
         return ['session_id' => $session, 'type_code' => 'Terminal', 'code' => $code, 'name' => $name, 'name_normalized' => strtolower($name), 'starts_on' => '2026-07-01', 'ends_on' => '2026-07-15', 'symbol_bs_year' => 2083];
     }
 
-    protected function policy(): int
-    {
-        return DB::table('grading_policies')->value('id') ?? DB::table('grading_policies')->insertGetId(['name' => 'Synthetic policy', 'version' => 1, 'policy_contract' => '{"synthetic_fixture":true}']);
-    }
-
     protected function examClassRow(int $exam, int $session, int $offering): array
     {
-        return ['exam_id' => $exam, 'session_id' => $session, 'class_id' => $offering, 'grading_policy_id' => $this->policy()];
+        return ['exam_id' => $exam, 'session_id' => $session, 'class_id' => $offering];
     }
 
     protected function examSubjectRow(int $examClass, int $offering, int $subject, string $kind = 'Compulsory'): array

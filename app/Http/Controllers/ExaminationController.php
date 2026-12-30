@@ -5,14 +5,12 @@ namespace App\Http\Controllers;
 use App\Http\Requests\CreateExaminationRequest;
 use App\Models\AcademicSession;
 use App\Models\Examination;
-use App\Models\GradingPolicy;
 use App\Models\SchoolClass;
 use App\Models\SchoolProfile;
 use App\Models\Subject;
 use App\Services\Examinations\ConfigureExamination;
 use App\Services\Examinations\CreateExamination;
 use App\Services\Examinations\ExaminationLifecycle;
-use App\Services\Examinations\ProvisionInitialGradingPolicy;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -29,17 +27,6 @@ class ExaminationController extends Controller
         $service->transition($request->user()->id, $request->session()->get('staff_auth_version'), (int) $exam, $data);
 
         return redirect()->route('admin.examinations.show', $exam)->with('examSaved', 'Examination transition recorded after readiness validation.');
-    }
-
-    public function provisionGradingPolicy(Request $request, ProvisionInitialGradingPolicy $service): RedirectResponse
-    {
-        $this->guard();
-        Gate::authorize('provisionGradingPolicy', Examination::class);
-        $data = $request->validate(['confirmed' => ['required', 'accepted'], 'reason' => ['required', 'string', 'max:500']]);
-        abort_if(array_diff(array_keys($request->all()), ['_token', ...array_keys($data)]) !== [], 422);
-        $service->provision($request->user()->id, $request->session()->get('staff_auth_version'), $data['reason']);
-
-        return redirect()->route('admin.examinations')->with('examSaved', 'Approved initial grading policy is available. Existing policies and examinations were preserved.');
     }
 
     public const STATUSES = ['Draft', 'Scheduled', 'In Progress', 'Marks Entry', 'Processing', 'Completed', 'Archived'];
@@ -81,7 +68,7 @@ class ExaminationController extends Controller
         $exam = Examination::findOrFail($exam);
         Gate::authorize('view', $exam);
         $filters = $request->validate(['page' => ['sometimes', 'integer', 'min:1', 'max:1000000'], 'exam_class_id' => ['nullable', 'integer', 'min:1'], 'edit_subject' => ['nullable', 'integer', 'min:1'], 'subjects_page' => ['sometimes', 'integer', 'min:1', 'max:1000000']]);
-        $classes = $exam->examClasses()->with(['schoolClass:id,session_id,name,section_mode,status', 'gradingPolicy:id,name,version'])->withCount('examSubjects')->orderBy('id')->paginate(15)->appends($filters);
+        $classes = $exam->examClasses()->with(['schoolClass:id,session_id,name,section_mode,status'])->withCount('examSubjects')->orderBy('id')->paginate(15)->appends($filters);
         abort_if($classes->currentPage() > $classes->lastPage(), 404);
 
         $selectedClass = isset($filters['exam_class_id']) ? $exam->examClasses()->whereKey($filters['exam_class_id'])->firstOrFail() : null;
@@ -109,6 +96,6 @@ class ExaminationController extends Controller
 
     private function choices(): array
     {
-        return ['preview' => ['school' => SchoolProfile::find(1)?->name ?? 'NATIJA', 'year' => AcademicSession::where('status', 'Active')->value('label') ?? 'Not set'], 'sessions' => AcademicSession::select(['id', 'label', 'status'])->orderByDesc('starts_on')->limit(100)->get(), 'types' => config('examinations.types'), 'offerings' => SchoolClass::select(['id', 'session_id', 'name', 'section_mode', 'status'])->with('session:id,label')->orderByDesc('session_id')->orderBy('display_order')->limit(500)->get(), 'policies' => GradingPolicy::select(['id', 'name', 'version'])->where('status', 'Active')->whereNotNull('approved_by')->whereNotNull('approved_at')->orderBy('name')->limit(100)->get()];
+        return ['preview' => ['school' => SchoolProfile::find(1)?->name ?? 'NATIJA', 'year' => AcademicSession::where('status', 'Active')->value('label') ?? 'Not set'], 'sessions' => AcademicSession::select(['id', 'label', 'status'])->orderByDesc('starts_on')->limit(100)->get(), 'types' => config('examinations.types'), 'offerings' => SchoolClass::select(['id', 'session_id', 'name', 'section_mode', 'status'])->with('session:id,label')->orderByDesc('session_id')->orderBy('display_order')->limit(500)->get()];
     }
 }

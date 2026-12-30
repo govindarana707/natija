@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\ExamClass;
+use App\Models\Session;
 use App\Models\StudentResult;
 use Illuminate\Support\Facades\DB;
 use Tests\Support\CombinedTeacherFixtures;
@@ -38,7 +39,7 @@ class ResultVerificationTest extends ResultWorkflowTestCase
         $this->assertSame(1, DB::table('audit_events')->where('action', 'results.verified')->count());
         $this->assertSame(0, ExamClass::whereNotNull('published_at')->count());
         $this->assertSame(0, DB::table('student_results')->whereNotNull('lookup_digest')->count());
-        $this->assertDatabaseCount('result_access_grants', 0);
+        $this->assertSame(0, Session::whereNotNull('grant_result_id')->count());
         $before = StudentResult::first()->document()['identity'];
         $this->assertSame('2010-01-01', $before['dob']);
         $this->assertNotEmpty($before['symbol']);

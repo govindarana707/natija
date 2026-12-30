@@ -24,7 +24,7 @@ class LookupKeyMaintenanceController extends Controller
     {
         abort_unless(app()->environment(['local', 'testing']), 404);
         Gate::authorize('access-admin-portal');
-        $data = $request->validate(['mode' => ['required', 'in:rekey,verify'], 'active_version' => ['required', 'string', 'max:40'], 'key_versions' => ['required', 'array', 'min:1', 'max:3'], 'key_versions.*' => ['string', 'distinct', 'max:40'], 'reason' => ['required', 'string', 'max:500'], 'confirmed' => ['required', 'accepted']]);
+        $data = $request->validate(['mode' => ['required', 'in:pause,rekey,verify,resume'], 'active_version' => ['required', 'string', 'max:40'], 'key_versions' => ['required', 'array', 'min:1', 'max:3'], 'key_versions.*' => ['string', 'distinct', 'max:40'], 'reason' => ['required', 'string', 'max:500'], 'confirmed' => ['required', 'accepted']]);
         abort_if(array_diff(array_keys($request->all()), ['_token', ...array_keys($data)]) !== [], 422);
         $outcome = $service->apply($request->user()->id, $request->session()->get('staff_auth_version'), $data);
 

@@ -5,7 +5,6 @@ namespace App\Models;
 use App\Services\Results\ExactArithmetic;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class StudentResult extends Model
 {
@@ -45,11 +44,6 @@ class StudentResult extends Model
     public function participant(): BelongsTo
     {
         return $this->belongsTo(ExamParticipant::class, 'participant_id');
-    }
-
-    public function accessGrants(): HasMany
-    {
-        return $this->hasMany(ResultAccessGrant::class, 'student_result_id');
     }
 
     public function document(): array

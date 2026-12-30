@@ -2,7 +2,7 @@
 
 namespace Tests\Feature;
 
-use App\Models\ResultAccessGrant;
+use App\Models\Session;
 use App\Services\Results\ResultDocument;
 use Illuminate\Support\Facades\DB;
 use Tests\Support\CombinedTeacherFixtures;
@@ -26,7 +26,7 @@ class MarksheetPdfTest extends PublishedResultTestCase
         $this->post('/admin/results/publication', $this->publicationPayload($class))->assertRedirect();
         DB::table('students')->where('id', $result->participant->student_id)->update(['full_name' => 'Changed current identity']);
         $this->assertSame($sheet['identity'], app(ResultDocument::class)->project($result)['identity']);
-        config(['session.driver' => 'database', 'session.connection' => 'academic_testing']);
+        config(['session.encrypt' => true, 'session.driver' => 'database', 'session.connection' => 'academic_testing']);
         app('session')->forgetDrivers();
         app()->forgetInstance('session.store');
         $this->get('/results')->assertOk();
@@ -35,10 +35,10 @@ class MarksheetPdfTest extends PublishedResultTestCase
         $public = $this->get('/results/pdf')->assertOk()->assertHeader('Content-Type', 'application/pdf');
         $this->assertStringStartsWith('%PDF-', $public->getContent());
         $this->get('/results/view')->assertOk()->assertSee('Download PDF');
-        $grant = ResultAccessGrant::sole();
-        $this->travelTo($grant->expires_at);
+        $grant = Session::whereNotNull('grant_result_id')->sole();
+        $this->travelTo($grant->grant_expires_at);
         $this->get('/results/pdf')->assertNotFound();
-        $this->travelTo($grant->issued_at);
+        $this->travelTo($grant->grant_issued_at);
         $this->withSession(['staff_auth_version' => 1]);
         $this->post('/admin/results/publication', $this->publicationPayload($class, ['action' => 'withdraw', 'withdrawal_category' => 'incorrect']))->assertRedirect();
         $this->get('/results/pdf')->assertNotFound();

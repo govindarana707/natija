@@ -3,7 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Examination;
-use App\Models\ResultAccessGrant;
+use App\Models\Session;
 use App\Services\Results\PublicResultAccess;
 use Illuminate\Support\Facades\DB;
 use Tests\Support\PublishedResultTestCase;
@@ -35,7 +35,7 @@ class TerminalExaminationTest extends PublishedResultTestCase
         $this->post('/admin/results/publication', $data)->assertUnprocessable();
         $data['withdrawal_category'] = 'privacy';
         $this->post('/admin/results/publication', $data)->assertRedirect();
-        $this->assertNotNull(ResultAccessGrant::sole()->revoked_at);
+        $this->assertSame(0, Session::whereNotNull('grant_result_id')->count());
         $this->assertSame('Archived', Examination::find($this->f['exam'])->status);
         $this->assertSame(1, DB::table('exam_classes')->whereNotNull('published_at')->count());
         $this->assertSame(1, (int) DB::table('exam_classes')->sum('result_generation'));

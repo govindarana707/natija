@@ -38,7 +38,7 @@ class CorrectStudent
             if ($student->examParticipants()->whereHas('examination', fn ($e) => $e->where('status', 'Archived'))->whereHas('examClass', fn ($c) => $c->whereNotNull('published_at'))->exists()) {
                 $this->fail('Archived publication identity dependencies require the separately approved exceptional recovery workflow.');
             }
-            $publicDependencies = $student->resultAccessGrants()->exists() || $student->examParticipants()->whereHas('examClass', fn ($c) => $c->whereNotNull('published_at'))->exists();
+            $publicDependencies = $student->examParticipants()->whereHas('examClass', fn ($c) => $c->whereNotNull('published_at'))->exists();
             if ($publicDependencies) {
                 try {
                     app(LookupIndex::class)->keys();

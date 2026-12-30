@@ -2,7 +2,7 @@
 
 namespace App\Services\Results;
 
-use App\Models\ResultAccessGrant;
+use App\Models\SchoolProfile;
 use App\Models\StudentResult;
 use App\Services\Examinations\ExaminationMutation;
 use Illuminate\Support\Facades\Gate;
@@ -32,6 +32,7 @@ class PublicationService
             $reason = trim($data['reason']);
             $values = ['grant_epoch' => $class->grant_epoch + 1, 'revision' => $class->revision + 1];
             if ($publish) {
+                abort_if(SchoolProfile::findOrFail(1)->lookup_maintenance, 409);
                 abort_unless($class->result_state === 'Verified' && ! $class->published_at && $class->verified_source_revision === $class->source_revision, 409, 'Separate current verification required.');
                 $this->results->assertCurrentOutput($class);
                 $values += ['result_state' => 'Published', 'published_by' => $actor->id, 'published_at' => now(), 'publication_reason' => $reason,
@@ -41,7 +42,7 @@ class PublicationService
                 abort_unless(in_array($category, ['incorrect', 'unauthorized', 'privacy'], true), 422, 'Withdrawal category required.');
                 $values += ['result_state' => 'Withdrawn', 'withdrawn_by' => $actor->id, 'withdrawn_at' => now(), 'withdrawal_reason' => $reason, 'withdrawal_category' => $category];
                 $class->studentResults()->update(LookupIndex::CLEARED);
-                ResultAccessGrant::where('exam_class_id', $class->id)->whereNull('revoked_at')->update(['revoked_at' => now(), 'revoke_reason' => 'publication_withdrawn']);
+                SessionGrants::revokeResults('exam_class_id', $class->id);
             }
             $class->forceFill($values)->save();
             if ($publish) {

@@ -4,7 +4,6 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Session extends Model
 {
@@ -14,7 +13,7 @@ class Session extends Model
 
     protected $fillable = [];
 
-    protected $hidden = ['id', 'payload', 'ip_address', 'user_agent'];
+    protected $hidden = ['id', 'payload', 'ip_address', 'user_agent', 'grant_token_digest'];
 
     public $timestamps = false;
 
@@ -28,16 +27,13 @@ class Session extends Model
             'user_id' => 'integer',
             'auth_version' => 'integer',
             'last_activity' => 'integer',
+            'grant_issued_at' => 'immutable_datetime',
+            'grant_expires_at' => 'immutable_datetime',
         ];
     }
 
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class, 'user_id');
-    }
-
-    public function resultAccessGrants(): HasMany
-    {
-        return $this->hasMany(ResultAccessGrant::class, 'session_id');
     }
 }

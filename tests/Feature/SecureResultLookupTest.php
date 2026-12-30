@@ -3,7 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\ExamClass;
-use App\Models\ResultAccessGrant;
+use App\Models\Session;
 use App\Services\Results\LookupIndex;
 use App\Services\Results\PublicResultAccess;
 use Illuminate\Support\Facades\DB;
@@ -40,23 +40,33 @@ class SecureResultLookupTest extends PublishedResultTestCase
         }
         $access = app(PublicResultAccess::class);
         $token = $access->issue('session-one', $tuple);
-        $grant = ResultAccessGrant::sole();
-        $this->assertEquals(900, $grant->issued_at->diffInSeconds($grant->expires_at));
-        $this->assertNotSame($token, $grant->getRawOriginal('token_digest'));
+        $grant = Session::whereNotNull('grant_result_id')->sole();
+        $this->assertEquals(900, $grant->grant_issued_at->diffInSeconds($grant->grant_expires_at));
+        $this->assertNotSame($token, $grant->getRawOriginal('grant_token_digest'));
         $sheet = $access->view('session-one', $token);
         $this->assertSame($result->document()['identity']['full_name'], $sheet['identity']['full_name']);
         $this->assertArrayNotHasKey('guardian_name', $sheet['identity']);
         $this->assertArrayNotHasKey('logo_path', $sheet['school']);
         $this->unavailable(fn () => $access->view('session-two', $token));
         $this->unavailable(fn () => $access->issue('session-one', array_replace($tuple, ['dob' => '2010-01-02'])));
-        $this->travelTo($grant->expires_at);
+        $previous = $token;
+        $token = $access->issue('session-one', $tuple);
+        $this->unavailable(fn () => $access->view('session-one', $previous));
+        $grant = $grant->fresh();
+        $this->assertSame(1, DB::table('sessions')->whereNotNull('grant_result_id')->count());
+        foreach (['grant_result_id' => null, 'grant_epoch' => 0, 'grant_expires_at' => $grant->grant_expires_at->addSecond()->format('Y-m-d H:i:s.u')] as $field => $bad) {
+            $this->rejected(fn () => DB::table('sessions')->where('id', $grant->id)->update([$field => $bad]), 3819, 'ck_grant_fields');
+        }
+        $this->rejected(fn () => DB::table('sessions')->where('id', $grant->id)->update(['grant_result_id' => 999999]), 1452, 'fk_session_current_result');
+
+        $this->travelTo($grant->grant_expires_at);
         $this->unavailable(fn () => $access->view('session-one', $token));
-        $this->travelTo($grant->issued_at);
-        DB::table('students')->where('id', $grant->student_id)->increment('identity_revision');
+        $this->travelTo($grant->grant_issued_at);
+        DB::table('students')->where('id', $result->student_id)->increment('identity_revision');
         $this->unavailable(fn () => $access->view('session-one', $token));
         $this->unavailable(fn () => $access->issue('session-one', $tuple));
         $this->post('/admin/results/publication', $this->publicationPayload($class, ['action' => 'withdraw', 'withdrawal_category' => 'incorrect']))->assertRedirect();
-        $this->assertNotNull($grant->fresh()->revoked_at);
+        $this->assertNull($grant->fresh()->grant_result_id);
         $this->unavailable(fn () => $access->issue('session-one', $tuple));
         $this->assertSame(1, ExamClass::whereNotNull('published_at')->count());
     }
@@ -69,7 +79,7 @@ class SecureResultLookupTest extends PublishedResultTestCase
         foreach (['/', '/results'] as $url) {
             $this->get($url)->assertOk()->assertSee('Synthetic School')->assertSee('Staff Login')->assertDontSee('data-student-portal', false)->assertDontSee('guardian');
         }
-        config(['session.driver' => 'database', 'session.connection' => 'academic_testing']);
+        config(['session.encrypt' => true, 'session.driver' => 'database', 'session.connection' => 'academic_testing']);
         app('session')->forgetDrivers();
         app()->forgetInstance('session.store');
         $this->get('/results')->assertOk();
@@ -78,6 +88,20 @@ class SecureResultLookupTest extends PublishedResultTestCase
         $this->post('/results', $payload)->assertRedirect('/results/view');
         $this->withCookie(config('session.cookie'), app('session.store')->getId());
         $this->get('/results/view')->assertOk()->assertSee('Published A4 marksheet')->assertSee('170.00')->assertDontSee('MOCK PREVIEW')->assertHeader('Cache-Control', 'no-store, private');
+        $store = app('session.store');
+        $id = $store->getId();
+        $current = DB::table('sessions')->where('id', $id)->sole();
+        $this->assertNotNull($current->grant_result_id);
+        $this->assertStringNotContainsString($store->get('result_access_token'), base64_decode($current->payload));
+        $store->put('other', 'ordinary payload save');
+        $store->save();
+        $this->assertSame($current->grant_token_digest, DB::table('sessions')->where('id', $id)->value('grant_token_digest'));
+        $store->regenerate();
+        $this->assertNull(DB::table('sessions')->where('id', $id)->value('grant_result_id'));
+        $store->save();
+        $this->withCookie(config('session.cookie'), $store->getId());
+        $this->get('/results/view')->assertNotFound();
+        $this->post('/results', $payload)->assertRedirect('/results/view');
         $this->post('/results', array_replace($payload, ['symbol' => 'UNKNOWN']))->assertStatus(422)->assertSee(PublicResultAccess::ERROR);
         $this->get('/results/view')->assertNotFound()->assertSee(PublicResultAccess::ERROR);
         for ($i = 0; $i < 10; $i++) {

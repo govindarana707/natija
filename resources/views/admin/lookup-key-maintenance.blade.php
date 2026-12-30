@@ -9,6 +9,6 @@
 <p class="small text-secondary">Configure one active version. During maintenance, rebuild all published indexes together. Verify coverage before reopening. Rekeying revokes active result grants.</p>
 <form method="POST" action="{{ route('admin.lookup-keys.apply') }}">@csrf<input type="hidden" name="active_version" value="{{ $active }}">
 @foreach($versions as $version)<input type="hidden" name="key_versions[]" value="{{ $version }}">@endforeach
-<label for="key-mode" class="form-label">Operation</label><select name="mode" id="key-mode" class="form-select form-select-sm" required><option value="rekey">Rekey every published class in maintenance</option><option value="verify">Verify current publication coverage</option></select>
+<label for="key-mode" class="form-label">Operation</label><select name="mode" id="key-mode" class="form-select form-select-sm" required><option value="pause">Pause public lookup and downloads</option><option value="rekey">Rekey every published class in maintenance</option><option value="verify">Verify current publication coverage</option><option value="resume">Verify coverage and resume public access</option></select>
 <label for="key-reason" class="form-label mt-2">Reason</label><input id="key-reason" name="reason" required maxlength="500" class="form-control form-control-sm" value="{{ old('reason') }}"><label class="d-block small my-2"><input type="checkbox" name="confirmed" value="1" required> Confirm this security maintenance operation.</label><button class="btn btn-sm btn-primary">Apply</button></form>
 @endsection

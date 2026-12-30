@@ -4,7 +4,6 @@ namespace App\Services\Results;
 
 use App\Models\ExamClass;
 use App\Models\Examination;
-use App\Models\ResultAccessGrant;
 use App\Models\SchoolProfile;
 use App\Models\Student;
 use App\Models\StudentResult;
@@ -16,7 +15,7 @@ class PublicResultAccess
 
     public function __construct(private LookupIndex $index) {}
 
-    private function guard(StudentResult $result, ?ResultAccessGrant $grant = null, string $sessionId = ''): array
+    private function guard(StudentResult $result, ?object $grant = null, string $sessionId = ''): array
     {
         $participant = $result->participant;
         $student = Student::whereKey($participant->student_id)->lockForUpdate()->firstOrFail();
@@ -28,9 +27,9 @@ class PublicResultAccess
         $fields = $this->index->fields($result);
         abort_unless($fields['lookup_version'] === $result->lookup_version && hash_equals($fields['lookup_digest'], $result->lookup_digest), 404, self::ERROR);
         if ($grant) {
-            abort_unless(hash_equals($grant->session_id, $sessionId) && $grant->student_id === $student->id && $grant->identity_revision === $student->identity_revision &&
-              $grant->exam_class_id === $class->id && $grant->grant_epoch === $class->grant_epoch && ! $grant->revoked_at && $grant->issued_at <= now() && $grant->expires_at > now() &&
-              DB::table('sessions')->where('id', $sessionId)->exists(), 404, self::ERROR);
+            abort_unless(hash_equals($grant->id, $sessionId)
+                && $grant->grant_identity_revision === $student->identity_revision
+                && $grant->grant_epoch === $class->grant_epoch, 404, self::ERROR);
         }
 
         return [$student, $class];
@@ -38,10 +37,9 @@ class PublicResultAccess
 
     public function issue(string $sessionId, array $tuple): string
     {
-        $keys = $this->index->keys();
-
-        return DB::transaction(function () use ($sessionId, $tuple, $keys): string {
-            SchoolProfile::whereKey(1)->lockForUpdate()->firstOrFail();
+        return DB::transaction(function () use ($sessionId, $tuple): string {
+            abort_if(SchoolProfile::whereKey(1)->lockForUpdate()->firstOrFail()->lookup_maintenance, 404, self::ERROR);
+            $keys = $this->index->keys();
             $exam = Examination::where('code', $tuple['code'])->first();
             abort_unless($exam, 404, self::ERROR);
             $version = array_key_first($keys);
@@ -49,12 +47,27 @@ class PublicResultAccess
             abort_unless($result, 404, self::ERROR);
             [$student,$class] = $this->guard($result);
             abort_unless($class->exam_id === $exam->id && $result->participant->symbol === $tuple['symbol'] && $student->dob->toDateString() === $tuple['dob'], 404, self::ERROR);
-            // The database session must already be persisted by Laravel's session handler.
-            abort_unless(DB::table('sessions')->where('id', $sessionId)->exists(), 503, 'Result access requires a server-side database session.');
-            ResultAccessGrant::where('session_id', $sessionId)->whereNull('revoked_at')->update(['revoked_at' => now(), 'revoke_reason' => 'lookup_replaced']);
             $token = bin2hex(random_bytes(32));
             $issued = now();
-            ResultAccessGrant::forceCreate(['session_id' => $sessionId, 'token_digest' => hash('sha256', $token, true), 'exam_class_id' => $class->id, 'student_result_id' => $result->id, 'student_id' => $student->id, 'identity_revision' => $student->identity_revision, 'grant_epoch' => $class->grant_epoch, 'issued_at' => $issued, 'expires_at' => $issued->copy()->addMinutes(15)]);
+            $updated = DB::table('sessions')->where('id', $sessionId)
+                ->where('last_activity', '>', $issued->copy()->subMinutes(config('session.lifetime'))->timestamp)
+                ->update([
+                    'grant_token_digest' => hash('sha256', $token, true),
+                    'grant_result_id' => $result->id,
+                    'grant_identity_revision' => $student->identity_revision,
+                    'grant_epoch' => $class->grant_epoch,
+                    'grant_issued_at' => $issued->format('Y-m-d H:i:s.u'),
+                    'grant_expires_at' => $issued->copy()->addMinutes(15)->format('Y-m-d H:i:s.u'),
+                ]);
+            abort_unless($updated === 1, 404, self::ERROR);
+            // The web session and its dedicated columns commit together on the same connection.
+            if (session()->getId() === $sessionId) {
+                abort_unless(session()->isStarted() && config('session.driver') === 'database'
+                    && config('session.table') === 'sessions' && config('session.block') && config('session.encrypt')
+                    && DB::connection(config('session.connection')) === DB::connection(), 503);
+                session()->put('result_access_token', $token);
+                session()->save();
+            }
 
             return $token;
         }, 3);
@@ -65,10 +78,16 @@ class PublicResultAccess
         abort_unless(preg_match('/\A[0-9a-f]{64}\z/D', $token), 404, self::ERROR);
 
         return DB::transaction(function () use ($sessionId, $token): array {
-            SchoolProfile::whereKey(1)->lockForUpdate()->firstOrFail();
-            $grant = ResultAccessGrant::where('token_digest', hash('sha256', $token, true))->first();
+            abort_if(SchoolProfile::whereKey(1)->lockForUpdate()->firstOrFail()->lookup_maintenance, 404, self::ERROR);
+            $time = now();
+            $grant = DB::table('sessions')->where('id', $sessionId)
+                ->where('last_activity', '>', $time->copy()->subMinutes(config('session.lifetime'))->timestamp)
+                ->where('grant_token_digest', hash('sha256', $token, true))
+                ->where('grant_issued_at', '<=', $time->format('Y-m-d H:i:s.u'))
+                ->where('grant_expires_at', '>', $time->format('Y-m-d H:i:s.u'))
+                ->lockForUpdate()->first();
             abort_unless($grant, 404, self::ERROR);
-            $result = StudentResult::find($grant->student_result_id);
+            $result = StudentResult::find($grant->grant_result_id);
             abort_unless($result, 404, self::ERROR);
             $this->guard($result, $grant, $sessionId);
 

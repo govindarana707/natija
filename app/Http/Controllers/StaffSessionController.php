@@ -33,6 +33,7 @@ class StaffSessionController extends Controller
             throw ValidationException::withMessages(['identifier' => 'The supplied credentials are invalid.']);
         }
 
+        $request->session()->forget(['result_access_token', 'marks_preview']);
         $request->session()->regenerate();
         $request->session()->put('staff_auth_version', $request->user()->auth_version);
 

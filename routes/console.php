@@ -1,6 +1,6 @@
 <?php
 
-use App\Models\ResultAccessGrant;
+use App\Services\Results\SessionGrants;
 use App\Services\Spreadsheets\ImportCleanup;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
@@ -11,7 +11,7 @@ Artisan::command('inspire', function () {
 })->purpose('Display an inspiring quote');
 
 Artisan::command('results:cleanup-grants', function () {
-    $count = ResultAccessGrant::where('expires_at', '<=', now('UTC')->format('Y-m-d H:i:s.u'))->delete();
+    $count = SessionGrants::expire();
     $this->info('Expired result grants removed: '.$count);
 })->purpose('Remove expired ephemeral result access grants');
 

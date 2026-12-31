@@ -66,7 +66,7 @@ class TeachersTest extends CombinedStaffLifecycleTestCase
         $this->actingAs($user)->withSession(['staff_auth_version' => 1]);
         $this->get('/admin/teachers')->assertForbidden();
         $this->get('/admin/teachers/'.$teacher->teacher_code)->assertForbidden();
-        $this->get('/admin/teachers/999999')->assertForbidden();
+        $this->get('/admin/teachers/TCH9999')->assertForbidden();
     }
 
     public function test_guest_and_session_boundaries_are_preserved(): void
@@ -77,7 +77,7 @@ class TeachersTest extends CombinedStaffLifecycleTestCase
         $this->actingAs($this->admin)->withSession(['staff_auth_version' => 2]);
         $this->admin->status = 'Disabled';
         $this->admin->save();
-        $this->get('/admin/teachers/1')->assertRedirect('/login');
+        $this->get('/admin/teachers/TCH0001')->assertRedirect('/login');
         Auth::logout();
         $this->get('/admin/teachers')->assertRedirect('/login');
     }

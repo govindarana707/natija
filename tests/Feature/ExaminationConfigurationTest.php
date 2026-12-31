@@ -11,9 +11,9 @@ use App\Services\Results\GradingRegistry;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Tests\Support\CombinedTeacherFixtures;
-use Tests\Support\MarksDatabaseTestCase;
+use Tests\Support\ExaminationDatabaseTestCase;
 
-class ExaminationConfigurationTest extends MarksDatabaseTestCase
+class ExaminationConfigurationTest extends ExaminationDatabaseTestCase
 {
     private User $admin;
 

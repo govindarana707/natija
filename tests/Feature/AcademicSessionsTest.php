@@ -14,6 +14,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 use Tests\Support\AcademicDatabaseTestCase;
+use Tests\Support\CombinedTeacherFixtures;
 
 class AcademicSessionsTest extends AcademicDatabaseTestCase
 {
@@ -76,8 +77,9 @@ class AcademicSessionsTest extends AcademicDatabaseTestCase
     public function test_guest_teacher_and_security_boundaries_cannot_read_listing(): void
     {
         $this->get('/admin/academic-sessions')->assertRedirect('/login');
-        $user = $this->admin(['role' => 'Teacher']);
-        $this->signIn($user);
+        $user = $this->admin();
+        $teacher = CombinedTeacherFixtures::account(['name' => 'Test Teacher', 'username' => 'read.only', 'password' => 'synthetic-only', 'role' => 'Teacher', 'status' => 'Active', 'must_change_password' => false, 'auth_version' => 1]);
+        $this->signIn($teacher);
         $this->get('/admin/academic-sessions?role=Admin')->assertForbidden();
         foreach ([['status' => 'Disabled'], ['auth_version' => 2], ['must_change_password' => true, 'temporary_password_expires_at' => now()->addHour()]] as $change) {
             $user->forceFill(['role' => 'Admin', 'status' => 'Active', 'auth_version' => 1, 'must_change_password' => false, 'temporary_password_expires_at' => null])->save();
@@ -166,8 +168,9 @@ class AcademicSessionsTest extends AcademicDatabaseTestCase
     public function test_creation_denies_guest_teacher_and_invalid_staff_session_without_writes(): void
     {
         $this->post('/admin/academic-sessions', $this->sessionInput())->assertRedirect('/login');
-        $actor = $this->admin(['role' => 'Teacher']);
-        $this->signIn($actor);
+        $actor = $this->admin();
+        $teacher = CombinedTeacherFixtures::account(['name' => 'Test Teacher', 'username' => 'read.only', 'password' => 'synthetic-only', 'role' => 'Teacher', 'status' => 'Active', 'must_change_password' => false, 'auth_version' => 1]);
+        $this->signIn($teacher);
         $this->postJson('/admin/academic-sessions', $this->sessionInput(['role' => 'Admin']))->assertForbidden();
         foreach ([['status' => 'Disabled'], ['auth_version' => 2], ['must_change_password' => true, 'temporary_password_expires_at' => now()->addHour()]] as $change) {
             $actor->forceFill(['role' => 'Admin', 'status' => 'Active', 'auth_version' => 1, 'must_change_password' => false, 'temporary_password_expires_at' => null])->save();

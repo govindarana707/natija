@@ -49,13 +49,13 @@ class OperationalPreparationGateTest extends ExaminationWorkflowTestCase
         // Simulate the historical pre-amendment partial configuration, never a live recovery write.
         [$other] = $this->scope($this->f['session'], 'Class 10');
         DB::table('exam_classes')->insert($this->examClassRow($this->f['exam'], $this->f['session'], $other));
-        $tables = ['examinations', 'exam_classes', 'exam_subjects', 'exam_participants', 'participant_symbols', 'participant_subjects', 'identifier_sequences', 'audit_events'];
+        $tables = ['examinations', 'exam_classes', 'exam_subjects', 'exam_participants', 'marks', 'school_profile', 'audit_events'];
         $snapshot = fn () => collect($tables)->mapWithKeys(fn ($t) => [$t => DB::table($t)->orderBy('id')->get()->toJson()])->all();
         $before = $snapshot();
         $this->blocked(Examination::findOrFail($this->f['exam']));
         $this->assertSame($before, $snapshot());
         $this->assertDatabaseCount('exam_participants', 7);
-        $this->assertDatabaseCount('participant_symbols', 7);
-        $this->assertDatabaseCount('participant_subjects', 35);
+        $this->assertSame(7, DB::table('exam_participants')->distinct()->count('symbol'));
+        $this->assertDatabaseCount('marks', 35);
     }
 }

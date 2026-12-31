@@ -2,116 +2,87 @@
 
 namespace Tests\Feature;
 
-use App\Models\SchoolClass;
 use App\Models\SchoolProfile;
-use App\Models\Section;
 use App\Models\User;
-use App\Services\Academic\AcademicStructureWrites;
-use Illuminate\Database\QueryException;
-use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
-use Symfony\Component\HttpKernel\Exception\HttpException;
-use Tests\Support\AcademicDatabaseTestCase;
+use Tests\Support\CombinedTeacherFixtures;
+use Tests\Support\Ds04DatabaseTestCase;
 
-class ClassesTest extends AcademicDatabaseTestCase
+class ClassesTest extends Ds04DatabaseTestCase
 {
-    protected User $admin;
-
-    protected function setUp(): void
+    private function staff(): User
     {
-        parent::setUp();
-        SchoolProfile::create(['name' => 'Synthetic School', 'address' => 'Test', 'phone' => '000', 'principal_name' => 'Synthetic Principal']);
-        $this->admin = User::forceCreate(['name' => 'Synthetic Admin', 'username' => 'class.admin', 'password' => 'synthetic-password',
-            'role' => 'Admin', 'status' => 'Active', 'must_change_password' => false, 'auth_version' => 1]);
-        $this->actingAs($this->admin)->withSession(['staff_auth_version' => 1]);
+        SchoolProfile::create(['name' => 'Synthetic School', 'phone' => '000', 'address' => 'Synthetic address', 'principal_name' => 'Synthetic principal']);
+
+        return User::forceCreate(['name' => 'Test Admin', 'username' => 'academic.test', 'role' => 'Admin', 'status' => 'Active', 'must_change_password' => false,
+            'auth_version' => 1, 'password' => 'synthetic-only']);
     }
 
-    public function test_master_listing_is_projected_filtered_paginated_and_empty_safe(): void
+    private function payload(): array
     {
-        $this->get('/admin/classes')->assertOk()->assertSee('No classes match this selection.')->assertSee('No sections match this selection.');
-        foreach (range(1, 16) as $number) {
-            SchoolClass::create(['name' => 'Class '.$number, 'name_normalized' => 'class '.$number, 'display_order' => $number]);
+        $this->actingAs($this->staff())->withSession(['staff_auth_version' => 1]);
+
+        return ['name' => 'Grade 10', 'session_id' => $this->academicSession(), 'section_mode' => 'Sectionless', 'display_order' => 10];
+    }
+
+    public function test_listing_filters_orders_paginates_and_hides_internal_fields(): void
+    {
+        $payload = $this->payload();
+        $this->get('/admin/classes')->assertOk()->assertViewHas('classes', fn ($page) => $page->total() === 0);
+        foreach (range(1, 26) as $i) {
+            $this->scope($payload['session_id'], 'Synthetic '.$i);
         }
-        $this->get('/admin/classes')->assertOk()->assertSee('16 matching / 16 classes')->assertSee('Next')
-            ->assertViewHas('classes', function ($rows) {
-                $this->assertCount(15, $rows);
-                $this->assertArrayNotHasKey('name_normalized', $rows->first()->toArray());
-
-                return true;
-            });
-        $this->get('/admin/classes?classes_page=2')->assertOk()->assertSee('Class 16');
-        $this->get('/admin/classes?search=Class%2016')->assertOk()->assertSee('1 matching / 16 classes');
-        $this->getJson('/admin/classes?search[]=forged')->assertUnprocessable();
-        $this->getJson('/admin/classes?session_id=999')->assertUnprocessable();
-        $this->get('/admin/classes?sections_page=999')->assertNotFound();
+        $this->get('/admin/classes')->assertOk()->assertViewHas('classes', fn ($page) => $page->total() === 26 && $page->count() === 25)->assertDontSee('name_normalized');
+        $this->get('/admin/classes?page=2')->assertOk()->assertSee('Synthetic 26');
+        $this->get('/admin/classes?search=Synthetic%2026')->assertOk()->assertViewHas('classes', fn ($page) => $page->total() === 1);
+        $this->getJson('/admin/classes?search[]=x')->assertUnprocessable();
     }
 
-    public function test_master_creation_editing_normalization_and_duplicate_rejection(): void
+    public function test_normalized_duplicates_revision_and_noop_updates(): void
     {
-        $this->post('/admin/academic-masters/class', ['name' => 'Class 9', 'display_order' => 9])->assertRedirect();
-        $class = SchoolClass::sole();
-        $this->assertSame('class 9', $class->name_normalized);
-        $this->postJson('/admin/academic-masters/class', ['name' => ' CLASS   9 '])->assertUnprocessable()->assertJsonValidationErrors('name');
-        $this->post('/admin/academic-masters/section', ['name' => 'A'])->assertRedirect();
-        $section = Section::sole();
-        $this->postJson('/admin/academic-masters/section', ['name' => 'a'])->assertUnprocessable();
-        $this->get("/admin/academic-masters/class/{$class->id}/edit")->assertOk()->assertSee('Edit Class');
-        $this->patch("/admin/academic-masters/class/{$class->id}", ['name' => 'Class 10', 'display_order' => 10])->assertRedirect();
-        $this->patch("/admin/academic-masters/section/{$section->id}", ['name' => 'B'])->assertRedirect();
-        $this->assertSame('Class 10', $class->fresh()->name);
-        $this->assertSame('B', $section->fresh()->name);
-        $this->assertDatabaseCount('audit_events', 4);
-        $session = $this->academicSession();
-        $offering = DB::table('class_offerings')->insertGetId(['session_id' => $session, 'class_id' => $class->id, 'section_mode' => 'Sectioned']);
-        DB::table('cohorts')->insert(['class_id' => $offering, 'section_id' => $section->id]);
-        $this->patchJson("/admin/academic-masters/class/{$class->id}", ['name' => 'Rewritten'])->assertForbidden();
-        $this->patchJson("/admin/academic-masters/section/{$section->id}", ['name' => 'Rewritten'])->assertForbidden();
-        $this->get('/admin/classes?session_id='.$session)->assertOk()->assertSee('1 matching / 1 classes')->assertSee('Read-only');
-        $this->assertDatabaseCount('audit_events', 4);
+        $payload = $this->payload();
+        $url = '/admin/academic-masters/class';
+        $this->post($url, $payload)->assertRedirect()->assertSessionHasNoErrors();
+        $this->postJson($url, array_replace($payload, ['name' => ' GRADE   10 ']))->assertUnprocessable();
+        $payload['expected_revision'] = 1;
+        $this->patch($url.'/1', $payload)->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertDatabaseCount('audit_events', 1);
+        $payload['name'] = 'Grade 11';
+        $this->patch($url.'/1', $payload)->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('classes', ['name_normalized' => 'grade 11', 'revision' => 2]);
+        $this->patchJson($url.'/1', $payload)->assertConflict();
+        $this->assertDatabaseCount('audit_events', 2);
     }
 
-    public function test_unapproved_fields_dates_roles_and_mutations_fail_closed(): void
+    public function test_dates_modes_unapproved_fields_and_roles_fail_closed(): void
     {
-        foreach ([['name' => ''], ['name' => ['forged']], ['name' => str_repeat('x', 61)], ['name' => 'Class 9', 'is_active' => false],
-            ['name' => 'Class 9', 'name_normalized' => 'forged'], ['name' => 'Class 9', 'display_order' => -1], ['name' => 'Class 9', 'id' => 99]] as $data) {
-            $this->postJson('/admin/academic-masters/class', $data)->assertUnprocessable();
+        $payload = $this->payload();
+        foreach ([['name' => ' '], ['name' => str_repeat('x', 61)], ['section_mode' => 'Mixed'], ['display_order' => -1], ['role' => 'Admin'], ['starts_on' => '2026-04-14'], ['status' => 'Active']] as $bad) {
+            $this->postJson('/admin/academic-masters/class', array_replace($payload, $bad))->assertUnprocessable();
         }
-        $this->admin->role = 'Teacher';
-        $this->admin->save();
+        $this->delete('/admin/classes/1')->assertNotFound();
+        CombinedTeacherFixtures::asTeacher(auth()->user());
         $this->get('/admin/classes')->assertForbidden();
-        $this->postJson('/admin/academic-masters/class', ['name' => 'Forged'])->assertForbidden();
-        $this->postJson('/admin/academic-masters/section', ['name' => 'Forged'])->assertForbidden();
         $this->assertDatabaseCount('classes', 0);
-        $this->assertDatabaseCount('sections', 0);
-        $this->assertDatabaseCount('audit_events', 0);
     }
 
-    public function test_audit_failure_is_atomic_and_stale_admin_is_denied(): void
+    public function test_audit_failure_is_atomic_and_stale_admin_denied(): void
     {
-        try {
-            app(AcademicStructureWrites::class)->master($this->admin->id, 99, 'class', null, ['name' => 'Class 9']);
-            $this->fail('Expected epoch denial.');
-        } catch (HttpException $e) {
-            $this->assertSame(403, $e->getStatusCode());
-        }
-        DB::unprepared("CREATE TRIGGER test_reject_master_audit BEFORE INSERT ON audit_events FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Synthetic audit failure'");
-        try {
-            app(AcademicStructureWrites::class)->master($this->admin->id, 1, 'section', null, ['name' => 'A']);
-            $this->fail('Expected audit failure.');
-        } catch (QueryException $e) {
-            $this->assertStringContainsString('Synthetic audit failure', $e->getMessage());
-        }
-        $this->assertDatabaseCount('sections', 0);
+        $payload = $this->payload();
+        DB::unprepared("CREATE TRIGGER reject_master_audit BEFORE INSERT ON audit_events FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='synthetic audit failure'");
+        $this->postJson('/admin/academic-masters/class', $payload)->assertServerError();
+        $this->withSession(['staff_auth_version' => 2])->post('/admin/academic-masters/class', $payload)->assertRedirect('/login');
+        $this->assertDatabaseCount('classes', 0);
         $this->assertDatabaseCount('audit_events', 0);
     }
 
     public function test_production_and_guest_restrictions_are_preserved(): void
     {
+        $this->get('/admin/classes')->assertRedirect('/login');
+        $this->payload();
         $this->app['env'] = 'production';
         $this->get('/admin/classes')->assertNotFound();
-        $this->app['env'] = 'testing';
-        Auth::logout();
-        $this->get('/admin/classes')->assertRedirect('/login');
-        $this->post('/admin/academic-masters/class', ['name' => 'Forged'])->assertRedirect('/login');
+        $this->get('/admin/subjects')->assertNotFound();
+        $this->assertDatabaseCount('classes', 0);
     }
 }

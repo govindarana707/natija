@@ -33,11 +33,13 @@ class AssignmentLifecycleTest extends TeacherManagementTestCase
         $this->assertSame('Active', $row->fresh()->status);
         $this->assertSame('Original reason', $row->fresh()->reason);
         $this->assertDatabaseHas('audit_events', ['action' => 'teacher.assignment_activate']);
-        foreach (['end', 'reassign'] as $action) {
-            $this->postJson('/admin/teacher-assignments/'.$row->id.'/lifecycle', $this->payload($row->fresh(), $action))->assertConflict();
-        }
-        $this->postJson('/admin/teacher-assignments/'.$row->id.'/lifecycle', $this->payload($row->fresh(), 'cancel'))->assertConflict();
-        $this->assertSame('Active', $row->fresh()->status);
+        $url = '/admin/teacher-assignments/'.$row->id.'/lifecycle';
+        $this->postJson($url, $this->payload($row->fresh(), 'cancel'))->assertConflict();
+        $this->postJson($url, $this->payload($row->fresh(), 'reassign'))->assertUnprocessable();
+        $this->post($url, $this->payload($row->fresh(), 'end'))->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertSame('Ended', $row->fresh()->status);
+        $this->assertSame($row->teacher_user_id, $row->fresh()->teacher_user_id);
+        $this->postJson($url, $this->payload($row->fresh(), 'activate'))->assertConflict();
     }
 
     public function test_ineligible_scopes_dates_overlaps_staleness_and_roles_fail_closed(): void
@@ -45,9 +47,9 @@ class AssignmentLifecycleTest extends TeacherManagementTestCase
         $row = $this->assignment();
         $url = '/admin/teacher-assignments/'.$row->id.'/lifecycle';
         $this->postJson($url, array_replace($this->payload($row), ['expected_updated_at' => '2026-01-01 00:00:00.000000']))->assertConflict();
-        DB::table('cohorts')->where('id', $row->section_label)->update(['status' => 'Closed']);
+        DB::table('classes')->where('id', $row->class_id)->update(['status' => 'Closed', 'revision' => 2]);
         $this->postJson($url, $this->payload($row))->assertUnprocessable();
-        DB::table('cohorts')->where('id', $row->section_label)->update(['status' => 'Active']);
+        DB::table('classes')->where('id', $row->class_id)->update(['status' => 'Active', 'revision' => 3]);
         $row->ends_at = '2026-05-14';
         $row->save();
         $this->postJson($url, $this->payload($row))->assertUnprocessable();

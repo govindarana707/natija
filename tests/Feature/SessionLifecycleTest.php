@@ -9,6 +9,7 @@ use App\Services\Academic\SessionLifecycle;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Tests\Support\AcademicDatabaseTestCase;
+use Tests\Support\CombinedTeacherFixtures;
 
 class SessionLifecycleTest extends AcademicDatabaseTestCase
 {
@@ -55,7 +56,7 @@ class SessionLifecycleTest extends AcademicDatabaseTestCase
         $this->patchJson("/admin/academic-sessions/{$first->id}", ['label' => 'forged'])->assertForbidden();
         $other->status = 'Completed';
         $other->save();
-        $this->get('/admin/academic-sessions')->assertOk()->assertSee('Closed')->assertSee('Close (pending readiness)');
+        $this->get('/admin/academic-sessions')->assertOk()->assertSee('Closed')->assertSee('Closure reason')->assertSee('>Close</button>', false);
         $this->postJson("/admin/academic-sessions/{$other->id}/activate", ['confirmation' => 1])->assertForbidden();
         $this->delete("/admin/academic-sessions/{$other->id}")->assertStatus(405);
         $this->assertDatabaseCount('audit_events', 1);
@@ -65,8 +66,7 @@ class SessionLifecycleTest extends AcademicDatabaseTestCase
     {
         $session = $this->planned();
         $this->postJson("/admin/academic-sessions/{$session->id}/activate", ['confirmation' => 1, 'status' => 'Completed'])->assertUnprocessable();
-        $this->admin->role = 'Teacher';
-        $this->admin->save();
+        CombinedTeacherFixtures::asTeacher($this->admin);
         $this->postJson("/admin/academic-sessions/{$session->id}/activate", ['confirmation' => 1])->assertForbidden();
         $this->get("/admin/academic-sessions/{$session->id}/edit")->assertForbidden();
         $this->patchJson("/admin/academic-sessions/{$session->id}", ['label' => 'forged'])->assertForbidden();

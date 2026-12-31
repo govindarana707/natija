@@ -7,6 +7,7 @@ use App\Models\User;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Tests\Support\AcademicDatabaseTestCase;
+use Tests\Support\CombinedTeacherFixtures;
 
 class StudentsTest extends AcademicDatabaseTestCase
 {
@@ -33,8 +34,7 @@ class StudentsTest extends AcademicDatabaseTestCase
         });
         $this->get('/admin/students/'.$id)->assertOk()->assertSee('Student identity')->assertSee('No academic enrollments recorded.')->assertDontSee('private/secret.png');
         $this->getJson('/admin/students?status=Inactive')->assertUnprocessable();
-        $this->admin->role = 'Teacher';
-        $this->admin->save();
+        CombinedTeacherFixtures::asTeacher($this->admin);
         $this->get('/admin/students')->assertForbidden();
         $this->get('/admin/students/'.$id)->assertForbidden();
         $this->get('/admin/students/999999')->assertForbidden();
@@ -51,7 +51,7 @@ class StudentsTest extends AcademicDatabaseTestCase
         $this->get('/admin/students')->assertOk()->assertSee('16 matching / 16 students');
         $this->get('/admin/students?page=2')->assertOk()->assertViewHas('students', fn ($rows) => $rows->count() === 1);
         $this->get('/admin/students?session_id='.$session)->assertOk()->assertViewHas('students', fn ($rows) => $rows->total() === 1);
-        $this->get('/admin/students/1')->assertOk()->assertSee('Class 9')->assertSee('Sectionless')->assertSee('Not allocated');
+        $this->get('/admin/students/1')->assertOk()->assertSee('Class 9')->assertSee('Sectionless')->assertSee('Sectionless</td><td>1</td>', false);
         $this->getJson('/admin/students?search[]=forged')->assertUnprocessable();
         $this->get('/admin/students?page=999')->assertNotFound();
     }

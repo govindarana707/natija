@@ -2,33 +2,32 @@
 
 namespace Tests\Feature;
 
-use Tests\TestCase;
+use Tests\Support\AcademicDatabaseTestCase;
 
-class ExampleTest extends TestCase
+class ExampleTest extends AcademicDatabaseTestCase
 {
-    public function test_root_shows_public_homepage_in_local_and_testing(): void
+    public function test_root_and_results_are_public_and_private_in_local_and_testing(): void
     {
-        config(['database.default' => 'unconfigured']);
-
+        $this->withoutVite();
         foreach (['local', 'testing'] as $environment) {
             $this->app['env'] = $environment;
-            $this->get('/')->assertOk()->assertViewIs('portal.home')
-                ->assertSee('NATIJA')->assertSee('View Result')->assertSee('Staff Login')
-                ->assertSee('Examination')->assertSee('Symbol Number')->assertSee('Date of Birth (AD)')
-                ->assertSee('href="'.route('preview.login').'"', false)
-                ->assertSee('No login or account registration is required.')
-                ->assertSee('administrators and teachers only')
-                ->assertSee('Padmakanya Secondary School')->assertSee('data-lookup-form', false)
-                ->assertSee('images/branding/natija-logo-compact.png', false)
-                ->assertSee('Search Again')->assertSee('Download PDF');
-            $this->get('/results')->assertOk()->assertSee('Symbol Number')->assertSee('Date of Birth (AD)');
+            foreach (['/', '/results'] as $url) {
+                $this->get($url)->assertOk()->assertViewIs('portal.published-results')
+                    ->assertSee('Symbol Number')->assertSee('View Examination Result')
+                    ->assertSee('No login or account registration is required.')
+                    ->assertSee('href="'.route('preview.login').'"', false)
+                    ->assertSee('autocomplete="off"', false)->assertSee('name="dob"', false)
+                    ->assertHeader('Cache-Control', 'no-store, private')->assertHeader('Referrer-Policy', 'no-referrer');
+            }
         }
     }
 
-    public function test_root_does_not_expose_previews_in_production(): void
+    public function test_production_has_public_lookup_without_preview_routes(): void
     {
+        $this->withoutVite();
         $this->app['env'] = 'production';
-
-        $this->get('/')->assertNotFound();
+        $this->get('/')->assertOk()->assertViewIs('portal.published-results')->assertDontSee('Mock preview');
+        $this->get('/results/view')->assertNotFound();
+        $this->get('/admin/dashboard')->assertRedirect('/login');
     }
 }

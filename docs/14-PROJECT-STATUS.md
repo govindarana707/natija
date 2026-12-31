@@ -3,11 +3,11 @@
 **Document:** 14-PROJECT-STATUS.md\
 **Type:** Living project record\
 **Initial baseline:** 2026-12-13\
-**Current phase:** DS09 verified locally at 15 business / 19 physical tables. DS10 awaits authorization.\
+**Current phase:** DS10 local regression passed at 15 business / 19 physical tables. Repository-wide formatting remains open.\
 **Release status:** Owner-approved frontend preview baseline; no production release\
-**Owner acceptance:** DS01.5 and amendments approved through DS09. DS10 requires separate authorization.
+**Owner acceptance:** DS01.5 amendments approved through DS10 validation. Final acceptance pending.
 
-The F16 record below is historical. Current database direction and phase evidence are recorded in [DS01.5](DS01.5-REDUCED-ACADEMIC-CONTRACT.md), [DS02](DS02-BACKUP-AND-RESTORE-VERIFICATION.md) and [DS03](DS03-TEACHER-USER-CONSOLIDATION.md). The reduced 15-business/19-physical target is approved; [DS08 class results consolidation](DS08-CLASS-RESULTS.md) reached 18 business / 26 physical tables. [DS09](DS09-SUPPORT-CONSOLIDATION.md) reached the approved inventory on isolated and local MySQL. Existing runtime behavior governs later phases until their approved migrations are completed.
+The [DS10 verification record](DS10-VERIFICATION.md) links the physical dictionary, ERD, DFD, algorithms and open checks. The F16 record below is historical. Current database direction and phase evidence are recorded in [DS01.5](DS01.5-REDUCED-ACADEMIC-CONTRACT.md), [DS02](DS02-BACKUP-AND-RESTORE-VERIFICATION.md) and [DS03](DS03-TEACHER-USER-CONSOLIDATION.md). The reduced 15-business/19-physical target is approved; [DS08 class results consolidation](DS08-CLASS-RESULTS.md) reached 18 business / 26 physical tables. [DS09](DS09-SUPPORT-CONSOLIDATION.md) reached the approved inventory on isolated and local MySQL. Existing runtime behavior governs later phases until their approved migrations are completed.
 
 ## F16 — Current verified checkpoint
 

@@ -40,6 +40,34 @@ class StudentsTest extends AcademicDatabaseTestCase
         $this->get('/admin/students/999999')->assertForbidden();
     }
 
+    public function test_detail_links_and_modal_fragment_keep_the_filtered_page_and_authorization(): void
+    {
+        $student = $this->student();
+        foreach (range(2, 16) as $number) {
+            $this->student('ST'.str_pad((string) $number, 6, '0', STR_PAD_LEFT));
+        }
+        $filters = ['search' => 'ST', 'page' => 2];
+        $url = route('admin.students.show', [$student] + $filters);
+        $this->get(route('admin.students', $filters))
+            ->assertOk()->assertSee('data-student-view="16"', false)
+            ->assertSee(route('admin.students.show', [16] + $filters))
+            ->assertDontSee('Academic enrollment/history');
+
+        // A bookmark can point to a student who is not on the current list page.
+        $this->get($url)->assertOk()->assertSee('id="student-details"', false)
+            ->assertSee('modal-dialog-scrollable')->assertSee('modal-fullscreen-sm-down')
+            ->assertSee('aria-labelledby="student-detail"', false)->assertSee('data-bs-dismiss="modal"', false)
+            ->assertSee('data-list-url="'.e(route('admin.students', $filters)).'"', false)
+            ->assertSee('ST000001')->assertSee('Correct Identity')->assertSee('Enroll Student');
+        $headers = ['X-Requested-With' => 'XMLHttpRequest'];
+        $this->get($url, $headers)->assertOk()->assertViewIs('admin.partials.student-details')
+            ->assertSee('Student identity')->assertSee('Academic enrollment/history')
+            ->assertSee('ST000001')->assertDontSee('ST000016')->assertDontSee('data-student-filters');
+
+        CombinedTeacherFixtures::asTeacher($this->admin);
+        $this->get($url, $headers)->assertForbidden();
+    }
+
     public function test_pagination_and_enrollment_filters_keep_identity_separate(): void
     {
         foreach (range(1, 16) as $n) {

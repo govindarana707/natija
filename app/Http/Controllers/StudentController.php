@@ -116,11 +116,20 @@ class StudentController extends Controller
             abort_if($history->currentPage() > $history->lastPage(), 404);
         }
 
-        return view('admin.students', [
+        $details = [
+            'detail' => $detail,
+            'history' => $history,
+            'listFilters' => array_diff_key($filters, ['history_page' => true]),
             'enrollmentScopes' => $detail ? AcademicRecordReads::query(SchoolClass::class, $request->user())
                 ->where('status', 'Active')->with('session:id,label')->orderByDesc('session_id')
                 ->orderBy('display_order')->limit(100)->get() : collect(),
-            'students' => $students, 'detail' => $detail, 'history' => $history, 'total' => $total,
+        ];
+        if ($detail && $request->routeIs('admin.students.show') && $request->ajax()) {
+            return view('admin.partials.student-details', $details);
+        }
+
+        return view('admin.students', $details + [
+            'students' => $students, 'total' => $total,
             'filters' => $filters, 'sessions' => $sessions, 'classes' => $classes, 'sectionless' => $sectionless,
             'preview' => [
                 'school' => SchoolProfile::find(1)?->name ?? 'NATIJA',

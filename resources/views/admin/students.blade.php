@@ -75,7 +75,12 @@
                             <td>{{ $item->student_code }}</td>
                             <td>{{ $item->full_name }}</td>
                             <td>{{ $item->status }}</td>
-                            <td><a class="btn btn-sm btn-outline-secondary" href="{{ route('admin.students.show', [$item->id] + $filters) }}">View</a></td>
+                            <td>
+                                <a class="btn btn-sm btn-outline-secondary" data-student-view="{{ $item->id }}"
+                                    href="{{ route('admin.students.show', [$item->id] + $listFilters) }}"
+                                    aria-haspopup="dialog" aria-controls="student-details"
+                                    aria-label="View {{ $item->full_name }}">View</a>
+                            </td>
                         </tr>
                     @empty
                         <tr><td colspan="4">No students match this selection.</td></tr>
@@ -85,7 +90,17 @@
         </div>
         <x-admin.pagination :paginator="$students" />
     </x-admin.panel>
-@if($detail)<x-admin.panel title="Student details" heading-id="student-detail"><a class="btn btn-sm btn-outline-secondary mb-2" href="{{ route('admin.students.correct',$detail->id) }}">Correct Identity</a><h3 class="fs-6">Student identity</h3><dl class="row">@foreach(['student_code'=>'Student ID','full_name'=>'Full name','dob'=>'Date of birth (AD)','gender'=>'Gender','admission_date'=>'Admission date (AD)','guardian_name'=>'Guardian name','guardian_contact'=>'Guardian contact','student_contact'=>'Student contact','address'=>'Address','email'=>'Email','status'=>'Identity status'] as $field=>$label)<dt class="col-sm-4">{{ $label }}</dt><dd class="col-sm-8">{{ $detail->$field instanceof \DateTimeInterface ? $detail->$field->format('Y-m-d') : ($detail->$field??'Not provided') }}</dd>@endforeach</dl>@include('admin.partials.student-enrollment')<h3 class="fs-6">Academic enrollment/history</h3><p class="small text-secondary">Session enrollment and roll numbers are separate from the permanent Student ID. Lifecycle changes require explicit preview, confirmation and readiness checks.</p><div class="table-responsive"><table class="table"><thead><tr><th>Session</th><th>Class</th><th>Section</th><th>Roll No.</th><th>Status</th><th>Start (AD)</th><th>End (AD)</th><th>Action</th></tr></thead><tbody>@forelse($history as $entry)<tr><td>{{ $entry->session->label }}</td><td>{{ $entry->schoolClass->name }}</td><td>{{ $entry->section_label?:'Sectionless' }}</td><td>{{ $entry->roll_number }}</td><td>{{ $entry->status }}</td><td>{{ $entry->starts_on->format('Y-m-d') }}</td><td>{{ $entry->ends_on?->format('Y-m-d')??'Open' }}</td><td>@if($entry->status==='Pending')<form method="POST" action="{{ route('admin.students.enrollment.activate',[$detail->id,$entry->id]) }}">@csrf<label class="small"><input type="checkbox" name="confirmation" value="1" required> Confirm activation</label><button class="btn btn-sm btn-outline-primary">Activate</button></form>@elseif($entry->status==='Active')<details><summary>Withdraw</summary><form method="POST" action="{{ route('admin.students.enrollment.withdraw',[$detail->id,$entry->id]) }}">@csrf<input type="hidden" name="expected_revision" value="{{ $entry->revision }}"><label class="small" for="withdraw-reason-{{ $entry->id }}">Withdrawal reason</label><input id="withdraw-reason-{{ $entry->id }}" name="reason" class="form-control form-control-sm" required maxlength="500"><label class="small"><input type="checkbox" name="confirmation" value="1" required> Confirm withdrawal today (Kathmandu)</label><button class="btn btn-sm btn-outline-secondary">Withdraw</button></form></details>@else Read-only @endif</td></tr>@empty<tr><td colspan="8">No academic enrollments recorded.</td></tr>@endforelse</tbody></table></div><x-admin.pagination :paginator="$history" /></x-admin.panel>@endif
-@include('admin.partials.student-registration')
+    @include('admin.partials.student-registration')
+</div>
+
+<div class="modal fade" id="student-details" tabindex="-1" aria-labelledby="student-detail" aria-hidden="true"
+    data-list-url="{{ route('admin.students', $listFilters) }}">
+    <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable modal-fullscreen-sm-down">
+        <div class="modal-content">
+            @if ($detail && !isset($correcting) && !$errors->studentCorrection->any())
+                @include('admin.partials.student-details')
+            @endif
+        </div>
+    </div>
 </div>
 @endsection

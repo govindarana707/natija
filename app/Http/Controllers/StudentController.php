@@ -78,23 +78,32 @@ class StudentController extends Controller
         Gate::authorize('access-admin-portal');
         Gate::authorize('read-academic-records', [Student::class]);
         $filters = $request->validate(['search' => ['nullable', 'string', 'max:150'], 'status' => ['nullable', Rule::in(['Active', 'Archived'])], 'session_id' => ['nullable', 'integer', 'min:1', 'exists:academic_sessions,id'], 'class_id' => ['nullable', 'integer', 'min:1', 'exists:classes,id'], 'section_label' => ['nullable', 'string', 'max:40'], 'page' => ['sometimes', 'integer', 'min:1', 'max:1000000'], 'history_page' => ['sometimes', 'integer', 'min:1', 'max:1000000']]);
+        $sessions = AcademicRecordReads::query(AcademicSession::class, $request->user())
+            ->orderByDesc('id')->limit(100)->get()->keyBy('id');
+        $classes = AcademicRecordReads::query(SchoolClass::class, $request->user())
+            ->orderByDesc('session_id')->orderBy('display_order')->orderBy('id')->limit(100)->get();
+        $sectionless = $classes->firstWhere('id', $filters['class_id'] ?? null)?->section_mode === 'Sectionless';
+        if ($sectionless) {
+            unset($filters['section_label']);
+        }
+
         $q = AcademicRecordReads::query(Student::class, $request->user());
         $total = (clone $q)->count();
-        if ($filters['search'] ?? null) {
+        if (filled($filters['search'] ?? null)) {
             $q->where(fn ($q) => $q->whereRaw('LOCATE(?,full_name)>0', [$filters['search']])->orWhereRaw('LOCATE(?,student_code)>0', [$filters['search']]));
         }
         if ($filters['status'] ?? null) {
             $q->where('status', $filters['status']);
         }
-        if (($filters['session_id'] ?? null) || ($filters['class_id'] ?? null) || ($filters['section_label'] ?? null)) {
+        if (($filters['session_id'] ?? null) || ($filters['class_id'] ?? null) || filled($filters['section_label'] ?? null)) {
             $q->whereHas('enrollments', function ($q) use ($filters) {
                 if ($filters['session_id'] ?? null) {
                     $q->where('session_id', $filters['session_id']);
                 }
                 if ($filters['class_id'] ?? null) {
-                    $q->whereHas('schoolClass', fn ($q) => $q->where('class_id', $filters['class_id']));
+                    $q->where('class_id', $filters['class_id']);
                 }
-                if ($filters['section_label'] ?? null) {
+                if (filled($filters['section_label'] ?? null)) {
                     $q->where('section_label', $filters['section_label']);
                 }
             });
@@ -107,6 +116,16 @@ class StudentController extends Controller
             abort_if($history->currentPage() > $history->lastPage(), 404);
         }
 
-        return view('admin.students', ['enrollmentScopes' => $detail ? AcademicRecordReads::query(SchoolClass::class, $request->user())->where('status', 'Active')->with('session:id,label')->orderByDesc('session_id')->orderBy('display_order')->limit(100)->get() : collect(), 'students' => $students, 'detail' => $detail, 'history' => $history, 'total' => $total, 'filters' => $filters, 'options' => ['session_id' => AcademicRecordReads::query(AcademicSession::class, $request->user())->orderByDesc('id')->limit(100)->get(), 'class_id' => AcademicRecordReads::query(SchoolClass::class, $request->user())->orderBy('display_order')->orderBy('id')->limit(100)->get(), 'section_label' => collect()], 'preview' => ['school' => SchoolProfile::find(1)?->name ?? 'NATIJA', 'year' => AcademicSession::where('status', 'Active')->value('label') ?? 'Not set']]);
+        return view('admin.students', [
+            'enrollmentScopes' => $detail ? AcademicRecordReads::query(SchoolClass::class, $request->user())
+                ->where('status', 'Active')->with('session:id,label')->orderByDesc('session_id')
+                ->orderBy('display_order')->limit(100)->get() : collect(),
+            'students' => $students, 'detail' => $detail, 'history' => $history, 'total' => $total,
+            'filters' => $filters, 'sessions' => $sessions, 'classes' => $classes, 'sectionless' => $sectionless,
+            'preview' => [
+                'school' => SchoolProfile::find(1)?->name ?? 'NATIJA',
+                'year' => AcademicSession::where('status', 'Active')->value('label') ?? 'Not set',
+            ],
+        ]);
     }
 }

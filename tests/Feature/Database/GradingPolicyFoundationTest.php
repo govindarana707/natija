@@ -2,60 +2,47 @@
 
 namespace Tests\Feature\Database;
 
-use App\Models\GradingPolicy;
-use Carbon\CarbonImmutable;
+use App\Models\ExamClass;
+use App\Services\Results\GradingRegistry;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
-use Tests\Support\AcademicDatabaseTestCase;
+use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
+use Tests\Support\ExaminationDatabaseTestCase;
 
-class GradingPolicyFoundationTest extends AcademicDatabaseTestCase
+class GradingPolicyFoundationTest extends ExaminationDatabaseTestCase
 {
-    private const MIGRATION = '2026_12_22_000450_create_grading_policies.php';
-
-    public function test_migration_rollback_reapplication_defaults_casts_and_populated_guard(): void
+    public function test_approved_version_is_fixed_resolvable_and_cannot_be_forged_during_configuration(): void
     {
-        $this->migrateFile(self::MIGRATION);
-        $this->rollbackFile(self::MIGRATION);
         $this->assertFalse(Schema::hasTable('grading_policies'));
-        $this->assertTrue(Schema::hasColumn('users', 'username'));
-        $this->migrateFile(self::MIGRATION);
-        $policy = GradingPolicy::forceCreate(['name' => 'Synthetic policy', 'version' => 1, 'policy_contract' => ['synthetic_fixture' => true]]);
-        $policy->refresh();
-        $this->assertSame(1, $policy->version);
-        $this->assertSame('Draft', $policy->status);
-        $this->assertSame('HALF_UP', $policy->rounding_mode);
-        $this->assertSame(2, $policy->display_places);
-        $this->assertSame(['synthetic_fixture' => true], $policy->policy_contract);
-        $this->assertInstanceOf(CarbonImmutable::class, $policy->created_at);
-        $this->assertNull($policy->approvedBy);
-        $migration = require database_path('migrations/'.self::MIGRATION);
-        try {
-            $migration->down();
-            $this->fail('Populated policy rollback must be refused.');
-        } catch (\RuntimeException $error) {
-            $this->assertStringContainsString('Rollback refused', $error->getMessage());
-        }
-        $this->assertSame(1, GradingPolicy::count());
         $this->assertFalse(Schema::hasTable('grading_bands'));
+        $f = $this->rosterFixture();
+        $model = ExamClass::findOrFail($f['class']);
+        $this->assertSame(GradingRegistry::VERSION, $model->grading_version);
+        $policy = GradingRegistry::resolve($model->grading_version);
+        $this->assertSame(1, $policy['version']);
+        $this->assertSame('HALF_UP', $policy['rounding_mode']);
+        $this->assertSame(2, $policy['display_places']);
+        $this->assertSame(GradingRegistry::CONTRACT, $policy['policy_contract']);
+        $this->assertTrue($model->isFillable('grading_version'));
+        $this->assertFalse($model->isFillable('processed_by'));
+        $this->assertFalse($model->isFillable('result_generation'));
+        $this->rejected(fn () => DB::table('exam_classes')->update(['grading_version' => 'owner-unknown']), 3819, 'ck_class_grading');
+        $this->populatedRollbackRefused();
+        $this->assertSame($model->grading_version, $model->fresh()->grading_version);
     }
 
-    public function test_unique_revision_checks_json_and_approval_foreign_key(): void
+    public function test_unrecognized_contract_fails_closed_without_policy_writes(): void
     {
-        $this->migrateFile(self::MIGRATION);
-        $actor = $this->actor();
-        $row = ['name' => 'Synthetic policy', 'version' => 1, 'policy_contract' => '{"synthetic_fixture":true}', 'approved_by' => $actor, 'approved_at' => '2026-12-22 01:00:00.123456'];
-        $id = DB::table('grading_policies')->insertGetId($row);
-        $this->rejected(fn () => DB::table('grading_policies')->insert($row), 1062, 'uq_grading_policies_1');
-        DB::table('grading_policies')->insert(array_replace($row, ['version' => 2]));
-        foreach ([['version' => 0], ['rounding_mode' => 'DOWN'], ['display_places' => 3]] as $changes) {
-            $this->rejected(fn () => DB::table('grading_policies')->where('id', $id)->update($changes), 3819, 'ck_grading_policies_contract');
+        foreach (['', 'policy-lookup', 'V1', GradingRegistry::VERSION.' '] as $invalid) {
+            try {
+                GradingRegistry::resolve($invalid);
+                $this->fail('Unknown policy accepted');
+            } catch (HttpExceptionInterface $e) {
+                $this->assertSame(409, $e->getStatusCode());
+            }
         }
-        $this->rejected(fn () => DB::table('grading_policies')->where('id', $id)->update(['status' => 'Unknown']), 3819, 'ck_grading_policies_status');
-        $this->rejected(fn () => DB::table('grading_policies')->where('id', $id)->update(['approved_by' => 99999]), 1452, 'fk_grading_policies_1');
-        $this->rejected(fn () => DB::table('grading_policies')->where('id', $id)->update(['policy_contract' => 'invalid json']), 3140, 'Invalid JSON');
-        $this->rejected(fn () => DB::table('users')->where('id', $actor)->delete(), 1451, 'fk_grading_policies_1');
-        $model = GradingPolicy::findOrFail($id);
-        $this->assertSame($actor, $model->approvedBy->id);
-        $this->assertSame('123456', $model->approved_at->format('u'));
+        $this->assertSame(GradingRegistry::NAME, GradingRegistry::resolve(GradingRegistry::VERSION)['name']);
+        $this->assertDatabaseCount('exam_classes', 0);
+        $this->assertDatabaseCount('audit_events', 0);
     }
 }

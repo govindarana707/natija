@@ -2,127 +2,82 @@
 
 namespace Tests\Feature\Database;
 
+use App\Models\ExamClass;
 use App\Models\StudentResult;
-use App\Models\SubjectResult;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
-use Tests\Support\ResultDatabaseTestCase;
+use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
+use Tests\Support\PublishedResultTestCase;
 
-class ResultRevisionsTest extends ResultDatabaseTestCase
+class ResultRevisionsTest extends PublishedResultTestCase
 {
-    protected const RESULTS = '2026_12_22_001200_create_student_and_subject_results.php';
-
-    protected function setUp(): void
+    public function test_complete_generation_includes_ties_and_unique_participant_evidence(): void
     {
-        parent::setUp();
-        $this->migrateFile(self::RESULTS);
+        $this->prepareResultSource();
+        $this->openProcessing();
+        $payload = $this->resultPayload();
+        $this->post('/admin/results/process', $payload)->assertRedirect()->assertSessionHasNoErrors();
+        $class = ExamClass::findOrFail($this->f['class']);
+        $this->assertSame('Processed', $class->result_state);
+        $this->assertSame(1, $class->result_generation);
+        $this->assertSame($class->source_revision, $class->processed_source_revision);
+        $this->assertSame(4, $class->studentResults()->count());
+        $this->assertSame(4, $class->studentResults()->distinct()->count('participant_id'));
+        $this->assertSame(2, $class->studentResults()->where('rank_number', 1)->count());
+        $this->assertSame(1, $class->studentResults()->where('rank_number', 3)->count());
+        $this->assertSame(1, $class->studentResults()->where('result_status', 'NG')->whereNull('rank_number')->whereNull('gpa_display')->count());
+        $this->assertSame(4, $class->studentResults()->whereNull('lookup_digest')->count());
+        $this->assertDatabaseCount('student_results', 4);
+        $this->assertDatabaseHas('audit_events', ['entity_id' => $class->id, 'action' => 'results.processed']);
+        $this->populatedRollbackRefused();
+        $this->assertSame(4, StudentResult::count());
     }
 
-    public function test_empty_rollback_reapplication_student_constraints_and_shared_ranks(): void
+    public function test_verified_evidence_preserves_components_versions_and_detects_json_tampering(): void
     {
-        $this->rollbackFile(self::RESULTS);
-        $this->assertFalse(Schema::hasTable('student_results'));
-        $this->migrateFile(self::RESULTS);
-        $f = $this->resultFixture();
-        $this->rejected(fn () => DB::table('student_results')->insert($f['studentRow']), 1062, 'uq_student_results_1');
-        foreach ([
-            [['result_status' => 'Unknown'], 'ck_student_results_result_status'],
-            [['applicable_max_total' => 0], 'ck_student_results_totals'],
-            [['obtained_total' => -0.01], 'ck_student_results_totals'],
-            [['obtained_total' => 101, 'applicable_max_total' => 100], 'ck_student_results_totals'],
-            [['percentage_display' => 100.01], 'ck_student_results_percentage'],
-            [['weighted_grade_sum' => -0.0001], 'ck_student_results_gpa'],
-            [['credit_sum' => 0], 'ck_student_results_gpa'],
-            [['gpa_display' => 1], 'ck_student_results_unfinished_gpa'],
-            [['rank_number' => 1], 'ck_student_results_rank'],
-            [['result_status' => 'NG'], 'ck_student_results_complete'],
-        ] as [$changes, $check]) {
-            $this->rejected(fn () => DB::table('student_results')->where('id', $f['studentResult'])->update($changes), 3819, $check);
+        $run = $this->verifiedRun();
+        $this->assertSame('Verified', $run->result_state);
+        $this->assertSame($run->source_revision, $run->verified_source_revision);
+        $this->assertNotNull($run->verified_at);
+        $this->assertNotNull($run->verified_by);
+        $this->assertNull($run->published_at);
+        $this->assertFalse($run->isPublished());
+        foreach ($run->studentResults as $record) {
+            $document = $record->document();
+            $this->assertCount(2, $document['subjects']);
+            $this->assertSame($record->student_id, $record->participant->student_id);
+            $this->assertSame($run->id, $record->examClass->id);
+            $this->assertSame(32, strlen($record->document_digest));
+            $this->assertSame(StudentResult::digest($document), $record->document_digest);
+            $this->assertSame($document, $record->fresh()->document());
+            $this->assertNull($record->lookup_digest);
+            foreach (['document_digest', 'document_snapshot', 'comparability_signature', 'lookup_digest'] as $field) {
+                $this->assertArrayNotHasKey($field, $record->toArray());
+            }
+            $document['identity']['full_name'] = 'Forged';
+            $record->forceFill(['document_snapshot' => $document]);
+            try {
+                $record->document();
+                $this->fail('Modified evidence must not render');
+            } catch (HttpExceptionInterface $e) {
+                $this->assertSame(409, $e->getStatusCode());
+            }
         }
-        $ng = ['result_status' => 'NG', 'applicable_max_total' => 100, 'obtained_total' => 15, 'percentage_display' => 15];
-        DB::table('student_results')->where('id', $f['studentResult'])->update($ng);
-        $this->rejected(fn () => DB::table('student_results')->where('id', $f['studentResult'])->update(['gpa_display' => 1]), 3819, 'ck_student_results_ng_gpa');
-        $this->assertNull(StudentResult::findOrFail($f['studentResult'])->gpa_display);
-        DB::table('student_results')->where('id', $f['studentResult'])->update($this->passValues());
-        $this->rejected(fn () => DB::table('student_results')->where('id', $f['studentResult'])->update(['rank_number' => 0]), 3819, 'ck_student_results_rank');
-        $this->rejected(fn () => DB::table('student_results')->where('id', $f['studentResult'])->update(['comparability_signature' => null]), 3819, 'ck_student_results_rank');
-        $this->rejected(fn () => DB::table('student_results')->where('id', $f['studentResult'])->update(['gpa_display' => null]), 3819, 'ck_student_results_pass_gpa');
-        $student = $this->student('ST000002');
-        $enrollment = DB::table('enrollments')->insertGetId($this->enrollmentRow($f['session'], $f['offering'], $f['cohort'], $student, $f['actor']));
-        $participant = DB::table('exam_participants')->insertGetId(array_replace($f['row'], ['student_id' => $student, 'enrollment_id' => $enrollment, 'identity_snapshot' => '{"student_code":"ST000002","full_name":"Synthetic Student","dob":"2010-01-01"}']));
-        DB::table('student_results')->insert(array_replace($f['studentRow'], ['participant_id' => $participant, 'identity_snapshot' => '{"student_code":"ST000002","full_name":"Synthetic Student","dob":"2010-01-01"}'], $this->passValues()));
-        $this->assertSame(2, StudentResult::where('rank_number', 1)->count());
-        $model = StudentResult::findOrFail($f['studentResult']);
-        $this->assertSame('1.0000', $model->weighted_grade_sum);
-        $this->assertSame('1.00', $model->gpa_display);
-        $this->assertSame(str_repeat('c', 32), $model->comparability_signature);
-        $this->assertSame(['synthetic_fixture' => true], $model->comparability_snapshot);
-        $this->assertSame(2, $model->resultRun->studentResults->count());
-        $this->assertSame($f['class'], $model->examClass->id);
-        $this->assertSame($f['participant'], $model->participant->id);
     }
 
-    public function test_subject_constraints_unique_keys_scope_alignment_and_evidence(): void
+    public function test_sealed_class_denies_late_insert_mutation_deletion_and_state_spoofing(): void
     {
-        $f = $this->resultFixture();
-        foreach ([
-            [['subject_max' => 0], 'ck_subject_results_totals'],
-            [['subject_obtained' => -0.01], 'ck_subject_results_totals'],
-            [['subject_obtained' => 100.01], 'ck_subject_results_totals'],
-            [['component_passed' => 2], 'ck_subject_results_component_passed'],
-            [['result_status' => 'Unknown'], 'ck_subject_results_result_status'],
-            [['result_status' => 'Pass', 'subject_obtained' => 15], 'ck_subject_results_complete_grade'],
-            [['result_status' => 'NG', 'subject_obtained' => 15, 'grade_code' => 'NG', 'grade_point' => 1], 'ck_subject_results_complete_grade'],
-        ] as [$changes, $check]) {
-            $this->rejected(fn () => DB::table('subject_results')->insert(array_replace($f['subjectRow'], $changes)), 3819, $check);
+        $class = $this->verifiedRun();
+        $row = (array) DB::table('student_results')->first();
+        unset($row['id']);
+        $this->rejected(fn () => DB::table('student_results')->insert($row), 1644, 'Only included');
+        foreach (['rank_number' => 11, 'applicable_max_total' => '50.00', 'document_snapshot' => '{}', 'document_digest' => str_repeat('a', 32), 'participant_id' => 99999, 'student_id' => 90909] as $key => $value) {
+            $this->rejected(fn () => DB::table('student_results')->where('participant_id', $row['participant_id'])->update([$key => $value]), 1644, 'Sealed academic output');
         }
-        foreach ([
-            [['student_result_id' => 99999], 'fk_subject_results_1'],
-            [['participant_subject_id' => 99999], 'fk_subject_results_2'],
-            [['submitted_mark_id' => 99999], 'fk_subject_results_3'],
-            [['threshold_band_id' => 99999], 'fk_subject_results_4'],
-        ] as [$changes, $fk]) {
-            $this->rejected(fn () => DB::table('subject_results')->insert(array_replace($f['subjectRow'], $changes)), 1452, $fk);
-        }
-        $id = DB::table('subject_results')->insertGetId($f['subjectRow']);
-        $this->rejected(fn () => DB::table('subject_results')->insert($f['subjectRow']), 1062, 'uq_subject_results_1');
-        DB::table('subject_results')->where('id', $id)->update(['result_status' => 'NG', 'subject_obtained' => '15.00', 'grade_code' => 'NG']);
-        $this->assertNull(SubjectResult::findOrFail($id)->grade_point);
-        $model = SubjectResult::findOrFail($id);
-        $this->assertSame($f['studentResult'], $model->studentResult->id);
-        $this->assertSame($f['participantSubject'], $model->participantSubject->id);
-        $this->assertSame($f['mark'], $model->submittedMark->id);
-        $this->assertSame(['synthetic_fixture' => true], $model->configuration_snapshot);
-        $this->assertSame('100.00', $model->subject_max);
-        $other = $this->secondMarksScope($f);
-        $submission = DB::table('marks_submissions')->insertGetId($this->submissionRow($other['batch'], $f['actor']));
-        $mark = DB::table('submitted_marks')->insertGetId($this->snapshotRow($submission, $other['entry']));
-        $this->rejected(fn () => DB::table('subject_results')->where('id', $id)->update(['submitted_mark_id' => $mark]), 1452, 'fk_subject_results_3');
-        [$offering] = $this->scope($f['session'], 'Class 10');
-        $class = DB::table('exam_classes')->insertGetId($this->examClassRow($f['exam'], $f['session'], $offering));
-        $this->rejected(fn () => DB::table('student_results')->where('id', $f['studentResult'])->update(['exam_class_id' => $class]), 1452, 'fk_student_results_1');
-        $this->rejected(fn () => DB::table('student_results')->insert(array_replace($f['studentRow'], ['participant_id' => 99999])), 1452, 'fk_student_results_2');
-    }
-
-    public function test_complete_revision_seals_existing_rows_and_blocks_late_assembly(): void
-    {
-        $f = $this->resultFixture();
-        $subject = DB::table('subject_results')->insertGetId($f['subjectRow']);
-        DB::table('result_runs')->where('id', $f['run'])->update(['status' => 'Complete', 'processed_at' => '2026-07-17 01:00:00']);
-        $this->rejected(fn () => DB::table('student_results')->where('id', $f['studentResult'])->update(['identity_snapshot' => '{"changed":true}']), 1644, 'Student result revision is sealed');
-        $this->rejected(fn () => DB::table('student_results')->where('id', $f['studentResult'])->delete(), 1644, 'Student result revision is sealed');
-        $this->rejected(fn () => DB::table('student_results')->insert($f['studentRow']), 1644, 'Student results require an unsealed Running run');
-        $this->rejected(fn () => DB::table('subject_results')->where('id', $subject)->update(['subject_obtained' => 1]), 1644, 'Subject result revision is sealed');
-        $this->rejected(fn () => DB::table('subject_results')->where('id', $subject)->delete(), 1644, 'Subject result revision is sealed');
-        $this->rejected(fn () => DB::table('subject_results')->insert($f['subjectRow']), 1644, 'Subject results require an unsealed Running run');
-        $this->assertSame(1, StudentResult::count());
-        $this->assertSame(1, SubjectResult::count());
-        $migration = require database_path('migrations/'.self::RESULTS);
-        try {
-            $migration->down();
-            $this->fail('Sealed result rollback must fail.');
-        } catch (\RuntimeException $error) {
-            $this->assertStringContainsString('Rollback refused', $error->getMessage());
-        }
+        $this->rejected(fn () => DB::table('student_results')->delete(), 1644, 'Sealed results');
+        $this->rejected(fn () => DB::table('exam_classes')->where('id', $class->id)->update(['source_revision' => $class->source_revision + 1]), 1644, 'Frozen class source');
+        $this->rejected(fn () => DB::table('exam_classes')->where('id', $class->id)->update(['result_state' => 'Pending', 'revision' => $class->revision + 1]), 1644, 'Audited');
+        $this->assertSame('Verified', $class->fresh()->result_state);
+        $this->assertSame(4, $class->studentResults()->count());
+        $this->assertSame($class->result_generation, $class->fresh()->result_generation);
     }
 }

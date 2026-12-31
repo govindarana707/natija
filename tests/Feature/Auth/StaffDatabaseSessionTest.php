@@ -6,9 +6,9 @@ use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
-use Tests\Support\SecurityDatabaseTestCase;
+use Tests\Support\AcademicDatabaseTestCase;
 
-class StaffDatabaseSessionTest extends SecurityDatabaseTestCase
+class StaffDatabaseSessionTest extends AcademicDatabaseTestCase
 {
     public function test_database_handler_persists_login_epoch_and_removes_the_rotated_session(): void
     {

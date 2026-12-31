@@ -7,7 +7,7 @@ use App\Models\SchoolProfile;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 
-abstract class ExaminationWorkflowTestCase extends MarksDatabaseTestCase
+abstract class ExaminationWorkflowTestCase extends ExaminationDatabaseTestCase
 {
     protected User $admin;
 

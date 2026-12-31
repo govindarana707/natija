@@ -18,7 +18,7 @@ class ExaminationConfigurationTest extends ExaminationDatabaseTestCase
         $row = $this->fixture();
         DB::table('exam_subjects')->insert($row);
         $this->expectException(\RuntimeException::class);
-        $migration = require glob(database_path('migrations/*ds06*'))[0];
+        $migration = require glob(database_path('migrations/*ds09*'))[0];
         $this->assertSame('academic_testing', DB::getDefaultConnection());
         $migration->down();
     }

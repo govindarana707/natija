@@ -4,6 +4,7 @@ namespace Tests\Feature\Database;
 
 use App\Models\ExamClass;
 use App\Models\Examination;
+use App\Services\Results\GradingRegistry;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -18,7 +19,7 @@ class ExaminationScopesTest extends ExaminationDatabaseTestCase
         $this->assertTrue(Schema::hasTable('exam_classes'));
         $this->academicSession();
         $this->expectException(\RuntimeException::class);
-        $migration = require glob(database_path('migrations/*ds06*'))[0];
+        $migration = require glob(database_path('migrations/*ds09*'))[0];
         $this->assertSame('academic_testing', DB::getDefaultConnection());
         $migration->down();
     }
@@ -76,27 +77,27 @@ class ExaminationScopesTest extends ExaminationDatabaseTestCase
         foreach ([
             [['exam_id' => 99999], 'fk_exam_classes_1'],
             [['class_id' => $foreignOffering], 'fk_exam_classes_2'],
-            [['grading_policy_id' => 99999], 'fk_exam_classes_3'],
             [['roster_confirmed_by' => 99999, 'roster_confirmed_at' => '2026-07-01 00:00:00'], 'fk_exam_classes_4'],
         ] as [$changes, $fk]) {
             $this->rejected(fn () => DB::table('exam_classes')->where('id', $id)->update($changes), 1452, $fk);
         }
         foreach (['configuration_revision', 'roster_revision', 'source_revision', 'grant_epoch'] as $column) {
-            $this->rejected(fn () => DB::table('exam_classes')->where('id', $id)->update([$column => 0]), 3819, 'ck_exam_classes_versions');
+            $this->rejected(fn () => DB::table('exam_classes')->where('id', $id)->update([$column => 0]),
+                $column === 'grant_epoch' ? 1644 : 3819, $column === 'grant_epoch' ? 'Result counters cannot regress' : 'ck_exam_classes_versions');
         }
         $actor = $this->actor();
         $this->rejected(fn () => DB::table('exam_classes')->where('id', $id)->update(['roster_confirmed_by' => $actor]), 3819, 'ck_exam_classes_confirmation_pair');
-        $this->rejected(fn () => DB::table('exam_classes')->where('id', $id)->update(['current_publication_id' => 123]), 1452, 'fk_exam_classes_5');
+        $this->assertFalse(Schema::hasColumn('exam_classes', 'current_publication_id'));
+        $this->rejected(fn () => DB::table('exam_classes')->where('id', $id)->update(['result_state' => 'Published', 'revision' => 2]), 1644, 'Invalid class result transition');
         DB::table('exam_classes')->where('id', $id)->update(['roster_confirmed_by' => $actor, 'roster_confirmed_at' => '2026-07-01 01:00:00.123456']);
-        $this->rejected(fn () => DB::table('grading_policies')->where('id', $row['grading_policy_id'])->update(['policy_contract' => '{"changed":true}']), 1644, 'Referenced grading policy content is immutable');
-        $this->rejected(fn () => DB::table('grading_policies')->where('id', $row['grading_policy_id'])->update(['name' => 'synthetic policy']), 1644, 'Referenced grading policy content is immutable');
-        $this->rejected(fn () => DB::table('grading_policies')->where('id', $row['grading_policy_id'])->delete(), 1451, 'fk_exam_classes_3');
+        $this->rejected(fn () => DB::table('exam_classes')->where('id', $id)->update(['grading_version' => 'forged']), 3819, 'ck_class_grading');
         $model = ExamClass::findOrFail($id);
+        $this->assertSame(GradingRegistry::VERSION, $model->grading_version);
+        $this->assertFalse(Schema::hasTable('grading_policies'));
         $this->assertSame(2, $model->examination->examClasses->count());
         $this->assertSame($offering, $model->schoolClass->id);
         $this->assertSame($id, $model->schoolClass->examClasses->sole()->id);
         $this->assertSame($session, $model->session->id);
-        $this->assertSame(2, $model->gradingPolicy->examClasses->count());
         $this->assertSame($actor, $model->rosterConfirmedBy->id);
         $this->assertSame('123456', $model->roster_confirmed_at->format('u'));
     }

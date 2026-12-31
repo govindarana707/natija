@@ -2,73 +2,53 @@
 
 namespace Tests\Feature\Database;
 
-use App\Models\ResultRun;
+use App\Models\ExamClass;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
-use Tests\Support\ResultDatabaseTestCase;
+use Illuminate\Support\Str;
+use Tests\Support\ExaminationDatabaseTestCase;
 
-class ResultRunsTest extends ResultDatabaseTestCase
+class ResultRunsTest extends ExaminationDatabaseTestCase
 {
-    public function test_migration_rollback_keys_scopes_and_run_constraints(): void
+    public function test_single_current_header_and_scope_generation_are_not_forgeable(): void
     {
-        $this->rollbackFile(self::RUNS);
-        $this->assertFalse(Schema::hasTable('result_runs'));
-        $this->migrateFile(self::RUNS);
-        $f = $this->marksFixture();
-        $row = $this->runRow($f['class'], $f['actor']);
-        foreach ([
-            [['run_no' => 0], 'ck_result_runs_versions'],
-            [['source_revision' => 0], 'ck_result_runs_versions'],
-            [['configuration_revision' => 0], 'ck_result_runs_versions'],
-            [['roster_revision' => 0], 'ck_result_runs_versions'],
-            [['status' => 'Unknown'], 'ck_result_runs_status'],
-            [['rank_ready' => 2], 'ck_result_runs_rank_ready'],
-            [['verified_by' => $f['actor']], 'ck_result_runs_verification_actor'],
-            [['verified_at' => '2026-07-17 01:00:00', 'verified_by' => $f['actor'], 'verified_source_revision' => 1], 'ck_result_runs_verification'],
-            [['status' => 'Complete', 'verified_at' => '2026-07-17 01:00:00', 'verified_by' => $f['actor'], 'verified_source_revision' => 2], 'ck_result_runs_verified_source'],
-        ] as [$changes, $check]) {
-            $this->rejected(fn () => DB::table('result_runs')->insert(array_replace($row, $changes)), 3819, $check);
+        $f = $this->rosterFixture();
+        foreach (['result_runs', 'result_revisions', 'subject_results', 'publications'] as $retired) {
+            $this->assertFalse(Schema::hasTable($retired));
         }
-        foreach ([['exam_class_id' => 'fk_result_runs_1'], ['grading_policy_id' => 'fk_result_runs_2'], ['processed_by' => 'fk_result_runs_3']] as $fields) {
-            $field = array_key_first($fields);
-            $this->rejected(fn () => DB::table('result_runs')->insert(array_replace($row, [$field => 99999])), 1452, $fields[$field]);
+        $origin = ExamClass::sole();
+        $this->assertSame('Pending', $origin->result_state);
+        $this->assertSame(0, $origin->result_generation);
+        $this->assertSame(1, $origin->grant_epoch);
+        $this->assertNull($origin->processing_request_key);
+        $this->assertFalse($origin->hasOutput());
+        $this->assertFalse($origin->isPublished());
+        $this->assertDatabaseCount('student_results', 0);
+        [$other] = $this->scope($f['session'], 'Class 10');
+        $row = $this->examClassRow($f['exam'], $f['session'], $other);
+        foreach (['result_state' => 'Published', 'result_generation' => 2, 'revision' => 3, 'correction_event_id' => 999] as $key => $value) {
+            $this->rejected(fn () => DB::table('exam_classes')->insert([$key => $value] + $row), 1644, 'Class results start pending');
         }
-        $this->rejected(fn () => DB::table('result_runs')->insert(array_replace($row, ['status' => 'Complete', 'verified_by' => 99999, 'verified_at' => '2026-07-17 01:00:00', 'verified_source_revision' => 1])), 1452, 'fk_result_runs_4');
-        $id = DB::table('result_runs')->insertGetId($row);
-        $this->rejected(fn () => DB::table('result_runs')->insert(array_replace($this->runRow($f['class'], $f['actor'], 2), ['run_no' => 1])), 1062, 'uq_result_runs_1');
-        $this->rejected(fn () => DB::table('result_runs')->insert(array_replace($this->runRow($f['class'], $f['actor'], 2), ['source_revision' => 1])), 1062, 'uq_result_runs_2');
-        $this->rejected(fn () => DB::table('result_runs')->insert(array_replace($this->runRow($f['class'], $f['actor'], 2), ['request_key' => $row['request_key']])), 1062, 'uq_result_runs_3');
-        $model = ResultRun::findOrFail($id);
-        $this->assertSame($f['class'], $model->examClass->id);
-        $this->assertSame($id, $model->examClass->resultRuns->sole()->id);
-        $this->assertSame(['synthetic_fixture' => true], $model->input_manifest);
-        $this->assertSame($f['actor'], $model->processedBy->id);
-        $this->assertFalse($model->rank_ready);
-        $migration = require database_path('migrations/'.self::RUNS);
-        try {
-            $migration->down();
-            $this->fail('Populated run rollback must fail.');
-        } catch (\RuntimeException $error) {
-            $this->assertStringContainsString('Rollback refused', $error->getMessage());
-        }
+        $this->rejected(fn () => DB::table('exam_classes')->update(['result_state' => 'Processed', 'revision' => 2]), 1644, 'Complete class of verified marks required');
+        $this->assertSame('Pending', $origin->fresh()->result_state);
+        $this->populatedRollbackRefused();
+        $this->assertSame($f['class'], $origin->fresh()->id);
     }
 
-    public function test_failed_retry_identity_complete_sealing_and_once_only_verification(): void
+    public function test_generation_and_source_tokens_cannot_be_reused_across_class_headers(): void
     {
-        $f = $this->marksFixture();
-        $id = DB::table('result_runs')->insertGetId($this->runRow($f['class'], $f['actor']));
-        DB::table('result_runs')->where('id', $id)->update(['status' => 'Failed', 'failure_code' => 'SYNTHETIC']);
-        DB::table('result_runs')->where('id', $id)->update(['status' => 'Running', 'failure_code' => null]);
-        $this->rejected(fn () => DB::table('result_runs')->where('id', $id)->update(['source_revision' => 2]), 1644, 'Result run revision identity is immutable');
-        DB::table('result_runs')->where('id', $id)->update(['status' => 'Complete', 'processed_at' => '2026-07-17 01:00:00.123456', 'rank_ready' => 1]);
-        $this->rejected(fn () => DB::table('result_runs')->where('id', $id)->update(['school_snapshot' => '{"changed":true}']), 1644, 'Complete result run content is immutable');
-        $this->rejected(fn () => DB::table('result_runs')->where('id', $id)->delete(), 1644, 'Sealed result runs cannot be deleted');
-        DB::table('result_runs')->where('id', $id)->update(['verified_by' => $f['actor'], 'verified_at' => '2026-07-17 02:00:00.123456', 'verified_source_revision' => 1]);
-        $this->rejected(fn () => DB::table('result_runs')->where('id', $id)->update(['verified_at' => null, 'verified_by' => null, 'verified_source_revision' => null]), 1644, 'Result verification can only be recorded once');
-        $model = ResultRun::findOrFail($id);
-        $this->assertSame(1, ResultRun::count());
-        $this->assertSame($f['actor'], $model->verifiedBy->id);
-        $this->assertSame('123456', $model->verified_at->format('u'));
-        $this->assertSame(1, $model->verified_source_revision);
+        $f = $this->rosterFixture();
+        $class = ExamClass::sole();
+        $this->assertSame($f['exam'], $class->examination->id);
+        $this->assertSame($f['offering'], $class->schoolClass->id);
+        $this->assertSame($f['session'], $class->session->id);
+        $this->assertSame(1, $class->participants->count());
+        $this->assertSame(1, $class->examSubjects->count());
+        $this->assertFalse($class->isFillable('processing_request_key'));
+        $this->assertFalse($class->isFillable('processed_by'));
+        $this->assertFalse($class->isFillable('verified_source_revision'));
+        $this->rejected(fn () => DB::table('exam_classes')->update(['processing_request_key' => (string) Str::uuid()]), 1644, 'Result provenance');
+        $this->assertDatabaseMissing('exam_classes', ['result_state' => 'Verified']);
+        $this->assertNull($class->fresh()->processing_request_key);
     }
 }

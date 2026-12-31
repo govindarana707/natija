@@ -67,18 +67,17 @@ abstract class AcademicDatabaseTestCase extends TestCase
         }
     }
 
-    protected function migrateFile(string $file): void
+    protected function populatedRollbackRefused(): void
     {
-        $this->assertSame(0, Artisan::call('migrate', [
-            '--database' => 'academic_testing', '--path' => 'database/migrations/'.$file, '--force' => true,
-        ]), Artisan::output());
-    }
-
-    protected function rollbackFile(string $file): void
-    {
-        $this->assertSame(0, Artisan::call('migrate:rollback', [
-            '--database' => 'academic_testing', '--path' => 'database/migrations/'.$file, '--step' => 1, '--force' => true,
-        ]), Artisan::output());
+        $this->assertSame('academic_testing', DB::getDefaultConnection());
+        $this->assertSame($this->ownedDatabase, DB::connection()->getDatabaseName());
+        $baseline = require glob(database_path('migrations/*ds09*'))[0];
+        try {
+            $baseline->down();
+            $this->fail('Populated rollback must stop before DDL.');
+        } catch (\RuntimeException $e) {
+            $this->assertStringContainsString('Populated academic schema', $e->getMessage());
+        }
     }
 
     protected function rejected(callable $operation, int $code, string $constraint): void

@@ -3,7 +3,7 @@
 namespace Tests\Feature\Database;
 
 use App\Models\ExamParticipant;
-use App\Models\ParticipantSubject;
+use App\Models\Mark;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Tests\Support\ExaminationDatabaseTestCase;
@@ -30,7 +30,7 @@ class ExaminationRosterTest extends ExaminationDatabaseTestCase
         $this->assertSame($f['actor'], $model->recordedBy->id);
         $this->rejected(fn () => DB::table('enrollments')->where('id', $f['enrollment'])->delete(), 1644, 'Permanent');
         $this->expectException(\RuntimeException::class);
-        $migration = require glob(database_path('migrations/*ds06*'))[0];
+        $migration = require glob(database_path('migrations/*ds09*'))[0];
         $this->assertSame('academic_testing', DB::getDefaultConnection());
         $migration->down();
     }
@@ -95,11 +95,12 @@ class ExaminationRosterTest extends ExaminationDatabaseTestCase
         $foreignCurriculum = $this->subject($foreignOffering, 'COMP-10', 'Compulsory');
         $foreignSubject = DB::table('exam_subjects')->insertGetId($this->examSubjectRow($foreignClass, $foreignOffering, $foreignCurriculum));
         $row = ['participant_id' => $f['participant'], 'exam_class_id' => $f['class'], 'class_id' => $f['offering'], 'section_label' => $f['cohort'], 'exam_subject_id' => $f['examSubject']];
-        $compulsory = DB::table('participant_subjects')->insertGetId($row);
-        $this->rejected(fn () => DB::table('participant_subjects')->insert($row), 1062, 'uq_participant_subjects_1');
-        $this->rejected(fn () => DB::table('participant_subjects')->insert(array_replace($row, ['exam_subject_id' => $foreignSubject])), 1452, 'fk_participant_subjects_2');
-        $this->rejected(fn () => DB::table('participant_subjects')->insert(array_replace($row, ['participant_id' => $foreignParticipant])), 1452, 'fk_participant_subjects_1');
-        $this->assertFalse(Schema::hasColumn('participant_subjects', 'choice_id'));
-        $this->assertSame($f['examSubject'], ParticipantSubject::findOrFail($compulsory)->exam_subject_id);
+        $compulsory = DB::table('marks')->insertGetId($row);
+        $this->rejected(fn () => DB::table('marks')->insert($row), 1062, 'uq_marks_scope');
+        $this->rejected(fn () => DB::table('marks')->insert(array_replace($row, ['exam_subject_id' => $foreignSubject])), 1452, 'fk_mark_subject');
+        $this->rejected(fn () => DB::table('marks')->insert(array_replace($row, ['participant_id' => $foreignParticipant])), 1452, 'fk_mark_owner');
+        $this->assertFalse(Schema::hasTable('participant_subjects'));
+        $this->assertFalse(Schema::hasColumn('marks', 'choice_id'));
+        $this->assertSame($f['examSubject'], Mark::findOrFail($compulsory)->exam_subject_id);
     }
 }

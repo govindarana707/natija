@@ -32,10 +32,14 @@ class TeacherRoster
         return $record;
     }
 
-    public function roster(User $actor, int $id): Query
+    public function query(User $actor, TeacherAssignment $assignment): Query
     {
-        $assignment = $this->assignment($actor, $id);
+        $live = TeacherAssignment::currentFor($actor)->whereKey($assignment->getKey())
+            ->where('teacher_assignments.class_id', $assignment->class_id)
+            ->where('teacher_assignments.section_label', $assignment->section_label)
+            ->where('teacher_assignments.subject_id', $assignment->subject_id)
+            ->selectRaw('1');
 
-        return $this->entries()->where('e.class_id', $assignment->class_id)->where('e.section_label', $assignment->section_label)->select(['s.student_code as student_id', 's.full_name', 'e.roll_number', 'c.name as class', 'e.section_label as section']);
+        return $this->entries()->whereExists($live->toBase())->where('e.class_id', $assignment->class_id)->where('e.section_label', $assignment->section_label)->select(['s.student_code as student_id', 's.full_name', 'e.roll_number', 'c.name as class', 'e.section_label as section']);
     }
 }

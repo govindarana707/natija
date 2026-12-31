@@ -36,8 +36,7 @@ class TeacherClassesTest extends CombinedStaffLifecycleTestCase
     {
         $id = $this->student($code);
         $scope = $scope ?? $this->assignmentScope;
-        $roll = DB::table('roll_allocations')->insertGetId($this->rollRow($scope['section_label'], $id, 1, (string) $id));
-        DB::table('enrollments')->insert($this->enrollmentRow($scope['session_id'], $scope['class_id'], $scope['section_label'], $id, 1) + ['status' => 'Active', 'roll_allocation_id' => $roll]);
+        DB::table('enrollments')->insert($this->enrollmentRow($scope['session_id'], $scope['class_id'], $scope['section_label'], $id, 1) + ['status' => 'Active']);
         DB::table('students')->where('id', $id)->update(['photo_path' => 'private/hidden-photo']);
 
         return $id;
@@ -60,21 +59,15 @@ class TeacherClassesTest extends CombinedStaffLifecycleTestCase
         $this->get('/teacher/classes/999999/roster')->assertForbidden();
     }
 
-    public function test_optional_applicability_and_current_enrollment_only(): void
+    public function test_compulsory_scope_and_current_enrollment_only(): void
     {
         $one = $this->enrolled();
         $two = $this->enrolled('ST000002');
         $url = '/teacher/classes/'.$this->assignment.'/roster';
-        DB::table('subject_offerings')->where('id', $this->assignmentScope['subject_id'])->update(['requirement_kind' => 'Optional']);
-        $this->get($url)->assertOk()->assertSee('No currently eligible students');
-        $enrollment = DB::table('enrollments')->where('student_id', $one)->value('id');
-        $choice = DB::table('enrollment_subject_choices')->insertGetId(['enrollment_id' => $enrollment, 'class_id' => $this->assignmentScope['class_id'], 'subject_id' => $this->assignmentScope['subject_id'], 'selected_at' => now()->subDay(), 'selected_by' => 1]);
-        $this->get($url)->assertOk()->assertSee('ST000001')->assertDontSee('ST000002');
-        DB::table('enrollment_subject_choices')->where('id', $choice)->update(['ended_at' => now()->subSecond()]);
-        $this->get($url)->assertOk()->assertSee('No currently eligible students');
-        DB::table('subject_offerings')->where('id', $this->assignmentScope['subject_id'])->update(['requirement_kind' => 'Compulsory']);
+        $this->assertFalse(DB::getSchemaBuilder()->hasTable('enrollment_subject_choices'));
+        $this->get($url)->assertOk()->assertSee('ST000001')->assertSee('ST000002');
         DB::table('enrollments')->where('student_id', $one)->update(['status' => 'Withdrawn', 'ends_on' => now()->format('Y-m-d')]);
-        DB::table('enrollments')->where('student_id', $two)->update(['status' => 'Pending']);
+        DB::table('enrollments')->where('student_id', $two)->update(['status' => 'Completed', 'ends_on' => now()->toDateString()]);
         $this->get($url)->assertOk()->assertSee('No currently eligible students');
     }
 
@@ -97,10 +90,7 @@ class TeacherClassesTest extends CombinedStaffLifecycleTestCase
     public function test_sectioned_roster_paginates_without_exposing_old_enrollment(): void
     {
         $session = $this->assignmentScope['session_id'];
-        $section = DB::table('sections')->insertGetId(['name' => 'A', 'name_normalized' => 'a']);
-        $class = DB::table('classes')->insertGetId(['name' => 'Class 10', 'name_normalized' => 'class 10']);
-        $offering = DB::table('class_offerings')->insertGetId(['session_id' => $session, 'class_id' => $class, 'section_mode' => 'Sectioned']);
-        $cohort = DB::table('cohorts')->insertGetId(['class_id' => $offering, 'section_id' => $section]);
+        [$offering, $cohort] = $this->scope($session, 'Class 10', 'Sectioned');
         $subject = $this->subject($offering, 'SCI-10', 'Compulsory');
         $profile = DB::table('teacher_assignments')->where('id', $this->assignment)->value('teacher_user_id');
         $assignment = DB::table('teacher_assignments')->insertGetId(['teacher_user_id' => $profile, 'class_id' => $offering, 'section_label' => $cohort, 'subject_id' => $subject, 'starts_at' => now()->subDay(), 'status' => 'Active', 'reason' => 'Synthetic sectioned scope', 'assigned_by' => 1]);
@@ -111,7 +101,7 @@ class TeacherClassesTest extends CombinedStaffLifecycleTestCase
         $url = '/teacher/classes/'.$assignment.'/roster';
         $this->get($url)->assertOk()->assertSee('Class 10')->assertViewHas('rows', fn ($rows) => $rows->total() === 17 && $rows->count() === 15);
         $this->get($url.'?page=2')->assertOk()->assertViewHas('rows', fn ($rows) => $rows->count() === 2);
-        DB::table('enrollments')->where('student_id', 1)->update(['status' => 'Transferred', 'ends_on' => now()->format('Y-m-d')]);
+        DB::table('enrollments')->where('student_id', 1)->update(['status' => 'Completed', 'ends_on' => now()->format('Y-m-d')]);
         $this->get($url)->assertOk()->assertDontSee('ST000001')->assertViewHas('rows', fn ($rows) => $rows->total() === 16);
         $this->get('/teacher/classes/'.$this->assignment.'/roster')->assertOk()->assertSee('No currently eligible students');
     }

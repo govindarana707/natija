@@ -31,32 +31,27 @@ class TeacherAcademicScopeTest extends CombinedStaffLifecycleTestCase
 
     private function url(array $scope): string
     {
-        $scope['section_id'] = $scope['section_id'] ?? '';
-
         return '/teacher/academic-scope?'.http_build_query($scope);
     }
 
     public function test_teacher_reads_only_exact_assignment_fields_with_sectionless_scope(): void
     {
-        $this->getJson($this->url($this->assignmentScope))->assertOk()->assertJsonPath('sections', [])
-            ->assertJsonPath('classes.0.name', 'Class 9')->assertJsonCount(1, 'offerings')
-            ->assertJsonStructure(['classes' => [['id', 'name']], 'offerings' => [['id', 'session_id', 'class_id']], 'cohorts' => [['id', 'class_id', 'section_id']]])
-            ->assertJsonMissingPath('offerings.0.status')->assertJsonMissingPath('cohorts.0.status')->assertJsonMissingPath('classes.0.name_normalized');
+        $this->getJson($this->url($this->assignmentScope))->assertOk()->assertJsonMissingPath('sections')
+            ->assertJsonPath('classes.0.name', 'Class 9')->assertJsonCount(1, 'classes')
+            ->assertJsonStructure(['classes' => [['id', 'name', 'session_id', 'section_mode']], 'subjects' => [['id', 'code', 'name']]])
+            ->assertJsonMissingPath('classes.0.status')->assertJsonMissingPath('subjects.0.is_active')->assertJsonMissingPath('classes.0.name_normalized');
         $this->getJson('/teacher/academic-scope')->assertUnprocessable();
         $this->getJson($this->url($this->assignmentScope + ['teacher_user_id' => $this->teacher->id]))->assertUnprocessable();
         foreach (['session_id', 'class_id', 'section_label', 'subject_id'] as $key) {
             $this->getJson($this->url(array_replace($this->assignmentScope, [$key => 999])))->assertForbidden();
         }
         $this->getJson($this->url(array_replace($this->assignmentScope, ['section_id' => 0])))->assertUnprocessable();
-        $this->getJson($this->url(array_replace($this->assignmentScope, ['section_id' => 999])))->assertForbidden();
-        $section = DB::table('sections')->insertGetId(['name' => 'A', 'name_normalized' => 'a']);
-        $class = DB::table('classes')->insertGetId(['name' => 'Class 10', 'name_normalized' => 'class 10']);
-        $offering = DB::table('class_offerings')->insertGetId(['session_id' => $this->assignmentScope['session_id'], 'class_id' => $class, 'section_mode' => 'Sectioned']);
-        $cohort = DB::table('cohorts')->insertGetId(['class_id' => $offering, 'section_id' => $section]);
+        $this->getJson($this->url(array_replace($this->assignmentScope, ['section_label' => 'B'])))->assertForbidden();
+        [$offering, $cohort] = $this->scope($this->assignmentScope['session_id'], 'Class 10', 'Sectioned');
         $subject = $this->subject($offering, 'SCI-10');
         DB::table('teacher_assignments')->insert(['teacher_user_id' => DB::table('teacher_assignments')->where('id', $this->assignment)->value('teacher_user_id'), 'class_id' => $offering, 'section_label' => $cohort, 'subject_id' => $subject, 'starts_at' => now()->subDay(), 'status' => 'Active', 'reason' => 'Synthetic sectioned assignment', 'assigned_by' => DB::table('teacher_assignments')->where('id', $this->assignment)->value('assigned_by')]);
-        $scope = ['session_id' => $this->assignmentScope['session_id'], 'class_id' => $offering, 'section_label' => $cohort, 'subject_id' => $subject, 'section_id' => $section];
-        $this->getJson($this->url($scope))->assertOk()->assertJsonPath('sections.0.name', 'A')->assertJsonPath('classes.0.name', 'Class 10');
+        $scope = ['session_id' => $this->assignmentScope['session_id'], 'class_id' => $offering, 'section_label' => $cohort, 'subject_id' => $subject];
+        $this->getJson($this->url($scope))->assertOk()->assertJsonPath('classes.0.section_mode', 'Sectioned')->assertJsonPath('classes.0.name', 'Class 10');
         $this->getJson($this->url(array_replace($scope, ['section_label' => $this->assignmentScope['section_label']])))->assertForbidden();
     }
 

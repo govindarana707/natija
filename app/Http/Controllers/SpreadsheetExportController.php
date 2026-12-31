@@ -43,7 +43,8 @@ class SpreadsheetExportController extends Controller
             if ($kind === 'students') {
                 if ($actor->role === 'Teacher') {
                     $service = app(TeacherRoster::class);
-                    $rows = $service->roster($actor, (int) $data['assignment_id'])->orderBy('s.student_code')->offset((($data['page'] ?? 1) - 1) * 1000)->limit(1000)->get()->map(fn ($r) => [(string) $r->student_id, $r->full_name, $r->roll_number, $r->class, $r->section])->all();
+                    $assignment = $service->assignment($actor, (int) $data['assignment_id']);
+                    $rows = $service->query($actor, $assignment)->orderBy('s.student_code')->offset((($data['page'] ?? 1) - 1) * 1000)->limit(1000)->get()->map(fn ($r) => [(string) $r->student_id, $r->full_name, $r->roll_number, $r->class, $r->section])->all();
                     $headers = ['Student ID', 'Name', 'Roll', 'Class', 'Section'];
                 } else {
                     Gate::forUser($actor)->authorize('read-academic-records', [Student::class]);

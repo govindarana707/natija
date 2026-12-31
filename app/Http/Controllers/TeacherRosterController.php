@@ -44,7 +44,7 @@ class TeacherRosterController extends Controller
         $filters = $request->validate(['page' => ['sometimes', 'integer', 'min:1', 'max:1000000']]);
         abort_if(array_diff(array_keys($request->query()), array_keys($filters)) !== [], 422);
         $record = $service->assignment($request->user(), (int) $assignment);
-        $rows = $service->query($request->user(), $record)->orderByRaw('CAST(r.roll_number AS UNSIGNED)')->orderBy('s.student_code')->paginate(15);
+        $rows = $service->query($request->user(), $record)->orderByRaw('CAST(e.roll_number AS UNSIGNED)')->orderBy('s.student_code')->paginate(15);
         abort_if($rows->currentPage() > $rows->lastPage(), 404);
 
         return view('teacher.roster', compact('rows', 'preview'));

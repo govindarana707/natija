@@ -1,12 +1,8 @@
 <?php
 
 // Local-only, single-use fixture for the 2083 school session.
-use App\Http\Controllers\ExaminationController;
-use App\Http\Controllers\ExaminationWorkflowController;
 use App\Http\Controllers\TeacherAssignmentController;
 use App\Http\Requests\AcademicMasterRequest;
-use App\Http\Requests\ConfigureExamSubjectRequest;
-use App\Http\Requests\CreateExaminationRequest;
 use App\Http\Requests\CreateTeacherAssignmentRequest;
 use App\Http\Requests\RegisterStudentRequest;
 use App\Http\Requests\RegisterTeacherRequest;
@@ -18,20 +14,14 @@ use App\Models\User;
 use App\Services\Academic\AcademicStructureWrites;
 use App\Services\Academic\CreatePlannedSession;
 use App\Services\Academic\SessionLifecycle;
-use App\Services\Examinations\ConfigureExamination;
-use App\Services\Examinations\CreateExamination;
-use App\Services\Examinations\OperationalPreparationGate;
 use App\Services\Students\EnrollStudent;
 use App\Services\Students\RegisterStudent;
 use App\Services\Teachers\CreatePlannedAssignment;
 use App\Services\Teachers\RegisterTeacher;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Console\Kernel;
-use Illuminate\Foundation\Http\FormRequest;
-use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
-use Symfony\Component\Process\Process;
 
 if (PHP_SAPI !== 'cli' || ($argv[1] ?? null) !== '--apply') {
     exit("Usage: php scripts/provision-2083.php --apply\n");
@@ -41,66 +31,7 @@ require dirname(__DIR__).'/vendor/autoload.php';
 $app = require dirname(__DIR__).'/bootstrap/app.php';
 $app->make(Kernel::class)->bootstrap();
 
-function ensureSchoolFixture(bool $condition, string $message): void
-{
-    if (! $condition) {
-        throw new RuntimeException($message);
-    }
-}
-
-// Use the same route context, normalization, authorization and validation as the forms.
-function schoolInput(string $path, array $fields, ?string $form = null): array|Request
-{
-    $request = Request::create('/admin/'.$path, 'POST', $fields);
-    $route = app('router')->getRoutes()->match($request);
-    $request->setRouteResolver(fn () => $route);
-    $request->setUserResolver(fn () => Auth::user());
-    $request->setLaravelSession(app('session.store'));
-
-    if (! $form) {
-        return $request;
-    }
-
-    $input = FormRequest::createFrom($request, new $form);
-    $input->setContainer(app())->setRedirector(app('redirect'));
-    $input->validateResolved();
-
-    return $input->validated();
-}
-
-function saveTeacherLogins(string $path, array $logins): void
-{
-    // Export-Clixml protects PSCredential passwords with the current Windows user's DPAPI key.
-    $script = <<<'PS'
-$ErrorActionPreference = 'Stop'
-$records = [Console]::In.ReadToEnd() | ConvertFrom-Json
-$accounts = foreach ($record in $records) {
-    $secret = [Security.SecureString]::new()
-    foreach ($letter in $record.password.ToCharArray()) { $secret.AppendChar($letter) }
-    $secret.MakeReadOnly()
-    [pscredential]::new($record.username, $secret)
-}
-$accounts | Export-Clixml -LiteralPath $env:NATIJA_CREDENTIAL_PATH -NoClobber
-$check = @(Import-Clixml -LiteralPath $env:NATIJA_CREDENTIAL_PATH)
-if ($check.Count -ne 5) { throw 'Account count mismatch' }
-for ($i = 0; $i -lt 5; $i++) {
-    if ($check[$i].UserName -cne $records[$i].username -or $check[$i].GetNetworkCredential().Password -cne $records[$i].password) {
-        throw 'Credential check failed'
-    }
-}
-PS;
-    $process = new Process(['powershell.exe', '-NoProfile', '-NonInteractive', '-Command', $script], null, ['NATIJA_CREDENTIAL_PATH' => $path]);
-    $process->setInput(json_encode($logins, JSON_THROW_ON_ERROR));
-    ensureSchoolFixture($process->run() === 0, 'Private credential export failed.');
-}
-
-const STAFF_2083 = [
-    ['NEP', 'Nepali', 'sarita.nepali', 'Sarita Koirala', 'Female', '1987-03-18', 'M.Ed. Nepali'],
-    ['ENG', 'English', 'nabin.english', 'Nabin Rai', 'Male', '1993-09-26', 'B.Ed. English'],
-    ['MTH', 'Mathematics', 'anita.math', 'Anita Chaudhary', 'Female', '1991-07-04', 'M.Ed. Mathematics'],
-    ['SCI', 'Science', 'roshan.science', 'Roshan Gurung', 'Male', '1989-10-12', 'B.Sc., B.Ed.'],
-    ['SST', 'Social Studies', 'sushila.social', 'Sushila Shrestha', 'Female', '1985-05-22', 'M.A. Sociology, B.Ed.'],
-];
+require __DIR__.'/school-workflow-2083.php';
 
 // Given name, gender, guardian given name and shared surname. Contacts are deliberately non-dialable.
 const PUPILS_2083 = [
@@ -155,69 +86,6 @@ function addPupils(User $actor, int $sessionId, int $grade, int $classId): void
             'change_reason' => 'Initial admission for 2083 BS',
         ], StudentEnrollmentRequest::class));
     }
-}
-
-function scheduleTerminal(User $actor, int $sessionId, array $classes, array $subjects): Examination
-{
-    $exam = app(CreateExamination::class)->create($actor->id, $actor->auth_version, schoolInput('examinations', [
-        'session_id' => $sessionId, 'name' => 'First Terminal Examination', 'type_code' => 'Terminal',
-        'starts_on' => '2027-01-10', 'ends_on' => '2027-01-14', 'symbol_bs_year' => 2083, 'class_ids' => $classes,
-    ], CreateExaminationRequest::class));
-
-    $url = "examinations/$exam->id";
-    $cohorts = $exam->examClasses()->orderBy('class_id')->get();
-    $revision = fn () => ['expected_revision' => $exam->refresh()->revision];
-    foreach ($cohorts as $cohort) {
-        foreach ($subjects as $index => $subject) {
-            $input = schoolInput("$url/classes/$cohort->id/subjects", $revision() + [
-                'subject_id' => $subject, 'credit_hours' => ['4', '4', '5', '4', '3'][$index],
-                'mode' => 'Theory', 'theory_max' => '50', 'theory_pass' => '17.50',
-            ], ConfigureExamSubjectRequest::class);
-            app(ConfigureExamination::class)->subject($actor->id, $actor->auth_version, $exam->id, $cohort->id, null, $input);
-        }
-    }
-
-    app(OperationalPreparationGate::class)->check($exam->refresh());
-    $perform = function ($cohort, string $action, array $values) use ($url, $exam, $revision) {
-        $request = schoolInput("$url/classes/$cohort->id/$action", $revision() + $values);
-        app()->call([app(ExaminationWorkflowController::class), $action], [
-            'request' => $request, 'exam' => (string) $exam->id, 'class' => (string) $cohort->id,
-        ]);
-    };
-    $roster = fn ($cohort, $action) => $perform($cohort, 'roster', [
-        'action' => $action, 'roster_revision' => $cohort->refresh()->roster_revision,
-        'reason' => 'Reviewed compulsory coverage for 2083', 'confirmed' => 1,
-    ]);
-
-    // Scheduling and finalization validate the entire examination across classes.
-    foreach ($cohorts as $cohort) {
-        $roster($cohort, 'prepare');
-    }
-    foreach ($cohorts as $cohort) {
-        foreach ($cohort->examSubjects()->orderBy('subject_id')->get() as $i => $paper) {
-            $date = '2027-01-'.(10 + $i);
-            $perform($cohort, 'schedule', [
-                'schedule_revision' => $paper->schedule_revision ?? 0, 'exam_subject_id' => $paper->id,
-                'starts_at' => $date.'T10:00:00', 'ends_at' => $date.'T11:30:00',
-                'location' => 'Room '.(100 + array_search($cohort->class_id, $classes, true)),
-                'reason' => 'First terminal morning timetable', 'confirmed' => 1,
-            ]);
-        }
-
-    }
-    foreach ($cohorts as $cohort) {
-        $roster($cohort, 'finalize');
-        foreach ($cohort->participants()->where('roster_status', 'Included')->orderBy('id')->get() as $participant) {
-            $perform($cohort, 'symbols', ['mode' => 'Automatic', 'participant_id' => $participant->id, 'reason' => 'First terminal registration', 'confirmed' => 1]);
-        }
-    }
-
-    $request = schoolInput("$url/transition", $revision() + [
-        'target' => 'Scheduled', 'reason' => 'Timetable, participants and symbols confirmed', 'confirmed' => 1,
-    ]);
-    app()->call([app(ExaminationController::class), 'transition'], ['request' => $request, 'exam' => (string) $exam->id]);
-
-    return $exam->refresh();
 }
 
 function verifyCoverage(Examination $exam, array $classes): void
@@ -330,6 +198,6 @@ try {
     if (is_file($file)) {
         unlink($file);
     }
-    fwrite(STDERR,'Provisioning stopped: '.$failure::class.PHP_EOL);
+    fwrite(STDERR, 'Provisioning stopped: '.$failure::class.PHP_EOL);
     exit(1);
 }

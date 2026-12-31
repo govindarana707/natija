@@ -1,4 +1,5 @@
 <?php
+
 // DS07 clean development baseline: schema only; no operational records or credentials.
 return [
     'tables' => [

@@ -26,6 +26,6 @@ class SubjectController extends Controller
         $record = Subject::findOrFail($subject);
         Gate::authorize('update', $record);
 
-        return $this->index($request)->with('editingMaster',$record);
+        return $this->index($request)->with('editingMaster', $record);
     }
 }

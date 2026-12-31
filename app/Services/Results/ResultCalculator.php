@@ -130,6 +130,6 @@ class ResultCalculator
             $bands[] = array_intersect_key($band, array_flip(['lower_percent', 'upper_percent', 'upper_inclusive', 'grade_code', 'grade_point', 'is_ng']));
         }
 
-        return ['calculation_version' => self::VERSION, 'subjects' => $academic, 'policy' => array_intersect_key($policy,array_flip(['name', 'version', 'rounding_mode', 'display_places', 'policy_contract'])) + ['bands' => $bands]];
+        return ['calculation_version' => self::VERSION, 'subjects' => $academic, 'policy' => array_intersect_key($policy, array_flip(['name', 'version', 'rounding_mode', 'display_places', 'policy_contract'])) + ['bands' => $bands]];
     }
 }

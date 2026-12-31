@@ -55,6 +55,6 @@ class Ds07BulkTest extends MarksWorkflowTestCase
         $this->post($url, $form)->assertRedirect()->assertSessionHasNoErrors();
         $this->assertSame(37, Mark::where('status', 'Submitted')->count());
         $this->assertSame(1, DB::table('audit_events')->where('action', 'marks.submitted')->distinct()->count('correlation_id'));
-        $this->assertSame(148,Mark::where('status','Pending')->count());
+        $this->assertSame(148, Mark::where('status', 'Pending')->count());
     }
 }

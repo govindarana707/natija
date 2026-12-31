@@ -125,9 +125,9 @@ class ResultProcessingService
             $record = $records->get($id);
             $this->valid($record !== null, 'Missing student output.');
             $record->document();
-            foreach ($this->output($class,$source['students'][$id],$calculated,$school) as $field => $value) {
+            foreach ($this->output($class, $source['students'][$id], $calculated, $school) as $field => $value) {
                 if ($field !== 'document_snapshot') {
-                    $this->valid($value === $record->$field,'Sealed output differs from recalculation.');
+                    $this->valid($value === $record->$field, 'Sealed output differs from recalculation.');
                 }
             }
         }

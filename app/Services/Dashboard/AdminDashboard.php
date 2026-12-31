@@ -65,7 +65,7 @@ class AdminDashboard
                 $returned += (int) ($scope->returned > 0);
                 $draft += (int) ($scope->draft > 0);
             }
-            $published=$c->isPublished() && $c->verified_source_revision===$c->source_revision;
+            $published = $c->isPublished() && $c->verified_source_revision === $c->source_revision;
             $incomplete = ! $c->exam_subjects_count;
             $progress = $incomplete ? 'Subjects not configured' : (! $c->roster_confirmed_at ? 'Roster not finalized' : ($total === 0 ? 'No eligible marks' : null));
             $status = $blocked ? 'Recovery approval required' : ($c->published_at ? $c->result_state : $exam->status);
@@ -104,7 +104,7 @@ class AdminDashboard
                 $url = route('admin.results', ['exam_id' => $exam->id, 'exam_class_id' => $c->id]);
                 if (! $c->hasOutput()) {
                     $add('Review verified marks for result processing', $url);
-                } elseif (in_array($c->result_state,['Processed','Verified'],true)) {
+                } elseif (in_array($c->result_state, ['Processed', 'Verified'], true)) {
                     if (! $c->verified_at) {
                         $add('Review results awaiting verification', $url);
                     } elseif ($c->verified_source_revision === $c->source_revision) {

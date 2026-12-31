@@ -1,6 +1,6 @@
 # B01.2 — Final Approved Database Schema and Relationship Design
 
-**Status:** finalized design baseline; current implementation evidence is recorded below.
+**Status:** Historical B01.2 baseline. The [DS10 dictionary and relationships](DS10-DATABASE-DICTIONARY.md) describe the implemented schema.
 **Authority:** owner approval of D01–D10 and A01–A11 plus the latest finalization clarifications.
 **Source baseline:** `ba73f68`; frontend tag `v0.1.0-frontend` stays unchanged.
 Physical constraints/transactions are elaborated in the separately committed B01.3 document

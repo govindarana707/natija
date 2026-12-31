@@ -1,0 +1,53 @@
+flowchart LR
+    A[Administrator]
+    T[Teacher]
+    P[Public visitor]
+    Auth([Authenticate and enforce role, credential version and active scope])
+    Setup([Register and enroll])
+    Exam([Configure exam, confirm roster and allocate symbols])
+    Entry([Authorize, validate, submit and review marks])
+    Calc([Compute, Merge Sort, verify and publish])
+    Lookup([Throttle, normalize and match keyed digest])
+    Read([Recheck grant and publication, render sealed result])
+    Audit[(audit_events)]
+    Accounts[(users)]
+    School[(school_profile)]
+    Academic[(academic_sessions, classes, subjects)]
+    People[(students, enrollments)]
+    Assign[(teacher_assignments)]
+    Schedule[(examinations, exam_subjects)]
+    Cohort[(exam_classes)]
+    Roster[(exam_participants)]
+    Scores[(marks)]
+    Output[(student_results)]
+    Session[(sessions)]
+    Locks[(cache, cache_locks)]
+    Temp[(Private temporary XLSX)]
+    A & T -->|credentials| Auth
+    Accounts & Session & Locks -->|identity, version, throttle| Auth
+    Auth -->|rotated staff session| Session
+    Auth -->|Admin| Setup & Exam & Calc
+    Auth -->|Admin or assigned teacher| Entry
+    Setup -->|staff and scope| Accounts & Academic & People & Assign
+    Setup & Exam <-->|locked counters| School
+    Academic & People -->|active class and students| Exam
+    Exam -->|components, timetable and eligibility| Schedule & Roster & Cohort
+    Assign & Schedule & Roster & Cohort -->|live authorization and limits| Entry
+    T & A -->|draft or workbook| Entry
+    Entry <-->|private upload| Temp
+    Entry <-->|preview and confirmation| Session
+    Entry <-->|versioned components| Scores
+    Entry -->|source change| Cohort
+    Scores & Roster & Schedule -->|verified input| Calc
+    Calc <-->|generation, review and publication| Cohort
+    Calc -->|sealed documents, ranks and index| Output
+    Setup & Exam & Entry & Calc -->|attribution and evidence| Audit
+    P -->|exam code, symbol and DOB| Lookup
+    Locks & School -->|rate and pause checks| Lookup
+    Schedule & People & Roster & Output & Cohort -->|candidate and current identity| Lookup
+    Lookup -->|single expiring grant| Session
+    Session & Output & Cohort & Roster & People & School -->|current authority and evidence| Read
+    P -->|session request| Read
+    Read -->|HTML or private PDF| P
+    Entry & Calc -->|authorized workbook or report| A
+    Entry -->|scoped workbook| T

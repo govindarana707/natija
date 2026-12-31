@@ -23,7 +23,8 @@ class ResultPublicationTest extends PublishedResultTestCase
         $publication = $class->fresh();
         $this->assertSame('Published', $publication->fresh()->result_state);
         $this->get('/admin/marks-entry?exam_id='.$class->exam_id)
-            ->assertOk()->assertSee('Marks overview')->assertSee('Published')
+            ->assertOk()->assertSee('Marks overview')->assertSee('Published')->assertSee('id="marks-section"', false)
+            ->assertSee('<th scope="col">Section</th>', false)
             ->assertViewHas('overview', fn ($page) => $page->pluck('section_label')->unique()->values()->all() === ['A', 'B']
                 && $page->every(fn ($row) => $row->student_count === 2 && (int) $row->entered_count === 2 && (int) $row->verified_count === 2));
         $this->get('/admin/marks-entry?exam_subject_id='.$this->f['examSubject'].'&section_label=A')

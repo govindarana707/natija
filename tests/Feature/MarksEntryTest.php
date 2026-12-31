@@ -12,13 +12,16 @@ class MarksEntryTest extends MarksWorkflowTestCase
 {
     public function test_real_roster_zero_missing_absence_and_noop_revision_behavior(): void
     {
-        $this->get('/admin/marks-entry')->assertOk()->assertSee('Select examination')
-            ->assertSee('Marks overview')->assertSee('Sectionless')->assertSee('0 / 1 verified')
+        $this->get('/admin/marks-entry')->assertOk()->assertSee('Examination')
+            ->assertSee('Marks overview')->assertSee('View Marks')->assertSee('0 / 1 verified')
+            ->assertDontSee('id="marks-section"', false)->assertDontSee('<th scope="col">Section</th>', false)
             ->assertViewHas('overview', fn ($page) => $page->total() === 1
                 && $page->first()->student_count === 1 && (int) $page->first()->entered_count === 0);
         $this->get('/admin/marks-entry?exam_subject_id='.$this->f['examSubject'])
             ->assertOk()->assertSee('Synthetic Student')->assertSee('Save Draft')
-            ->assertSee('id="marks-section"', false)->assertViewHas('sectionLabel', '');
+            ->assertSee('modal-dialog-scrollable')->assertSee('data-open-roster', false)
+            ->assertDontSee('id="marks-section"', false)->assertDontSee('<th>Section</th>', false)
+            ->assertViewHas('sectionLabel', '');
         $this->get($this->selectedMarksUrl())->assertOk()->assertSee('Synthetic Student')->assertSee('Save Draft')->assertDontSee('2010-01-01')->assertDontSee('Synthetic Guardian');
         $this->post($this->marksUrl(), $this->draft())->assertRedirect();
         $entry = Mark::sole();
@@ -38,6 +41,24 @@ class MarksEntryTest extends MarksWorkflowTestCase
         $this->get('/admin/marks-entry?exam_id='.$this->f['exam'].'&class_id='.$this->f['offering'])
             ->assertOk()->assertViewHas('overview', fn ($page) => (int) $page->first()->entered_count === 1
                 && (int) $page->first()->verified_count === 0);
+    }
+
+    public function test_overview_filters_and_authorized_modal_share_the_live_scope(): void
+    {
+        $filter = ['exam_id' => $this->f['exam'], 'class_id' => $this->f['offering'], 'subject_id' => $this->f['subject']];
+        $this->get(route('admin.marks-entry', $filter))->assertOk()
+            ->assertViewHas('overview', fn ($page) => $page->total() === 1 && $page->perPage() === 10)
+            ->assertDontSee('Synthetic Student');
+        $this->get(route('admin.marks-entry', array_replace($filter, ['subject_id' => 999999])))
+            ->assertOk()->assertViewHas('overview', fn ($page) => $page->isEmpty());
+
+        $headers = ['X-Requested-With' => 'XMLHttpRequest'];
+        $this->get($this->selectedMarksUrl(), $headers)->assertOk()->assertViewIs('admin.partials.marks-roster')
+            ->assertSee('Synthetic Student')->assertSee('Save Draft')->assertSee('Export Marks (XLSX)')
+            ->assertSee('Upload and Validate')->assertDontSee('data-marks-overview', false);
+        $this->get($this->selectedMarksUrl().'&class_id=999999', $headers)->assertForbidden();
+        $this->get('/admin/marks-entry?exam_subject_id='.$this->f['examSubject'].'&section_label=Other', $headers)
+            ->assertForbidden();
     }
 
     public function test_precision_scope_and_component_tampering_are_rejected(): void

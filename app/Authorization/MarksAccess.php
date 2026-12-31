@@ -76,7 +76,7 @@ class MarksAccess
             ->when($filters['exam_id'] ?? null, fn ($q, $id) => $q->where('e.id', $id))
             ->when($filters['class_id'] ?? null, fn ($q, $id) => $q->where('ec.class_id', $id))
             ->when(filled($filters['section_label'] ?? null), fn ($q) => $q->where('ps.section_label', $filters['section_label']))
-            ->when($filters['exam_subject_id'] ?? null, fn ($q, $id) => $q->where('es.id', $id))
+            ->when($filters['subject_id'] ?? null, fn ($q, $id) => $q->where('es.subject_id', $id))
             ->select($fields)
             ->selectRaw("COUNT(*) AS student_count,
                 SUM(CASE WHEN (es.theory_max IS NULL OR ps.theory_mark IS NOT NULL OR ps.theory_absent = 1)

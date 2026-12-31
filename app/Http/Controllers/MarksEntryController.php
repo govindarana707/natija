@@ -12,6 +12,7 @@ use App\Models\SchoolProfile;
 use App\Services\Marks\MarksEntryService;
 use App\Support\SectionLabel;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 
 class MarksEntryController extends Controller
@@ -28,18 +29,28 @@ class MarksEntryController extends Controller
         if ($request->exists('section_label')) {
             $request->merge(['section_label' => SectionLabel::normalize($request->input('section_label'))]);
         }
-        $filters = $request->validate(['exam_id' => ['nullable', 'integer', 'min:1'], 'class_id' => ['nullable', 'integer', 'min:1'], 'section_label' => ['nullable', 'string', 'max:40'], 'exam_subject_id' => ['nullable', 'integer', 'min:1'], 'page' => ['sometimes', 'integer', 'min:1', 'max:1000000']]);
+        $filters = $request->validate(['exam_id' => ['nullable', 'integer', 'min:1'], 'class_id' => ['nullable', 'integer', 'min:1'], 'section_label' => ['nullable', 'string', 'max:40'], 'exam_subject_id' => ['nullable', 'integer', 'min:1'], 'subject_id' => ['nullable', 'integer', 'min:1'], 'page' => ['sometimes', 'integer', 'min:1', 'max:1000000'], 'overview_page' => ['sometimes', 'integer', 'min:1', 'max:1000000']]);
         $actor = $request->user();
         $teacher = $actor->role === 'Teacher';
         $base = MarksAccess::subjects($actor);
-        $examOptions = Examination::whereIn('id', (clone $base)->join('exam_classes as ec', 'ec.id', '=', 'exam_subjects.exam_class_id')->select('ec.exam_id'))->orderByDesc('starts_on')->limit(100)->get(['id', 'name', 'code']);
+        $examOptions = Examination::whereIn('id', (clone $base)->join('exam_classes as ec', 'ec.id', '=', 'exam_subjects.exam_class_id')->select('ec.exam_id'))->orderByDesc($teacher ? 'starts_on' : 'id')->limit(100)->get(['id', 'name', 'code']);
+        $subject = null;
+        if ($filters['exam_subject_id'] ?? null) {
+            $subject = (clone $base)->with(['examClass.examination', 'schoolClass'])->find($filters['exam_subject_id']);
+            abort_unless($subject, 403);
+        }
+        if (! $teacher) {
+            // A newer examination can have earlier dates than one already scheduled.
+            $filters['exam_id'] ??= $subject?->examClass->exam_id ?? $examOptions->first()?->id;
+        }
         $options = (clone $base)->when($filters['exam_id'] ?? null, fn ($q, $id) => $q->whereHas('examClass', fn ($q) => $q->where('exam_id', $id)));
         $offeringOptions = SchoolClass::whereIn('id', (clone $options)->select('exam_subjects.class_id'))->with('session:id,label')->orderByDesc('session_id')->orderBy('display_order')->limit(500)->get();
         if ($filters['class_id'] ?? null) {
             $options->where('exam_subjects.class_id', $filters['class_id']);
         }
-        $subjectOptions = (clone $options)->with(['examClass.examination:id,code,name', 'schoolClass:id,name,section_mode'])->orderBy('code_snapshot')->limit(500)->get();
-        $subject = null;
+        $subjectOptions = (clone $options)
+            ->when($teacher, fn ($query) => $query->with(['examClass.examination:id,code,name', 'schoolClass:id,name,section_mode']))
+            ->orderBy('code_snapshot')->limit(500)->get();
         $states = collect();
         $rows = null;
         $scope = null;
@@ -48,9 +59,7 @@ class MarksEntryController extends Controller
         $editable = false;
         $reviewable = false;
         $sectionOptions = collect();
-        if ($filters['exam_subject_id'] ?? null) {
-            $subject = MarksAccess::subjects($actor)->find($filters['exam_subject_id']);
-            abort_unless($subject, 403);
+        if ($subject) {
             $sectionOptions = MarksAccess::sections($actor, $subject)->orderBy('access_ps.section_label')->pluck('access_ps.section_label');
         }
         $sectionLabel = SectionLabel::normalize($filters['section_label'] ?? '');
@@ -79,13 +88,34 @@ class MarksEntryController extends Controller
             $editable = $open && (clone $query)->whereIn('ps.status', ['Pending', 'Draft', 'Returned'])->when($exam->status === 'Processing', fn ($q) => $q->whereNotNull('ps.correction_authorized_by'))->exists();
         }
 
+        $roster = compact('teacher', 'sectionLabel', 'subject', 'states', 'rows', 'scope', 'total', 'complete', 'editable', 'reviewable');
+        if (! $teacher && $scope && $request->ajax()) {
+            return view('admin.partials.marks-roster', $roster);
+        }
+
         $overview = null;
-        if (! $teacher && ! $scope) {
-            $overview = MarksAccess::overview($actor, $filters)->paginate(50)->appends($filters);
+        $showSections = false;
+        if (! $teacher) {
+            // A subject filter spans classes. A roster link identifies a specific exam subject.
+            $list = array_intersect_key($filters, array_flip(['exam_id', 'class_id', 'subject_id', 'section_label']));
+            if ($subject) {
+                $list['class_id'] = $subject->class_id;
+                $list['subject_id'] = $subject->subject_id;
+                $filters = array_replace($filters, $list);
+            }
+            $showSections = $offeringOptions->when($list['class_id'] ?? null, fn ($classes, $id) => $classes->where('id', $id))
+                ->contains('section_mode', 'Sectioned');
+            if ($showSections) {
+                $sectionOptions = DB::table('marks')->whereIn('exam_subject_id', (clone $options)->select('exam_subjects.id'))
+                    ->where('section_label', '!=', '')->distinct()->orderBy('section_label')->pluck('section_label');
+            } else {
+                unset($list['section_label'], $filters['section_label']);
+            }
+            $overview = MarksAccess::overview($actor, $list)->paginate(10, ['*'], 'overview_page')->appends($list);
             abort_if($overview->currentPage() > $overview->lastPage(), 404);
         }
 
-        return view($teacher ? 'teacher.marks-entry' : 'admin.marks-entry', compact('filters', 'teacher', 'examOptions', 'offeringOptions', 'subjectOptions', 'sectionOptions', 'sectionLabel', 'subject', 'states', 'rows', 'scope', 'total', 'complete', 'editable', 'reviewable', 'overview') + ['preview' => ['school' => SchoolProfile::find(1)?->name ?? 'NATIJA', 'year' => AcademicSession::where('status', 'Active')->value('label') ?? 'Not set']]);
+        return view($teacher ? 'teacher.marks-entry' : 'admin.marks-entry', $roster + compact('filters', 'examOptions', 'offeringOptions', 'subjectOptions', 'sectionOptions', 'overview', 'showSections') + ['preview' => ['school' => SchoolProfile::find(1)?->name ?? 'NATIJA', 'year' => AcademicSession::where('status', 'Active')->value('label') ?? 'Not set']]);
     }
 
     public function save(SaveMarksRequest $request, MarksEntryService $service)

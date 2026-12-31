@@ -7,3 +7,20 @@
 .marks-page [aria-invalid="true"] { border-color: #b42318; }
 .marks-page .form-check-input:checked { background-color: var(--natija-primary); border-color: var(--natija-primary); }
 .marks-transfer-dialog { width: min(900px, calc(100% - 32px)); max-height: calc(100dvh - 32px); overflow: auto; color: var(--natija-text); }
+
+.marks-page [data-marks-overview] { align-items: end; gap: 8px; }
+.marks-page [data-marks-overview] .filter-search { min-width: 0; max-width: 320px; flex: 2 1 210px; }
+.marks-page [data-marks-overview] .filter-status { min-width: 0; flex: 1 1 120px; }
+.marks-page [data-marks-overview] .form-select { text-overflow: ellipsis; }
+.marks-page .marks-overview-table table { min-width: 760px; }
+.marks-page .marks-overview-table td:last-child { min-width: auto; width: 1%; }
+.marks-page .marks-overview-table th, .marks-page .marks-overview-table td { padding: 6px 8px; }
+#marks-roster .modal-body { overflow-y: auto; }
+#marks-roster .table-responsive { max-width: 100%; }
+#marks-roster .table { min-width: 660px; }
+#marks-roster th { white-space: nowrap; }
+#marks-roster .dashboard-panel { margin-bottom: 0; }
+@media (max-width: 575.98px) {
+    .marks-page [data-marks-overview] .filter-search { flex-basis: 100%; max-width: none; }
+    #marks-roster .modal-body { padding: 10px; }
+}

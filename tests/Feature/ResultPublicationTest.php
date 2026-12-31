@@ -22,6 +22,13 @@ class ResultPublicationTest extends PublishedResultTestCase
         $this->post('/admin/results/publication', $payload)->assertRedirect();
         $publication = $class->fresh();
         $this->assertSame('Published', $publication->fresh()->result_state);
+        $this->get('/admin/marks-entry?exam_id='.$class->exam_id)
+            ->assertOk()->assertSee('Marks overview')->assertSee('Published')
+            ->assertViewHas('overview', fn ($page) => $page->pluck('section_label')->unique()->values()->all() === ['A', 'B']
+                && $page->every(fn ($row) => $row->student_count === 2 && (int) $row->entered_count === 2 && (int) $row->verified_count === 2));
+        $this->get('/admin/marks-entry?exam_subject_id='.$this->f['examSubject'].'&section_label=A')
+            ->assertOk()->assertSee('Read-only:')->assertSee('Verified')->assertSee('Student marks')
+            ->assertDontSee('Save Draft')->assertDontSee('Upload and Validate')->assertDontSee('Authorize Correction');
         $this->assertSame(4, DB::table('student_results')->whereNotNull('lookup_digest')->count());
         $audit = DB::table('audit_events')->where('action', 'results.published')->sole();
         $evidence = json_decode($audit->after_data, true)['manual_backup_attestation'];

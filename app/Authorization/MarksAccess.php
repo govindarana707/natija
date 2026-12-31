@@ -11,6 +11,7 @@ use App\Support\SectionLabel;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Query\Builder as Query;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 
 class MarksAccess
 {
@@ -49,9 +50,49 @@ class MarksAccess
         return $subject->exists && SectionLabel::normalize($sectionLabel) === $sectionLabel && self::sections($actor, $subject)->where('access_ps.section_label', $sectionLabel)->exists();
     }
 
+    private static function confirmedRoster(): Query
+    {
+        return DB::table('marks as ps')
+            ->join('exam_participants as p', 'p.id', '=', 'ps.participant_id')
+            ->join('exam_classes as ec', 'ec.id', '=', 'ps.exam_class_id')
+            ->where('p.roster_status', 'Included')->whereNotNull('ec.roster_confirmed_at');
+    }
+
+    public static function overview(User $actor, array $filters): Query
+    {
+        Gate::forUser($actor)->authorize('review', Mark::class);
+
+        $fields = [
+            'e.id as exam_id', 'e.code', 'e.name as exam_name', 'e.starts_on', 'e.status as exam_status',
+            'c.id as class_id', 'c.name as class_name', 'c.display_order', 'ps.section_label',
+            'es.id as exam_subject_id', 'es.name_snapshot', 'es.code_snapshot', 'ec.published_at',
+        ];
+
+        return self::confirmedRoster()
+            ->join('exam_subjects as es', 'es.id', '=', 'ps.exam_subject_id')
+            ->join('examinations as e', 'e.id', '=', 'ec.exam_id')
+            ->join('classes as c', 'c.id', '=', 'ec.class_id')
+            ->whereIn('es.id', self::subjects($actor)->select('exam_subjects.id'))
+            ->when($filters['exam_id'] ?? null, fn ($q, $id) => $q->where('e.id', $id))
+            ->when($filters['class_id'] ?? null, fn ($q, $id) => $q->where('ec.class_id', $id))
+            ->when(filled($filters['section_label'] ?? null), fn ($q) => $q->where('ps.section_label', $filters['section_label']))
+            ->when($filters['exam_subject_id'] ?? null, fn ($q, $id) => $q->where('es.id', $id))
+            ->select($fields)
+            ->selectRaw("COUNT(*) AS student_count,
+                SUM(CASE WHEN (es.theory_max IS NULL OR ps.theory_mark IS NOT NULL OR ps.theory_absent = 1)
+                    AND (es.practical_max IS NULL OR ps.practical_mark IS NOT NULL OR ps.practical_absent = 1)
+                    THEN 1 ELSE 0 END) AS entered_count,
+                SUM(ps.status = 'Verified') AS verified_count,
+                SUM(ps.status = 'Submitted') AS submitted_count,
+                SUM(ps.status = 'Returned') AS returned_count")
+            ->groupBy('e.id', 'ec.id', 'es.id', 'ps.section_label')
+            ->orderByDesc('e.starts_on')->orderByDesc('e.id')->orderBy('c.display_order')->orderBy('c.id')
+            ->orderBy('ps.section_label')->orderBy('es.code_snapshot')->orderBy('es.id');
+    }
+
     public static function roster(User $actor, ExamSubject $subject, string $sectionLabel): Query
     {
-        $query = DB::table('marks as ps')->join('exam_participants as p', 'p.id', '=', 'ps.participant_id')->join('exam_classes as ec', 'ec.id', '=', 'ps.exam_class_id')->where('ps.exam_subject_id', $subject->id)->where('ps.section_label', $sectionLabel)->where('p.roster_status', 'Included')->whereNotNull('ec.roster_confirmed_at');
+        $query = self::confirmedRoster()->where('ps.exam_subject_id', $subject->id)->where('ps.section_label', $sectionLabel);
         if (! self::allowed($actor, $subject, $sectionLabel)) {
             $query->whereRaw('1=0');
         }

@@ -12,7 +12,13 @@ class MarksEntryTest extends MarksWorkflowTestCase
 {
     public function test_real_roster_zero_missing_absence_and_noop_revision_behavior(): void
     {
-        $this->get('/admin/marks-entry')->assertOk()->assertSee('Select examination');
+        $this->get('/admin/marks-entry')->assertOk()->assertSee('Select examination')
+            ->assertSee('Marks overview')->assertSee('Sectionless')->assertSee('0 / 1 verified')
+            ->assertViewHas('overview', fn ($page) => $page->total() === 1
+                && $page->first()->student_count === 1 && (int) $page->first()->entered_count === 0);
+        $this->get('/admin/marks-entry?exam_subject_id='.$this->f['examSubject'])
+            ->assertOk()->assertSee('Synthetic Student')->assertSee('Save Draft')
+            ->assertSee('id="marks-section"', false)->assertViewHas('sectionLabel', '');
         $this->get($this->selectedMarksUrl())->assertOk()->assertSee('Synthetic Student')->assertSee('Save Draft')->assertDontSee('2010-01-01')->assertDontSee('Synthetic Guardian');
         $this->post($this->marksUrl(), $this->draft())->assertRedirect();
         $entry = Mark::sole();
@@ -29,6 +35,9 @@ class MarksEntryTest extends MarksWorkflowTestCase
         $this->assertTrue($entry->fresh()->theory_absent);
         $this->assertNull($entry->fresh()->theory_mark);
         $this->get($this->selectedMarksUrl())->assertOk()->assertSee('1 / 1 complete');
+        $this->get('/admin/marks-entry?exam_id='.$this->f['exam'].'&class_id='.$this->f['offering'])
+            ->assertOk()->assertViewHas('overview', fn ($page) => (int) $page->first()->entered_count === 1
+                && (int) $page->first()->verified_count === 0);
     }
 
     public function test_precision_scope_and_component_tampering_are_rejected(): void

@@ -38,7 +38,7 @@ class MarksEntryController extends Controller
         if ($filters['class_id'] ?? null) {
             $options->where('exam_subjects.class_id', $filters['class_id']);
         }
-        $subjectOptions = (clone $options)->with('examClass.examination:id,code,name')->orderBy('code_snapshot')->limit(500)->get();
+        $subjectOptions = (clone $options)->with(['examClass.examination:id,code,name', 'schoolClass:id,name,section_mode'])->orderBy('code_snapshot')->limit(500)->get();
         $subject = null;
         $states = collect();
         $rows = null;
@@ -79,7 +79,13 @@ class MarksEntryController extends Controller
             $editable = $open && (clone $query)->whereIn('ps.status', ['Pending', 'Draft', 'Returned'])->when($exam->status === 'Processing', fn ($q) => $q->whereNotNull('ps.correction_authorized_by'))->exists();
         }
 
-        return view($teacher ? 'teacher.marks-entry' : 'admin.marks-entry', compact('filters', 'teacher', 'examOptions', 'offeringOptions', 'subjectOptions', 'sectionOptions', 'sectionLabel', 'subject', 'states', 'rows', 'scope', 'total', 'complete', 'editable', 'reviewable') + ['preview' => ['school' => SchoolProfile::find(1)?->name ?? 'NATIJA', 'year' => AcademicSession::where('status', 'Active')->value('label') ?? 'Not set']]);
+        $overview = null;
+        if (! $teacher && ! $scope) {
+            $overview = MarksAccess::overview($actor, $filters)->paginate(50)->appends($filters);
+            abort_if($overview->currentPage() > $overview->lastPage(), 404);
+        }
+
+        return view($teacher ? 'teacher.marks-entry' : 'admin.marks-entry', compact('filters', 'teacher', 'examOptions', 'offeringOptions', 'subjectOptions', 'sectionOptions', 'sectionLabel', 'subject', 'states', 'rows', 'scope', 'total', 'complete', 'editable', 'reviewable', 'overview') + ['preview' => ['school' => SchoolProfile::find(1)?->name ?? 'NATIJA', 'year' => AcademicSession::where('status', 'Active')->value('label') ?? 'Not set']]);
     }
 
     public function save(SaveMarksRequest $request, MarksEntryService $service)

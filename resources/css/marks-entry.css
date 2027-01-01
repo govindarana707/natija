@@ -15,12 +15,46 @@
 .marks-page .marks-overview-table table { min-width: 760px; }
 .marks-page .marks-overview-table td:last-child { min-width: auto; width: 1%; }
 .marks-page .marks-overview-table th, .marks-page .marks-overview-table td { padding: 6px 8px; }
-#marks-roster .modal-body { overflow-y: auto; }
-#marks-roster .table-responsive { max-width: 100%; }
-#marks-roster .table { min-width: 660px; }
-#marks-roster th { white-space: nowrap; }
-#marks-roster .dashboard-panel { margin-bottom: 0; }
+/* Bootstrap keeps the header and actions outside the scrollable roster. */
+#marks-roster .modal-content { border-color: var(--natija-border); }
+#marks-roster .modal-header, #marks-roster .modal-footer {
+    flex-shrink: 0;
+    padding: 10px 16px;
+    background: var(--natija-surface);
+    border-color: var(--natija-border);
+}
+#marks-roster .modal-header .flex-grow-1 { min-width: 0; }
+#marks-roster .modal-body { overflow-y: auto; padding: 0 16px 12px; }
+#marks-roster .modal-body:has(.alert) { padding-top: 10px; }
+#marks-roster .modal-footer > * { margin: 0; }
+#marks-roster .modal-footer a { margin-right: auto; }
+#marks-roster .modal-footer .btn { min-height: 32px; padding-inline: 14px; }
+#marks-roster .roster-progress {
+    display: block;
+    height: 6px;
+    border: 0;
+    border-radius: var(--natija-radius);
+    background-color: var(--natija-border);
+    overflow: hidden;
+    appearance: none;
+    accent-color: var(--natija-primary);
+}
+#marks-roster .roster-progress::-webkit-progress-bar { background: var(--natija-border); }
+#marks-roster .roster-progress::-webkit-progress-value { background: var(--natija-primary); }
+#marks-roster .roster-progress::-moz-progress-bar { background: var(--natija-primary); }
+#marks-roster .roster-table { font-size: .875rem; --bs-table-color: var(--natija-text); }
+#marks-roster .roster-table :is(th, td) { padding: 5px 8px; border-color: var(--natija-border); }
+#marks-roster .roster-table thead th { white-space: nowrap; color: var(--natija-muted); background: var(--bs-tertiary-bg); }
+#marks-roster .roster-student { min-width: 9rem; font-weight: 600; }
+#marks-roster .roster-score { min-width: auto; font-variant-numeric: tabular-nums; white-space: nowrap; }
+#marks-roster .roster-score input[type=number] { width: 6rem; }
+#marks-roster .roster-review { max-width: 21rem; }
+#marks-roster .roster-review summary { color: var(--natija-primary); white-space: nowrap; }
+#marks-roster .roster-review[open] { min-width: 12rem; }
+#marks-roster .roster-review[open] div { white-space: pre-wrap; overflow-wrap: anywhere; }
 @media (max-width: 575.98px) {
     .marks-page [data-marks-overview] .filter-search { flex-basis: 100%; max-width: none; }
-    #marks-roster .modal-body { padding: 10px; }
+    #marks-roster .modal-body, #marks-roster .modal-header, #marks-roster .modal-footer { padding-inline: 10px; }
+    #marks-roster .modal-footer .btn { padding-inline: 8px; }
+    #marks-roster .roster-table :is(th, td) { padding-inline: 5px; }
 }

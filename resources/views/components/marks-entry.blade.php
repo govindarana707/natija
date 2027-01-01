@@ -47,29 +47,21 @@ $teacher = $teacher ?? false;
 </div>
 <button class="btn btn-sm btn-primary">Load Scope</button><a class="btn btn-sm btn-outline-secondary" href="{{ route($teacher?'teacher.marks-entry':'admin.marks-entry') }}">Reset</a></form>
     @if ($scope)
-        @include('components.marks-roster')
+        <x-admin.panel title="Student marks" heading-id="marks-heading">
+            <x-slot:count>{{ $complete }} / {{ $total }} complete</x-slot:count>
+            @include('components.marks-roster')
+        </x-admin.panel>
     @else
         <p class="small text-secondary mt-3">Select an examination subject and cohort to load the authorized roster.</p>
     @endif
 @else
     @include('admin.partials.marks-overview')
-    <div class="modal fade" id="marks-roster" tabindex="-1" aria-hidden="true" aria-labelledby="marks-roster-title"
+    <div class="modal fade" id="marks-roster" tabindex="-1" aria-hidden="true" aria-labelledby="marks-roster-title" aria-describedby="marks-roster-context"
         data-overview-url="{{ $overview->url($overview->currentPage()) }}" @if($scope) data-open-roster @endif>
         <div class="modal-dialog modal-xl modal-dialog-scrollable modal-dialog-centered modal-fullscreen-md-down">
-            <div class="modal-content">
-                <div class="modal-header">
-                    <h2 class="modal-title fs-5" id="marks-roster-title">Student marks</h2>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close marks"></button>
-                </div>
-                <div class="modal-body">
-                    @if ($scope)
-                        @include('admin.partials.marks-roster')
-                    @endif
-                </div>
-                <div class="modal-footer py-2">
-                    <button type="button" data-bs-dismiss="modal" class="btn btn-sm btn-outline-secondary">Close</button>
-                </div>
-            </div>
+            @if ($scope)
+                @include('admin.partials.marks-roster')
+            @endif
         </div>
     </div>
 @endif

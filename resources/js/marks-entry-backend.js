@@ -79,7 +79,7 @@ if (!dialog) {
     bindMarks(document);
 } else {
     const modal = Modal.getOrCreateInstance(dialog);
-    const body = dialog.querySelector('.modal-body');
+    const pane = dialog.querySelector('.modal-dialog');
     const initial = dialog.hasAttribute('data-open-roster');
     const listUrl = initial ? dialog.dataset.overviewUrl : location.href;
     let pending;
@@ -105,9 +105,8 @@ if (!dialog) {
 
             const paging = dialog.contains(link);
             if (!paging) opener = link;
-            body.replaceChildren(roster);
-            body.scrollTop = 0;
-            bindMarks(body);
+            pane.replaceChildren(roster);
+            bindMarks(pane);
             // A validation redirect must reopen the same authorized scope.
             history.replaceState(history.state, '', link.href);
             if (paging) {
@@ -133,12 +132,12 @@ if (!dialog) {
     dialog.addEventListener('hide.bs.modal', () => pending?.abort());
     dialog.addEventListener('hidden.bs.modal', () => {
         history.replaceState(history.state, '', listUrl);
-        body.replaceChildren();
+        pane.replaceChildren();
         (opener ?? overview.querySelector('button')).focus({ preventScroll: true });
     });
 
     if (initial) {
-        bindMarks(body);
+        bindMarks(pane);
         modal.show();
     }
 }

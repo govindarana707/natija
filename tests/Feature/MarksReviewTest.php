@@ -25,6 +25,9 @@ class MarksReviewTest extends MarksWorkflowTestCase
         $this->get($this->selectedMarksUrl())->assertOk()->assertSee('Verify Marks')->assertSee('Return for Correction');
         $this->post($this->marksUrl(), $this->review('return'))->assertRedirect();
         $this->assertSame('Returned', Mark::sole()->status);
+        $this->get($this->selectedMarksUrl(), ['X-Requested-With' => 'XMLHttpRequest'])
+            ->assertOk()->assertSee('<details class="roster-review">', false)
+            ->assertSeeInOrder(['Returned', 'Explicit synthetic review'])->assertSee('Save Draft');
         $this->post($this->marksUrl(), $this->draft(['theory_mark' => '40.00', 'practical_mark' => '20.00']))->assertRedirect();
         $this->post($this->marksUrl(), $this->transition('submit'))->assertRedirect();
         $this->post($this->marksUrl(), $this->review())->assertRedirect();

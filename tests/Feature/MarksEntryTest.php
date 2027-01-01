@@ -54,7 +54,13 @@ class MarksEntryTest extends MarksWorkflowTestCase
 
         $headers = ['X-Requested-With' => 'XMLHttpRequest'];
         $this->get($this->selectedMarksUrl(), $headers)->assertOk()->assertViewIs('admin.partials.marks-roster')
-            ->assertSee('Synthetic Student')->assertSee('Save Draft')->assertSee('Export Marks (XLSX)')
+            ->assertSee('Synthetic Student')->assertSee('Export Excel')->assertSee('Export Marks (XLSX)')
+            ->assertSee('data-roster-subject', false)->assertSee('id="marks-roster-title"', false)
+            ->assertSee('class="modal-footer', false)->assertSee('form="live-marks-form"', false)
+            ->assertSee('data-live-marks-form', false)->assertSee('Save Draft')
+            ->assertSee('data-marks-component="theory"', false)->assertSee('data-marks-component="practical"', false)
+            ->assertSee('rows[0][theory_mark]', false)->assertSee('rows[0][practical_absent]', false)
+            ->assertDontSee('id="marks-heading"', false)
             ->assertSee('Upload and Validate')->assertDontSee('data-marks-overview', false);
         $this->get($this->selectedMarksUrl().'&class_id=999999', $headers)->assertForbidden();
         $this->get('/admin/marks-entry?exam_subject_id='.$this->f['examSubject'].'&section_label=Other', $headers)

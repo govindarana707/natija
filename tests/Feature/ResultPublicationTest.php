@@ -29,6 +29,10 @@ class ResultPublicationTest extends PublishedResultTestCase
                 && $page->every(fn ($row) => $row->student_count === 2 && (int) $row->entered_count === 2 && (int) $row->verified_count === 2));
         $this->get('/admin/marks-entry?exam_subject_id='.$this->f['examSubject'].'&section_label=A')
             ->assertOk()->assertSee('Read-only:')->assertSee('Verified')->assertSee('Student marks')
+            ->assertSee('Read-only: Published')->assertSee('Export Excel')
+            ->assertSee('data-marks-component="theory"', false)->assertDontSee('data-marks-component="practical"', false)
+            ->assertSee('aria-valuetext="2 / 2 complete"', false)
+            ->assertDontSee('data-live-marks-form', false)->assertDontSee('id="marks-heading"', false)
             ->assertDontSee('Save Draft')->assertDontSee('Upload and Validate')->assertDontSee('Authorize Correction');
         $this->assertSame(4, DB::table('student_results')->whereNotNull('lookup_digest')->count());
         $audit = DB::table('audit_events')->where('action', 'results.published')->sole();

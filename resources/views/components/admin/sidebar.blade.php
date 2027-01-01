@@ -23,12 +23,12 @@
             <x-admin.nav-item label="Examinations" :href="route('admin.examinations')" :active="request()->routeIs('admin.examinations*')" />
             <x-admin.nav-item label="Marks Entry" :href="route('admin.marks-entry')" :active="request()->routeIs('admin.marks-entry','marks.import.*')" />
             <x-admin.nav-item label="Results" menu="results-menu">
-                <a href="{{ route('admin.results') }}" @if(request()->routeIs('admin.results')) aria-current="page" @endif>Processing Preview</a>
-                <a href="{{ route('admin.results') }}#merit">Merit Preview</a>
-                <a href="{{ route('admin.results') }}#review">Verification &amp; Publication</a>
+                <a href="{{ route('admin.results') }}" @if(request()->routeIs('admin.results')) aria-current="page" @endif>Result Processing</a>
+                <a href="{{ route('admin.results', request()->routeIs('admin.results') ? request()->only(['exam_id', 'exam_class_id', 'section_label', 'result_generation']) : []) }}#merit">Merit List</a>
+                <a href="{{ route('admin.results', request()->routeIs('admin.results') ? request()->only(['exam_id', 'exam_class_id', 'section_label', 'result_generation']) : []) }}#review">Verification &amp; Publication</a>
             </x-admin.nav-item>
             <x-admin.nav-item label="Reports" :href="route('admin.reports')" :active="request()->routeIs('admin.reports', 'admin.marksheets')" />
         </div>
-        <div class="navigation-section settings-section"><x-admin.nav-item label="Settings" :href="route('admin.settings')" :active="request()->routeIs('admin.settings')" /></div>
+        <div class="navigation-section settings-section"><x-admin.nav-item label="Settings" :href="route('admin.settings')" :active="request()->routeIs('admin.settings', 'admin.lookup-keys*')" /></div>
     </nav>
 </aside>

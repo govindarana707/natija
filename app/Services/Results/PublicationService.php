@@ -11,11 +11,16 @@ class PublicationService
 {
     public function __construct(private ExaminationMutation $mutation, private ResultProcessingService $results, private LookupIndex $index) {}
 
+    public static function requireBackup(array $data): void
+    {
+        abort_unless(filter_var($data['backup_confirmed'] ?? false, FILTER_VALIDATE_BOOLEAN) && is_string($data['backup_reference'] ?? null) && preg_match('/\A[A-Za-z0-9][A-Za-z0-9._-]{0,99}\z/D', $data['backup_reference']), 422, 'A fresh manual backup attestation is required.');
+    }
+
     public function apply(int $actorId, int $version, int $examId, int $classId, array $data): void
     {
         abort_unless(in_array($data['action'] ?? null, ['publish', 'withdraw'], true) && filter_var($data['confirmed'] ?? false, FILTER_VALIDATE_BOOLEAN) && is_string($data['reason'] ?? null) && trim($data['reason']) !== '', 422);
         if ($data['action'] === 'publish') {
-            abort_unless(filter_var($data['backup_confirmed'] ?? false, FILTER_VALIDATE_BOOLEAN) && is_string($data['backup_reference'] ?? null) && preg_match('/\A[A-Za-z0-9][A-Za-z0-9._-]{0,99}\z/D', $data['backup_reference']), 422, 'A fresh manual backup attestation is required.');
+            self::requireBackup($data);
         }
         $this->mutation->run($actorId, $version, $examId, (int) $data['expected_exam_revision'], function ($exam, $actor) use ($classId, $data): void {
             abort_unless($data['action'] === 'withdraw' ? in_array($exam->status, ['Processing', 'Completed', 'Archived'], true) : $exam->status === 'Processing', 409, 'Ordinary publication is unavailable in terminal states.');

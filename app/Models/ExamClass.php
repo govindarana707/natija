@@ -88,6 +88,12 @@ class ExamClass extends Model
         return $this->result_state !== 'Pending';
     }
 
+    public function allowsPublishedCorrection(): bool
+    {
+        return $this->isPublished() && in_array($this->examination->status, ['Processing', 'Completed'], true)
+            && in_array($this->session->status, ['Planned', 'Active'], true);
+    }
+
     public function isPublished(): bool
     {
         return $this->result_state === 'Published';

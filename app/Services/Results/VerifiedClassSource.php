@@ -19,7 +19,7 @@ class VerifiedClassSource
         }
     }
 
-    public function load(ExamClass $class): array
+    public function load(ExamClass $class, ?Mark $proposal = null): array
     {
         ExactArithmetic::available();
         $this->valid($class->roster_confirmed_at !== null && $class->examination->configuration_locked_at !== null, 'Roster and examination configuration must be locked.');
@@ -38,6 +38,11 @@ class VerifiedClassSource
         $participants = $all->where('roster_status', 'Included')->keyBy('id');
         $this->valid($participants->isNotEmpty(), 'No Included participants to process.');
         $marks = Mark::where('exam_class_id', $class->id)->orderBy('id')->lockForUpdate()->get();
+        if ($proposal) {
+            $index = $marks->search(fn (Mark $row) => $row->is($proposal));
+            abort_if($index === false, 409);
+            $marks->put($index, $proposal);
+        }
         $byParticipant = $marks->groupBy('participant_id');
         $sourceMeta = [];
         $students = [];

@@ -4,6 +4,7 @@ namespace App\Services\Results;
 
 use App\Models\AuditEvent;
 use App\Models\ExamClass;
+use App\Models\Mark;
 use App\Models\SchoolProfile;
 use App\Models\StudentResult;
 use App\Services\Examinations\ExaminationMutation;
@@ -26,9 +27,9 @@ class ResultProcessingService
         abort_unless($class->source_revision === (int) $data['source_revision'] && $class->configuration_revision === (int) $data['configuration_revision'] && $class->roster_revision === (int) $data['roster_revision'], 409, 'Class source/configuration/roster changed.');
     }
 
-    private function calculate(ExamClass $class): array
+    private function calculate(ExamClass $class, ?Mark $proposal = null): array
     {
-        $source = $this->source->load($class);
+        $source = $this->source->load($class, $proposal);
         $digest = hash('sha256', ExactArithmetic::canonical($source['manifest']), true);
         $prepared = [];
         foreach ($source['students'] as $id => $student) {
@@ -59,6 +60,17 @@ class ResultProcessingService
 
         return $totals + ['exam_class_id' => $class->id, 'participant_id' => $participant->id, 'student_id' => $participant->student_id,
             'comparability_signature' => $calculated['comparability_signature'], 'document_snapshot' => $document, 'document_digest' => StudentResult::digest($document)];
+    }
+
+    public function replacement(ExamClass $class, array $school, ?Mark $proposal = null): array
+    {
+        [$digest, $prepared, $source] = $this->calculate($class, $proposal);
+        $outputs = [];
+        foreach ($prepared as $id => $calculated) {
+            $outputs[$id] = $this->output($class, $source['students'][$id], $calculated, $school);
+        }
+
+        return [$digest, $outputs];
     }
 
     public function process(int $actorId, int $version, int $examId, int $classId, array $data): ExamClass

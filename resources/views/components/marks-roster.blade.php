@@ -44,6 +44,9 @@ $oldRow = collect(is_array(old('rows'))?old('rows'):[])->first(fn($r)=>is_array(
     <th scope="row" class="roster-student">
         <span class="d-block text-break">{{ $row->full_name }}</span>
         <span class="small fw-normal text-secondary">{{ $row->student_code }}</span>
+        @if (! $teacher && $subject->examClass->allowsPublishedCorrection())
+            <a class="small" href="{{ route('admin.correction.edit', $row->mark_id) }}">Edit Marks<span class="visually-hidden"> for {{ $row->student_code }}</span></a>
+        @endif
         @if ($canEdit)
             <input type="hidden" name="rows[{{ $index }}][mark_id]" value="{{ $row->mark_id }}">
             <input type="hidden" name="rows[{{ $index }}][expected_revision]" value="{{ $row->revision }}">

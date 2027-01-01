@@ -13,6 +13,7 @@ use App\Http\Controllers\MarksEntryController;
 use App\Http\Controllers\MarksheetPdfController;
 use App\Http\Controllers\MarksWorkbookController;
 use App\Http\Controllers\PublicResultController;
+use App\Http\Controllers\PublishedCorrectionController;
 use App\Http\Controllers\ResultController;
 use App\Http\Controllers\SpreadsheetExportController;
 use App\Http\Controllers\StaffAccountController;
@@ -169,6 +170,13 @@ Route::middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':T
 
 Route::post('/admin/examinations/{exam}/transition', [ExaminationController::class, 'transition'])->whereNumber('exam')->middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':Admin'])->name('admin.examinations.transition');
 
+Route::middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':Admin'])
+    ->prefix('admin/marks-entry/{mark}/correction')->name('admin.correction.')->controller(PublishedCorrectionController::class)
+    ->group(function () {
+        Route::get('/', 'edit')->name('edit');
+        Route::post('/preview', 'preview')->name('preview');
+        Route::post('/confirm', 'confirm')->name('confirm');
+    });
 Route::post('/admin/marks-entry', [MarksEntryController::class, 'save'])->middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':Admin'])->name('admin.marks-entry.save');
 Route::post('/teacher/marks-entry', [MarksEntryController::class, 'save'])->middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':Teacher'])->name('teacher.marks-entry.save');
 

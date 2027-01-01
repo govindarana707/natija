@@ -14,6 +14,7 @@ use App\Http\Controllers\MarksheetPdfController;
 use App\Http\Controllers\MarksWorkbookController;
 use App\Http\Controllers\PublicResultController;
 use App\Http\Controllers\PublishedCorrectionController;
+use App\Http\Controllers\ReportController;
 use App\Http\Controllers\ResultController;
 use App\Http\Controllers\SpreadsheetExportController;
 use App\Http\Controllers\StaffAccountController;
@@ -84,11 +85,7 @@ Route::get('/admin/marks-entry', [MarksEntryController::class, 'index'])->middle
 
 Route::get('/admin/results', [ResultController::class, 'index'])->middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':Admin'])->name('admin.results');
 
-Route::get('/admin/reports', function () {
-    abort_unless(app()->environment(['local', 'testing']), 404);
-
-    return view('admin.reports', ['preview' => require resource_path('data/admin-preview.php')]);
-})->middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':Admin'])->name('admin.reports');
+Route::get('/admin/reports', ReportController::class)->middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':Admin'])->name('admin.reports');
 
 Route::get('/admin/marksheets', function () {
     abort_unless(app()->environment(['local', 'testing']), 404);

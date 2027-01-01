@@ -9,6 +9,12 @@
 
 The [DS10 verification record](DS10-VERIFICATION.md) links the physical dictionary, ERD, DFD, algorithms and open checks. The F16 record below is historical. Current database direction and phase evidence are recorded in [DS01.5](DS01.5-REDUCED-ACADEMIC-CONTRACT.md), [DS02](DS02-BACKUP-AND-RESTORE-VERIFICATION.md) and [DS03](DS03-TEACHER-USER-CONSOLIDATION.md). The reduced 15-business/19-physical target is approved; [DS08 class results consolidation](DS08-CLASS-RESULTS.md) reached 18 business / 26 physical tables. [DS09](DS09-SUPPORT-CONSOLIDATION.md) reached the approved inventory on isolated and local MySQL. Existing runtime behavior governs later phases until their approved migrations are completed.
 
+## Admin Reports
+
+Reports use sealed Verified and Published class generations whose processing and verification revisions match the current source. Session, examination, class and section select the roster. The subject selector narrows subject statistics. Subject scores with different maximum marks are reported separately. Average GPA uses recorded GPAs only. Pass rate includes NG students in its denominator. Merit uses the existing class-wide Merge Sort ranks within comparable cohorts. Excel exports pin the displayed revisions and include all matching merit pages. Existing Admin and environment restrictions apply.
+
+Focused Reports and spreadsheet tests passed in isolated MySQL (5 tests, 218 assertions). The dependent-filter test and Vite build passed. Responsive visual review remains manual.
+
 ## Admin dashboard
 
 The active session supplies the student, teacher, class and examination counts. Teachers count once when their active assignment is in effect. The latest publication combines currently published classes of the most recently published examination. The pass rate uses all published participants for that examination. Exam pages retain complete class groups. Recent events show Nepal time. Six focused dashboard tests passed with 162 assertions and the Vite production build passed. Responsive layout still requires visual review.

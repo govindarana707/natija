@@ -16,7 +16,20 @@ Processing locks the complete class, checks all Included participants and Verifi
 
 Verification and publication each recheck the source digest, full participant coverage, sealed documents, totals and ranks. Publication requires confirmed manual backup evidence. An authorized reasoned correction before the first publication invalidates the whole class within the marks transaction. Audit keeps the previous generation, source and output evidence. Pending output is removed, then the corrected marks require submission, verification and fresh class processing and review. Historical draft versions are no longer selectable.
 
-Publication is permanent. Withdrawal requires a category and reason, clears class lookup fields, advances the grant epoch and revokes active grants. Staff can still retrieve the sealed evidence with its withdrawal label. Publication, marks and output remain sealed after withdrawal. New lookup, progression and readiness fail closed. No replacement publication is available.
+### Admin correction of a live publication — approved amendment
+
+One verified subject mark per review. **Edit Marks** opens from the Admin roster for a Published class in Processing or Completed, in a writable academic session. The normal Teacher submission lock and prepublication return workflow still apply. Withdrawal and archival stay terminal for corrections.
+
+1. Supply a correction reason and valid component scores or explicit absence. Preview validates the current seals and projects the proposed revision in memory through the existing grading, credit-weighted GPA and class-wide Merge Sort calculation. The current generation remains public. A 15-minute session preview binds the actor, authentication version, mark, revisions, reason and class output digests.
+2. The Admin verifies the preview, supplies a fresh manual backup attestation and confirms republication. The school and examination locks serialize competing writers. Any stale revision or recalculation mismatch requires a new preview.
+3. In one transaction, record the verified score change, rebuild and verify the entire class against the original school and identity snapshots, advance the publication generation and access epoch, refresh indexed lookup and revoke grants. A failure rolls back the complete transaction. Existing marksheets already downloaded cannot be recalled.
+4. Append-only audit events share a correlation ID. They retain the reason, actor, old and new components, previous header, backup reference and a sealed original document for every participant, including unchanged ranks. For authorized recovery, decrypt the prior document with Laravel Crypt and check its StudentResult digest against the recorded hexadecimal digest. Preserve the application encryption key and prior keys with recovery backups. No public history route exists.
+
+The trigger-only migration replaces three DS09 update guards without changing the 19 tables. The migration and application require coordinated installation during a maintenance window. MySQL DDL commits implicitly. Reversing the migration restores the original guards and retains committed corrections and evidence. Operational installation requires separate approval.
+
+### Withdrawal
+
+Withdrawal requires a category and reason, clears class lookup fields, advances the grant epoch and revokes active grants. Staff can still retrieve the sealed evidence with its withdrawal label. Publication, marks and output remain sealed after withdrawal. New lookup, progression and readiness fail closed. A withdrawn publication cannot be replaced.
 
 ### Lookup and maintenance
 

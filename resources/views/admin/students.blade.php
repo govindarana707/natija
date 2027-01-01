@@ -1,18 +1,16 @@
 @extends('layouts.admin')
 @section('title','Students')
-@section('preview-note','Database-backed student identity. Enrollment/history is separate and read-only.')
+@section('preview-note','The roster follows the selected academic session. Choose All sessions to find unenrolled students.')
 @section('content')
 <div data-academic-structure class="students-page">
     <div class="dashboard-heading">
-        <div>
-            <h1 class="page-title">Students</h1>
-            <p class="page-subtitle">Permanent student identity and separate academic records.</p>
+        <h1 class="page-title">Students</h1>
+        <div class="d-flex flex-wrap align-items-center gap-2">
+            <a class="btn btn-sm btn-outline-secondary" href="{{ route('admin.enrollment-lifecycle') }}">Enrollment Lifecycle</a>
+            <a class="btn btn-sm btn-outline-secondary" title="Up to 1,000 rows per export page"
+               href="{{ route('admin.exports', ['kind' => 'students'] + array_intersect_key($filters, array_flip(['search', 'status', 'session_id', 'class_id', 'section_label']))) }}">Export Excel</a>
+            <a class="btn btn-sm btn-primary" href="{{ route('admin.students.create') }}">Add Student</a>
         </div>
-        <a class="btn btn-primary" href="{{ route('admin.students.create') }}">Add Student</a>
-    </div>
-    <div class="d-flex flex-wrap gap-2 column-gap-3 small mb-2">
-        <a href="{{ route('admin.enrollment-lifecycle') }}">Enrollment Lifecycle</a>
-        <a href="{{ route('admin.exports', ['kind' => 'students'] + array_intersect_key($filters, array_flip(['search', 'status', 'session_id', 'class_id', 'section_label']))) }}">Export Students (XLSX, up to 1000 rows per export page)</a>
     </div>
     @if(session('studentRegistered'))<div class="alert alert-success" role="status">{{ session('studentRegistered') }}</div>@endif
     @if($errors->any())<div class="alert alert-danger" role="alert">{{ $errors->first() }}</div>@endif
@@ -42,10 +40,10 @@
                 @endforeach
             </select>
         </div>
-        <div class="student-filter-field">
-            <label class="form-label" for="filter-section">Section label</label>
+        <div class="student-filter-field" @if ($sectionless) hidden @endif>
+            <label class="form-label" for="filter-section">Section</label>
             <input id="filter-section" name="section_label" class="form-control form-control-sm" maxlength="40"
-                value="{{ $filters['section_label'] ?? '' }}" placeholder="{{ $sectionless ? 'Sectionless' : 'All sections' }}" @disabled($sectionless)>
+                value="{{ $filters['section_label'] ?? '' }}" placeholder="All sections" @disabled($sectionless)>
         </div>
         <div class="filter-status">
             <label class="form-label" for="student-status">Identity status</label>
@@ -62,33 +60,83 @@
         </div>
     </form>
 
-    <x-admin.panel title="Students" heading-id="students-heading">
-        <x-slot:count>{{ $students->total() }} matching / {{ $total }} students</x-slot:count>
+    <x-admin.panel title="Student roster" heading-id="students-heading" class="student-roster">
+        <x-slot:count>
+            <span class="student-counts">
+                <span>Total <strong>{{ $students->total() }}</strong></span>
+                <span>Male <strong>{{ $counts->get('male', 0) }}</strong></span>
+                <span>Female <strong>{{ $counts->get('female', 0) }}</strong></span>
+            </span>
+            <span class="visually-hidden">{{ $students->total() }} matching / {{ $total }} students</span>
+        </x-slot:count>
         <div class="table-responsive">
             <table class="table align-middle mb-0" aria-labelledby="students-heading">
                 <thead>
-                    <tr><th scope="col">Student ID</th><th scope="col">Name</th><th scope="col">Status</th><th scope="col">Actions</th></tr>
+                    <tr>
+                    <th scope="col">Student</th>
+                    <th scope="col">Class</th>
+                    <th scope="col">Roll</th>
+                    <th scope="col">Gender</th>
+                    <th scope="col">Status</th>
+                    <th scope="col" class="text-end">Actions</th>
+                </tr>
                 </thead>
                 <tbody>
-                    @forelse ($students as $item)
-                        <tr>
-                            <td>{{ $item->student_code }}</td>
-                            <td>{{ $item->full_name }}</td>
-                            <td>{{ $item->status }}</td>
-                            <td>
-                                <a class="btn btn-sm btn-outline-secondary" data-student-view="{{ $item->id }}"
-                                    href="{{ route('admin.students.show', [$item->id] + $listFilters) }}"
-                                    aria-haspopup="dialog" aria-controls="student-details"
-                                    aria-label="View {{ $item->full_name }}">View</a>
-                            </td>
-                        </tr>
-                    @empty
-                        <tr><td colspan="4">No students match this selection.</td></tr>
-                    @endforelse
+                @forelse ($students as $item)
+                    @php($entry = $item->enrollments->first())
+                    <tr>
+                        <th scope="row">
+                            <span class="fw-semibold">{{ $item->full_name }}</span>
+                            <span class="student-code">{{ $item->student_code }}</span>
+                        </th>
+                        <td>
+                            @if ($entry)
+                                {{ $entry->schoolClass->name }}{{ filled($entry->section_label) ? ' · '.$entry->section_label : '' }}
+                            @else
+                                <span class="text-secondary">Unenrolled</span>
+                            @endif
+                        </td>
+                        <td class="text-nowrap">{{ $entry?->roll_number ?? '—' }}</td>
+                        <td>{{ $item->gender }}</td>
+                        <td>
+                            {{ $item->status }}
+                            @if ($entry && $entry->status !== 'Active')
+                                <small class="d-block text-secondary">{{ $entry->status }} enrollment</small>
+                            @endif
+                        </td>
+                        <td class="text-end">
+                            <a class="btn btn-sm btn-outline-secondary" data-student-view="{{ $item->id }}"
+                                href="{{ route('admin.students.show', [$item->id] + $listFilters) }}"
+                                aria-haspopup="dialog" aria-controls="student-details"
+                                aria-label="View {{ $item->full_name }}">View</a>
+                        </td>
+                    </tr>
+                @empty
+                    <tr><td colspan="6">No students match this selection.</td></tr>
+                @endforelse
                 </tbody>
             </table>
         </div>
-        <x-admin.pagination :paginator="$students" />
+        @if ($students->hasPages())
+            <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 pt-2 mt-2 border-top">
+                <span class="small text-secondary">{{ $students->firstItem() }}–{{ $students->lastItem() }} of {{ $students->total() }} students</span>
+                <nav aria-label="Student pages" class="d-flex align-items-center gap-1">
+                    @if ($students->previousPageUrl())
+                        <a class="btn btn-sm btn-outline-secondary" href="{{ $students->previousPageUrl() }}">Previous</a>
+                    @endif
+                    @foreach ($students->getUrlRange(max(1, $students->currentPage() - 1), min($students->lastPage(), $students->currentPage() + 1)) as $page => $url)
+                        @if ($page === $students->currentPage())
+                            <span class="btn btn-sm btn-primary" aria-current="page">{{ $page }}</span>
+                        @else
+                            <a class="btn btn-sm btn-outline-secondary" href="{{ $url }}" aria-label="Page {{ $page }}">{{ $page }}</a>
+                        @endif
+                    @endforeach
+                    @if ($students->nextPageUrl())
+                        <a class="btn btn-sm btn-outline-secondary" href="{{ $students->nextPageUrl() }}">Next</a>
+                    @endif
+                </nav>
+            </div>
+        @endif
     </x-admin.panel>
     @include('admin.partials.student-registration')
 </div>

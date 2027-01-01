@@ -14,11 +14,13 @@ if (filters) {
         }
         if (schoolClass.selectedOptions[0]?.disabled) schoolClass.value = '';
 
-        const sectionless = schoolClass.selectedOptions[0]?.dataset.mode === 'Sectionless';
+        const sectionless = !Array.from(schoolClass.options).some(option =>
+            !option.disabled && option.dataset.mode === 'Sectioned' && (!schoolClass.value || option.selected)
+        );
+        section.closest('.student-filter-field').hidden = sectionless;
         if (sectionless) section.value = '';
         section.disabled = sectionless;
-        section.placeholder = sectionless ? 'Sectionless' : 'All sections';
-    }
+        }
 
     filters.addEventListener('change', syncFilters);
     window.addEventListener('pageshow', syncFilters);

@@ -84,6 +84,38 @@ class StudentsTest extends AcademicDatabaseTestCase
         $this->get('/admin/students?page=999')->assertNotFound();
     }
 
+    public function test_active_roster_counts_use_the_full_selection_and_all_sessions_preserve_history(): void
+    {
+        $past = $this->academicSession('2082');
+        DB::table('academic_sessions')->where('id', $past)->update(['starts_on' => '2025-04-14', 'ends_on' => '2026-04-13']);
+        $session = $this->academicSession();
+        DB::table('academic_sessions')->where('id', $session)->update(['status' => 'Active']);
+        [$offering, $section] = $this->scope($session);
+        [$oldClass, $oldSection] = $this->scope($past, 'Class 8');
+        foreach (range(1, 17) as $n) {
+            $id = $this->student('ST'.str_pad((string) $n, 6, '0', STR_PAD_LEFT));
+            DB::table('students')->where('id', $id)->update(['gender' => $n % 2 ? 'Female' : 'Male']);
+            if ($n <= 16) {
+                DB::table('enrollments')->insert($this->enrollmentRow($session, $offering, $section, $id, $this->admin->id) + ['status' => 'Active']);
+            }
+            if ($n === 1 || $n === 17) {
+                DB::table('enrollments')->insert($this->enrollmentRow($past, $oldClass, $oldSection, $id, $this->admin->id) + ['status' => 'Active']);
+            }
+        }
+        $this->get('/admin/students')->assertOk()->assertViewHas('filters', fn ($filters) => $filters['session_id'] === $session)
+            ->assertSee('Total <strong>16</strong>', false)->assertSee('Male <strong>8</strong>', false)
+            ->assertSee('Female <strong>8</strong>', false)->assertSee('1–15 of 16 students')
+            ->assertViewHas('students', fn ($items) => $items->every(fn ($student) => $student->relationLoaded('enrollments')
+                && $student->enrollments->count() === 1 && $student->enrollments->first()->relationLoaded('schoolClass')));
+        $this->get('/admin/students?page=2')->assertOk()->assertSee('ST000016')->assertDontSee('ST000017')->assertSee('16–16 of 16 students');
+        $this->get('/admin/students?session_id='.$past)->assertOk()->assertSee('ST000017')->assertSee('Total <strong>2</strong>', false)
+            ->assertViewHas('students', fn ($items) => $items->first()->enrollments->first()->class_id === $oldClass);
+        $this->get('/admin/students?session_id=')->assertOk()->assertSee('Female <strong>9</strong>', false)
+            ->assertViewHas('students', fn ($items) => $items->total() === 17 && str_contains($items->nextPageUrl(), 'session_id='));
+        $this->get('/admin/students?search=000001')->assertOk()->assertSee('Male <strong>0</strong>', false)
+            ->assertSee('Female <strong>1</strong>', false)->assertSee('Class 9')->assertSee('ST000001');
+    }
+
     public function test_class_filter_controls_are_separate_and_respect_the_section_mode(): void
     {
         $session = $this->academicSession();
@@ -100,6 +132,7 @@ class StudentsTest extends AcademicDatabaseTestCase
         $html->loadHTML($response->getContent(), LIBXML_NOERROR | LIBXML_NOWARNING);
         $xpath = new \DOMXPath($html);
         $this->assertSame(1, $xpath->query('//form[@data-student-filters]//input[@name="section_label" and @disabled]')->length);
+        $this->assertSame(1, $xpath->query('//form[@data-student-filters]//*[@hidden]/input[@name="section_label"]')->length);
         $this->assertSame(0, $xpath->query('//form[@data-student-filters]//select/*[not(self::option)]')->length);
         $this->assertSame(1, $xpath->query('//table[@aria-labelledby="students-heading"]/tbody/tr')->length);
 

@@ -80,9 +80,19 @@ class StudentController extends Controller
         $filters = $request->validate(['search' => ['nullable', 'string', 'max:150'], 'status' => ['nullable', Rule::in(['Active', 'Archived'])], 'session_id' => ['nullable', 'integer', 'min:1', 'exists:academic_sessions,id'], 'class_id' => ['nullable', 'integer', 'min:1', 'exists:classes,id'], 'section_label' => ['nullable', 'string', 'max:40'], 'page' => ['sometimes', 'integer', 'min:1', 'max:1000000'], 'history_page' => ['sometimes', 'integer', 'min:1', 'max:1000000']]);
         $sessions = AcademicRecordReads::query(AcademicSession::class, $request->user())
             ->orderByDesc('id')->limit(100)->get()->keyBy('id');
+        $activeSession = $sessions->firstWhere('status', 'Active');
+        // An explicit blank selects all sessions, including identities without an enrollment.
+        if (! array_key_exists('session_id', $filters) && empty($filters['class_id']) && $activeSession) {
+            $filters['session_id'] = $activeSession->id;
+        } elseif (array_key_exists('session_id', $filters) && $filters['session_id'] === null) {
+            $filters['session_id'] = '';
+        }
+
         $classes = AcademicRecordReads::query(SchoolClass::class, $request->user())
             ->orderByDesc('session_id')->orderBy('display_order')->orderBy('id')->limit(100)->get();
-        $sectionless = $classes->firstWhere('id', $filters['class_id'] ?? null)?->section_mode === 'Sectionless';
+        $sectionless = ! $classes->contains(fn ($class) => $class->section_mode === 'Sectioned'
+            && (empty($filters['class_id']) || $class->id === (int) $filters['class_id'])
+            && (empty($filters['session_id']) || $class->session_id === (int) $filters['session_id']));
         if ($sectionless) {
             unset($filters['section_label']);
         }
@@ -95,20 +105,19 @@ class StudentController extends Controller
         if ($filters['status'] ?? null) {
             $q->where('status', $filters['status']);
         }
-        if (($filters['session_id'] ?? null) || ($filters['class_id'] ?? null) || filled($filters['section_label'] ?? null)) {
-            $q->whereHas('enrollments', function ($q) use ($filters) {
-                if ($filters['session_id'] ?? null) {
-                    $q->where('session_id', $filters['session_id']);
-                }
-                if ($filters['class_id'] ?? null) {
-                    $q->where('class_id', $filters['class_id']);
-                }
-                if (filled($filters['section_label'] ?? null)) {
-                    $q->where('section_label', $filters['section_label']);
-                }
-            });
+        $scope = array_filter(array_intersect_key($filters, array_flip(['session_id', 'class_id', 'section_label'])), fn ($value) => filled($value));
+        if ($scope) {
+            $q->whereHas('enrollments', fn ($query) => $query->where($scope));
         }
-        $students = $q->orderBy('full_name')->orderBy('id')->paginate(15)->appends($filters);
+
+        // Count identities once across the entire filtered roster, even in the all-session view.
+        $counts = (clone $q)->toBase()->select([])->selectRaw('LOWER(TRIM(gender)) AS gender_key, COUNT(*) AS matches_count')
+            ->groupBy('gender_key')->pluck('matches_count', 'gender_key');
+        $students = $q->with(['enrollments' => fn ($query) => $query
+            ->select(['id', 'student_id', 'session_id', 'class_id', 'section_label', 'roll_number', 'status'])
+            ->where($scope)->with('schoolClass:id,name')
+            ->orderByRaw("status = 'Active' DESC")->orderByDesc('starts_on')->orderByDesc('id')->limit(1)])
+            ->orderBy('full_name')->orderBy('id')->paginate(15, total: $counts->sum())->appends($filters);
         abort_if($students->currentPage() > $students->lastPage(), 404);
         $detail = $student ? AcademicRecordReads::query(Student::class, $request->user())->findOrFail($student) : null;
         $history = $detail ? AcademicRecordReads::query(Enrollment::class, $request->user())->where('student_id', $detail->id)->with(['session:id,label', 'schoolClass:id,session_id,name,section_mode,status'])->orderByDesc('starts_on')->orderByDesc('id')->paginate(15, ['*'], 'history_page')->appends($filters) : null;
@@ -129,11 +138,11 @@ class StudentController extends Controller
         }
 
         return view('admin.students', $details + [
-            'students' => $students, 'total' => $total,
+            'students' => $students, 'total' => $total, 'counts' => $counts,
             'filters' => $filters, 'sessions' => $sessions, 'classes' => $classes, 'sectionless' => $sectionless,
             'preview' => [
                 'school' => SchoolProfile::find(1)?->name ?? 'NATIJA',
-                'year' => AcademicSession::where('status', 'Active')->value('label') ?? 'Not set',
+                'year' => $activeSession?->label ?? 'Not set',
             ],
         ]);
     }

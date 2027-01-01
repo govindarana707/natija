@@ -9,6 +9,10 @@
 
 The [DS10 verification record](DS10-VERIFICATION.md) links the physical dictionary, ERD, DFD, algorithms and open checks. The F16 record below is historical. Current database direction and phase evidence are recorded in [DS01.5](DS01.5-REDUCED-ACADEMIC-CONTRACT.md), [DS02](DS02-BACKUP-AND-RESTORE-VERIFICATION.md) and [DS03](DS03-TEACHER-USER-CONSOLIDATION.md). The reduced 15-business/19-physical target is approved; [DS08 class results consolidation](DS08-CLASS-RESULTS.md) reached 18 business / 26 physical tables. [DS09](DS09-SUPPORT-CONSOLIDATION.md) reached the approved inventory on isolated and local MySQL. Existing runtime behavior governs later phases until their approved migrations are completed.
 
+## Admin Students roster
+
+The roster defaults to the active session. All sessions includes unenrolled identities and shows the active or latest matching enrollment once per student. Total, male and female counts follow the full filtered list across pages. Gender is a free-text field, so other labels contribute to the total. Six focused MySQL tests passed (107 assertions), and the Vite build passed. Responsive visual review remains manual.
+
 ## Admin corrections to published marks
 
 The approved [publication amendment](DS08-CLASS-RESULTS.md) permits an Admin to correct a verified mark using a reason, class preview, fresh backup attestation and confirmation. Isolated MySQL tests covered tied ranks, absent marks, role checks, stale previews, audit recovery, lookup grants, write guards and transactional rollback. The trigger-only upgrade and reversal retained 19 tables. Operational installation awaits separate approval.

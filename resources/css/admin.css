@@ -135,9 +135,26 @@
 .subjects-page .examinations-table td:last-child { text-align: right; }
 .students-page .compact-filters { padding: 10px 12px; }
 .students-page .compact-filters > div { min-width: 0; }
-.students-page .student-filter-field { flex: 1 1 125px; max-width: 180px; }
+.students-page .student-filter-field { flex: 1 1 125px; max-width: 190px; }
 .students-page .compact-filters .form-select { text-overflow: ellipsis; }
-.students-page .filter-status { flex-basis: 130px; }
+.students-page .filter-status { flex: 1 1 120px; max-width: 145px; }
+.students-page .dashboard-heading { margin-bottom: 10px; }
+.student-roster .panel-heading { gap: 6px 12px; flex-wrap: wrap; margin-bottom: 8px; }
+.student-counts { display: inline-flex; align-items: center; gap: 10px; font-size: 13px; font-weight: 400; }
+.student-counts strong { color: var(--bs-primary); font-variant-numeric: tabular-nums; }
+.student-counts > span + span { border-left: 1px solid var(--natija-border); padding-left: 10px; }
+.student-roster table { min-width: 620px; font-size: 13px; }
+.student-roster .table > :not(caption) > * > * { padding: 5px 8px; }
+.student-roster tbody th { font-weight: 400; overflow-wrap: anywhere; }
+.student-code { display: inline-block; color: var(--bs-secondary-color); font-size: 12px; margin-left: 5px; }
+.student-roster .btn-sm { padding: 3px 9px; font-size: 13px; }
+.student-roster nav { font-variant-numeric: tabular-nums; }
+@media (max-width: 575.98px) {
+    .students-page .compact-filters .filter-search { flex-basis: 100%; max-width: none; }
+    .students-page .compact-filters .student-filter-field,
+    .students-page .compact-filters .filter-status { flex-basis: 42%; max-width: none; }
+    .student-code { display: block; margin-left: 0; }
+}
 .students-page .panel-heading { display: flex; align-items: center; justify-content: space-between; }
 .students-page .examinations-table table { min-width: 850px; }
 .students-page .examinations-table td, .students-page .examinations-table th { height: 34px; padding: 5px 10px; }

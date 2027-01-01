@@ -6,6 +6,7 @@ use Illuminate\Validation\ValidationException;
 use PhpOffice\PhpSpreadsheet\Cell\DataType;
 use PhpOffice\PhpSpreadsheet\Reader\Xlsx;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
+use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx as Writer;
 use ZipArchive;
 
@@ -126,18 +127,26 @@ class SafeWorkbook
 
     public function table(array $headers, iterable $rows, string $title = 'Export', array $metadata = []): string
     {
+        return $this->tables([$title => [$headers, $rows]], $metadata);
+    }
+
+    public function tables(array $tables, array $metadata = []): string
+    {
         $book = new Spreadsheet;
-        $sheet = $book->getActiveSheet()->setTitle($title);
-        foreach ([$headers, ...iterator_to_array((function () use ($rows) {
-            yield from $rows;
-        })(), false)] as $r => $row) {
-            foreach (array_values($row) as $c => $value) {
-                // Explicit strings prevent spreadsheet formula injection, including attacker-controlled names.
-                $sheet->setCellValueExplicit([$c + 1, $r + 1], $value === null ? '' : (string) $value, DataType::TYPE_STRING);
+        $sheet = $book->getActiveSheet();
+        foreach ($tables as $title => [$headers, $rows]) {
+            if ($title !== array_key_first($tables)) {
+                $sheet = $book->createSheet();
             }
+            $sheet->setTitle($title);
+            $this->writeRow($sheet, $headers, 1);
+            $index = 2;
+            foreach ($rows as $row) {
+                $this->writeRow($sheet, $row, $index++);
+            }
+            $sheet->freezePane('A2');
+            $sheet->getStyle('1:1')->getFont()->setBold(true);
         }
-        $sheet->freezePane('A2');
-        $sheet->getStyle('1:1')->getFont()->setBold(true);
         if ($metadata) {
             $meta = $book->createSheet()->setTitle('_NATIJA_EXPORT');
             $r = 1;
@@ -148,5 +157,13 @@ class SafeWorkbook
         }
 
         return $this->output($book);
+    }
+
+    private function writeRow(Worksheet $sheet, array $row, int $index): void
+    {
+        foreach (array_values($row) as $column => $value) {
+            // Explicit strings prevent spreadsheet formula injection in names and labels.
+            $sheet->setCellValueExplicit([$column + 1, $index], $value === null ? '' : (string) $value, DataType::TYPE_STRING);
+        }
     }
 }

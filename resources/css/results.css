@@ -1,5 +1,30 @@
-.results-page .compact-filters { padding: 10px 12px; }
-.results-page .panel-heading { display: flex; justify-content: space-between; align-items: center; }
-.results-page .examinations-table table { min-width: 950px; }
-.results-page .examinations-table td, .results-page .examinations-table th { padding: 6px 10px; height: 34px; }
-.results-page .examinations-table tbody th { white-space: normal; }
+.results-page .dashboard-heading { gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+.results-page .compact-filters { padding: 10px 12px; margin-bottom: 10px; }
+.results-page .compact-filters > div { flex: 1 1 130px; min-width: 0; max-width: 180px; }
+.results-page .compact-filters > div:first-child { flex: 2 1 225px; max-width: 380px; }
+.results-page .form-label { margin-bottom: 3px; font-size: 12px; }
+.results-page .panel-heading { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+.results-page .result-empty { padding: 18px; color: var(--natija-muted); font-size: 13px; }
+.result-metrics { display: grid; grid-template-columns: 1fr 2fr 1fr 1fr 1.4fr; gap: 8px; padding: 10px 0; margin: 8px 0; border-block: 1px solid var(--natija-border); }
+.result-metrics dt { color: var(--natija-muted); font-size: 12px; font-weight: 500; }
+.result-metrics dd { margin: 2px 0 0; font-size: 16px; font-weight: 600; line-height: 1.3; color: var(--natija-primary); }
+.result-metrics, .result-list table { font-variant-numeric: tabular-nums; }
+.result-action, .result-list table { font-size: 13px; }
+.results-page summary { color: var(--natija-primary); font-weight: 600; }
+.result-action summary { width: fit-content; }
+.result-list thead th { background: #f0f5fa; color: var(--natija-primary); white-space: nowrap; }
+.result-list .table > :not(caption) > * > * { padding: 6px 9px; }
+.result-list tbody th { font-weight: 500; }
+.result-list tbody th small { display: inline-block; margin-left: 4px; }
+.result-list td { white-space: nowrap; }
+.result-list details[open] { min-width: min(560px, 72vw); }
+.result-list details table { font-size: 12px; }
+.results-page #review, .results-page #merit { scroll-margin-top: 70px; }
+@media (max-width: 575.98px) {
+    .result-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .result-metrics > div:last-child { grid-column: 1 / -1; }
+    .results-page .compact-filters > div { flex-basis: 42%; max-width: none; }
+    .results-page .compact-filters > div:first-child { flex-basis: 100%; max-width: none; }
+    .result-list tbody th { min-width: 130px; overflow-wrap: anywhere; }
+    .result-list tbody th small { display: block; margin-left: 0; }
+}

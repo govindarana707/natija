@@ -19,7 +19,14 @@ class ResultPublicationTest extends PublishedResultTestCase
         }
         $snapshot = $class->studentResults()->first()->document()['identity'];
         $payload = $this->publicationPayload($class);
+        $url = '/admin/results?exam_id='.$class->exam_id.'&exam_class_id='.$class->id;
+        $this->get($url)->assertOk()->assertSee('Publish class results')->assertSee('name="backup_confirmed"', false)
+            ->assertSee('name="backup_reference"', false)->assertDontSee('Verify Class Results')->assertDontSee('name="request_key"', false);
         $this->post('/admin/results/publication', $payload)->assertRedirect();
+        $this->get($url)->assertOk()->assertSee('Published')->assertSee('Withdraw class results')
+            ->assertSee('Merit List')->assertSee('170.00')->assertSee('Export Results')
+            ->assertDontSee('name="backup_confirmed"', false)->assertDontSee('Verify Class Results')
+            ->assertDontSee('name="request_key"', false)->assertDontSee('value="publish"', false);
         $publication = $class->fresh();
         $this->assertSame('Published', $publication->fresh()->result_state);
         $this->get('/admin/marks-entry?exam_id='.$class->exam_id)
@@ -50,6 +57,9 @@ class ResultPublicationTest extends PublishedResultTestCase
         $this->assertSame(4, DB::table('student_results')->whereNotNull('lookup_digest')->count());
         DB::unprepared('DROP TRIGGER reject_withdrawal_audit');
         $this->post('/admin/results/publication', $this->publicationPayload($class, ['action' => 'withdraw', 'withdrawal_category' => 'incorrect']))->assertRedirect();
+        $this->get($url)->assertOk()->assertSee('Publication withdrawn')->assertSee('170.00')
+            ->assertDontSee('name="backup_confirmed"', false)->assertDontSee('name="request_key"', false)
+            ->assertDontSee('name="withdrawal_category"', false);
         $this->assertFalse(ExamClass::find($this->f['class'])->isPublished());
         $this->assertSame(1, ExamClass::whereNotNull('published_at')->count());
         $this->assertSame(0, DB::table('student_results')->whereNotNull('lookup_digest')->count());

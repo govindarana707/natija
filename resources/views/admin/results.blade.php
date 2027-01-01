@@ -1,24 +1,96 @@
 @extends('layouts.admin')
-@section('title','Results')
-@section('preview-note','Verified-source result revisions / Explicit class-wide publication.')
+@section('title', 'Results')
+@section('preview-note', '')
 @section('content')
-<p class="small"><a href="{{ route('admin.lookup-keys') }}">Result Lookup Key Maintenance</a></p>
-<div class="dashboard-heading"><div><h1 class="page-title">Results</h1><p class="page-subtitle">Whole-class processing, comparable merit cohorts and separate result verification.</p></div></div>
-@if(session('resultsSaved'))<p role="status" class="small">{{ session('resultsSaved') }}</p>@endif
-@if($errors->any())<div class="alert alert-danger" role="alert">{{ $errors->first() }}</div>@endif
-<form method="GET" class="compact-filters dashboard-panel"><div class="filter-search"><label class="form-label" for="result-exam">Examination</label><select id="result-exam" name="exam_id" class="form-select form-select-sm"><option value="">Select examination</option>@foreach($exams as $option)<option value="{{ $option->id }}" @selected(($filters['exam_id']??'')==$option->id)>{{ $option->code }} / {{ $option->name }}</option>@endforeach</select></div><div class="filter-status"><label class="form-label" for="result-class">Class</label><select id="result-class" name="exam_class_id" class="form-select form-select-sm"><option value="">Select class</option>@foreach($classes as $option)<option value="{{ $option->id }}" @selected(($filters['exam_class_id']??'')==$option->id)>{{ $option->schoolClass->name }}</option>@endforeach</select></div><div class="filter-status"><label class="form-label" for="result-cohort">Section</label><select id="result-cohort" name="section_label" class="form-select form-select-sm"><option value="">All sections</option>@foreach($sectionLabels as $label)<option value="{{ $label }}" @selected(($filters['section_label']??'')===$label)>{{ $label?:'Sectionless' }}</option>@endforeach</select></div><button class="btn btn-sm btn-primary">Load</button><a class="btn btn-sm btn-outline-secondary" href="{{ route('admin.results') }}">Reset</a></form>
-@if($scope)
-<details class="dashboard-panel mb-3"><summary>Process Complete Class</summary><p class="small text-secondary">Processing requires the explicit Processing state and every current applicable submission Verified. Section filters affect display only; processing always includes all class sections. Existing identical source revisions are reused.</p><form method="POST" action="{{ route('admin.results.process') }}">@csrf @foreach($scope as $key=>$value)<input type="hidden" name="{{ $key }}" value="{{ $value }}">@endforeach<input type="hidden" name="request_key" value="{{ $requestKey }}"><label class="small"><input type="checkbox" name="confirmed" value="1" required> Confirm processing of the whole class.</label><button class="btn btn-sm btn-primary">Process Verified Marks</button></form></details>
-@endif
-@if($class?->hasOutput())
-<p class="small"><a href="{{ route('admin.exports',['kind'=>'results','exam_class_id'=>$class->id,'result_generation'=>$class->result_generation,'section_label'=>$filters['section_label']??null]) }}">Export Results (XLSX)</a> / <a href="{{ route('admin.exports',['kind'=>'merit','exam_class_id'=>$class->id,'result_generation'=>$class->result_generation,'section_label'=>$filters['section_label']??null]) }}">Export Merit List (XLSX)</a></p>
-<p class="small">Generation {{ $class->result_generation }} / {{ $class->result_state }} / Source {{ $class->processed_source_revision }} / Current class source {{ $class->source_revision }} / Policy {{ $class->grading_version }} / {{ $class->verified_at?'Separately verified':'Awaiting result verification' }}</p>
-<x-admin.panel title="Student Results" heading-id="result-students"><x-slot:count>{{ $records->total() }} matching students</x-slot:count><div class="table-responsive"><table class="table table-sm align-middle"><thead><tr><th>Student ID</th><th>Name</th><th>Section</th><th>Marks</th><th>Percentage</th><th>GPA</th><th>Result</th><th>Details</th></tr></thead><tbody>@forelse($records as $record)<tr><td>{{ $record->document()['identity']['student_code'] }}</td><td>{{ $record->document()['identity']['full_name'] }}</td><td>{{ $record->document()['identity']['section']??'Sectionless' }}</td><td>{{ $record->obtained_total }} / {{ $record->applicable_max_total }}</td><td>{{ $record->percentage_display }}</td><td>{{ $record->gpa_display??'N/A' }}</td><td>{{ $record->result_status }}</td><td><details><summary>Subjects</summary><a class="small" href="{{ route('admin.marksheets.pdf',$record) }}">Download PDF</a><table class="table table-sm table-bordered"><thead><tr><th>Subject</th><th>Theory</th><th>Practical</th><th>Total</th><th>Components pass</th><th>Grade</th><th>Point</th></tr></thead><tbody>@foreach($record->document()['subjects'] as $subject)<tr><td>{{ $subject['configuration']['code_snapshot'] }} / {{ $subject['configuration']['name_snapshot'] }}</td><td>{{ $subject['marks']['theory_absent']?'Absent':($subject['marks']['theory_mark']??'N/A') }}</td><td>{{ $subject['marks']['practical_absent']?'Absent':($subject['marks']['practical_mark']??'N/A') }}</td><td>{{ $subject['subject_obtained'] }} / {{ $subject['subject_max'] }}</td><td>{{ $subject['component_passed']?'Yes':'No' }}</td><td>{{ $subject['grade_code'] }}</td><td>{{ $subject['grade_point']??'N/A' }}</td></tr>@endforeach</tbody></table></details></td></tr>@empty<tr><td colspan="8">No results in this selection.</td></tr>@endforelse</tbody></table></div><x-admin.pagination :paginator="$records" /></x-admin.panel>
-<section id="merit" class="mt-3"><x-admin.panel title="Merit List" heading-id="merit-heading"><p class="small text-secondary">Stored competition ranks were assigned by exact Merge Sort ordering. Only complete Pass results rank. Identical academic subject/configuration cohorts share a ranking sequence across all sections; section filters retain original ranks.</p><div class="table-responsive"><table class="table table-sm align-middle"><thead><tr><th>Rank</th><th>Student ID</th><th>Name</th><th>Section</th><th>Comparable subject set</th><th>Percentage</th><th>GPA</th></tr></thead><tbody>@forelse($merit as $record)<tr><td>{{ $record->rank_number }}</td><td>{{ $record->document()['identity']['student_code'] }}</td><td>{{ $record->document()['identity']['full_name'] }}</td><td>{{ $record->document()['identity']['section']??'Sectionless' }}</td><td>{{ implode(', ',array_column($record->document()['comparability']['subjects']??[],'code')) }}</td><td>{{ $record->percentage_display }}</td><td>{{ $record->gpa_display }}</td></tr>@empty<tr><td colspan="7">No eligible merit results.</td></tr>@endforelse</tbody></table></div><x-admin.pagination :paginator="$merit" /></x-admin.panel></section>
-<section id="review" class="mt-3"><x-admin.panel title="Processed Result Verification" heading-id="result-verification"><p class="small">Verification attests the sealed output against its exact current source. Publication requires a separate explicit action and backup attestation.</p>@if($class->result_state==='Processed' && !$class->verified_at)<form method="POST" action="{{ route('admin.results.verify',$class->result_generation) }}">@csrf @foreach($scope as $key=>$value)<input type="hidden" name="{{ $key }}" value="{{ $value }}">@endforeach<label class="form-label" for="result-review-reason">Review reason</label><input id="result-review-reason" class="form-control form-control-sm" name="reason" maxlength="1000" required><label class="small my-2"><input type="checkbox" name="confirmed" value="1" required> Confirm separate review of this complete result revision.</label><button class="btn btn-sm btn-primary">Verify Class Results</button></form>@else<p class="small">{{ $class->verified_at?'Verification already recorded; historical evidence cannot be overwritten.':'Incomplete run cannot be verified.' }}</p>@endif</x-admin.panel></section>
-<section class="mt-3"><x-admin.panel title="Publication" heading-id="result-publication"><p class="small">Current publication: {{ $class->result_state }}. Withdrawal permanently ends public access for this class.</p><form method="POST" action="{{ route('admin.results.publication') }}">@csrf @foreach($scope as $key=>$value)<input type="hidden" name="{{ $key }}" value="{{ $value }}">@endforeach<input type="hidden" name="result_generation" value="{{ $class->result_generation }}"><input type="hidden" name="class_revision" value="{{ $class->revision }}"><input type="hidden" name="grant_epoch" value="{{ $class->grant_epoch }}">@if($class->isPublished())<label for="withdrawal-category" class="form-label">Withdrawal category</label><select id="withdrawal-category" name="withdrawal_category" class="form-select form-select-sm"><option value="">Select exposure category</option><option value="incorrect">Incorrect result</option><option value="unauthorized">Unauthorized exposure</option><option value="privacy">Privacy-sensitive exposure</option></select>@endif<label for="publication-reason" class="form-label">Reason</label><input id="publication-reason" class="form-control form-control-sm" name="reason" maxlength="1000" required><label class="form-label mt-2" for="backup-reference">Backup checkpoint reference (identifier only; no secrets)</label><input id="backup-reference" class="form-control form-control-sm" name="backup_reference" maxlength="100" pattern="[A-Za-z0-9][A-Za-z0-9._-]{0,99}"><label class="small my-2 d-block"><input type="checkbox" name="backup_confirmed" value="1"> I attest a successful backup exists for this new publication revision. This is manual attestation, not automated backup verification.</label><label class="small my-2 d-block"><input type="checkbox" name="confirmed" value="1" required> Confirm this publication operation.</label><div class="d-flex gap-2">@if($exam->status==='Processing')@if($class->result_state==='Verified')<button class="btn btn-sm btn-primary" name="action" value="publish">Publish Verified Revision</button>@endif
-@endif
-@if($class->isPublished())<button class="btn btn-sm btn-outline-secondary" name="action" value="withdraw">Withdraw Current Revision</button>@endif
-</div></form></x-admin.panel></section>
-@else<section id="review"><p class="small mt-3">Select examination/class scope. No processed result revision is available yet.</p></section><section id="merit"><p class="small">No eligible merit results are available yet.</p></section>@endif
+<div class="results-page" data-results-ui>
+    <div class="dashboard-heading mb-2">
+        <h1 class="page-title">Results</h1>
+        @if ($class?->hasOutput())
+            <div class="dashboard-actions" data-result-scope>
+                @foreach (['results' => 'Export Results', 'merit' => 'Export Merit List'] as $kind => $text)
+                    <a class="btn btn-sm btn-outline-secondary" href="{{ route('admin.exports', ['kind' => $kind, 'exam_class_id' => $class->id, 'result_generation' => $class->result_generation, 'section_label' => $section]) }}">{{ $text }} (XLSX)</a>
+                @endforeach
+            </div>
+        @endif
+    </div>
+    @if (session('resultsSaved'))<p role="status" class="alert alert-success py-2 small">{{ session('resultsSaved') }}</p>@endif
+    @if ($errors->any())<div class="alert alert-danger py-2 small" role="alert">{{ $errors->first() }}</div>@endif
+
+    <form action="{{ route('admin.results') }}" method="get" class="compact-filters dashboard-panel" data-result-filters
+          data-classes="{{ $options->toJson() }}">
+        <div>
+            <label class="form-label" for="result-exam">Examination</label>
+            <select id="result-exam" name="exam_id" class="form-select form-select-sm">
+                <option value="">Select examination</option>
+                @foreach ($exams as $option)
+                    <option value="{{ $option->id }}" @selected($exam?->is($option))>{{ $option->code }} · {{ $option->name }}</option>
+                @endforeach
+            </select>
+        </div>
+        <div>
+            <label class="form-label" for="result-class">Class</label>
+            <select id="result-class" name="exam_class_id" class="form-select form-select-sm" @disabled(! $exam)>
+                <option value="">Select class</option>
+                @foreach ($options->where('exam', $exam?->id) as $option)
+                    <option value="{{ $option['id'] }}" @selected($class?->id === $option['id'])>{{ $option['name'] }}</option>
+                @endforeach
+            </select>
+        </div>
+        <div data-result-sections{{ $sectionLabels ? '' : ' hidden' }}>
+            <label class="form-label" for="result-cohort">Section</label>
+            <select id="result-cohort" name="section_label" class="form-select form-select-sm" @disabled(! $sectionLabels)>
+                <option value="">All sections</option>
+                @foreach ($sectionLabels as $label)
+                    <option value="{{ $label }}" @selected($section === $label)>{{ $label }}</option>
+                @endforeach
+            </select>
+        </div>
+        <button class="btn btn-sm btn-primary" type="submit">Load</button>
+        <a class="btn btn-sm btn-outline-secondary" href="{{ route('admin.results') }}">Reset</a>
+    </form>
+
+    <p class="small text-secondary" data-result-prompt role="status" hidden>Load the selection to update results.</p>
+    <div data-result-scope>
+        @if (! $class)
+            <div class="dashboard-panel result-empty" id="review">
+                <span id="merit"></span>
+                @if ($exams->isEmpty()) No examinations have been created.
+                @elseif (! $exam) Select an examination and class to view results and merit.
+                @elseif ($options->where('exam', $exam->id)->isEmpty()) No classes are configured for this examination.
+                @else Select a class to view its results and merit.
+                @endif
+            </div>
+        @else
+            <div class="dashboard-panel result-overview mb-2">
+                <div class="d-flex flex-wrap gap-2 justify-content-between align-items-center">
+                    <h2 class="fs-6 mb-0">{{ $class->schoolClass->name }}@if (filled($section)) · Section {{ $section }}@endif</h2>
+                    <span class="small text-secondary">{{ $exam->status }} · {{ $class->result_state === 'Pending' ? 'Not processed' : $class->result_state }}</span>
+                </div>
+                <dl class="result-metrics">
+                    <div><dt>Students</dt><dd>{{ $summary['students'] }}</dd></div>
+                    <div><dt>Verified marks · whole class</dt><dd>{{ $summary['verified'] }} / {{ $summary['expected'] }}</dd></div>
+                    <div><dt>Pass</dt><dd>{{ $summary['pass'] ?? '—' }}</dd></div>
+                    <div><dt>NG</dt><dd>{{ $summary['ng'] ?? '—' }}</dd></div>
+                    <div><dt>Publication</dt><dd>{{ $class->published_at ? $class->result_state : 'Not published' }}</dd></div>
+                </dl>
+                <div id="review">
+                    @if ($summary['blocker'])
+                        <p class="mb-0 small text-secondary" role="status">{{ $summary['blocker'] }}</p>
+                    @endif
+                    @if ($summary['action'])
+                        @include('admin.partials.result-action', ['action' => $summary['action']])
+                    @endif
+                </div>
+            </div>
+            @if ($records)
+                @include('admin.partials.result-list', ['rows' => $records, 'ranking' => false])
+                <section id="merit" class="mt-2">
+                    @include('admin.partials.result-list', ['rows' => $merit, 'ranking' => true])
+                </section>
+            @else
+                <p class="dashboard-panel result-empty" id="merit">No results or merit list yet. Process this class once all marks are verified.</p>
+            @endif
+        @endif
+    </div>
+</div>
 @endsection

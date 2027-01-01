@@ -20,10 +20,20 @@ class ResultsTest extends ResultWorkflowTestCase
         $this->prepareResultSource();
         $this->get('/admin/results')->assertOk()->assertSee('id="review"', false)->assertSee('id="merit"', false)->assertDontSee('Publish Preview');
         $this->get('/admin/marks-entry')->assertOk();
+        $url = '/admin/results?exam_id='.$this->f['exam'].'&exam_class_id='.$this->f['class'];
+        $this->get($url)->assertOk()->assertSee('Move the examination to Processing')
+            ->assertSee('Result Processing')->assertSee('Merit List')->assertDontSee('Result Lookup Key Maintenance')
+            ->assertDontSee('Processing Preview')->assertDontSee('Merit Preview')->assertDontSee('Sample data')
+            ->assertDontSee('name="request_key"', false)->assertViewHas('sectionLabels', $this->resultCohorts);
+        $this->get('/admin/settings')->assertOk()->assertSee('Result Lookup Key Maintenance')->assertSee(route('admin.lookup-keys'));
+        $this->get($url.'&section_label=Unlisted')->assertNotFound();
         $this->postJson('/admin/results/process', $this->resultPayload())->assertConflict();
         $this->openProcessing();
         $data = $this->resultPayload();
-        $this->post('/admin/results/process', $data)->assertRedirect();
+        $this->get($url)->assertOk()->assertSee('Process class results')->assertSee('name="request_key"', false)
+            ->assertDontSee('Verify Class Results')->assertViewHas('summary', fn ($summary) => $summary['students'] === 4
+                && $summary['verified'] === 8 && $summary['expected'] === 8 && $summary['action'] === 'process');
+        $this->post('/admin/results/process', $data + ['return_section' => 'A'])->assertRedirectContains('section_label=A');
         $class = ExamClass::findOrFail($this->f['class']);
         $this->assertSame('Processed', $class->result_state);
         $this->assertSame(3, $class->studentResults()->whereNotNull('rank_number')->count());
@@ -59,9 +69,31 @@ class ResultsTest extends ResultWorkflowTestCase
         $this->assertSame(1, (int) ExamClass::find($this->f['class'])->result_generation);
         $this->assertSame(1, (int) DB::table('exam_classes')->where('id', $this->f['class'])->value('result_generation'));
         $url = '/admin/results?exam_id='.$this->f['exam'].'&exam_class_id='.$this->f['class'].'&result_generation='.$class->result_generation;
-        $this->get($url)->assertOk()->assertSee('170.00')->assertSee('3.92')->assertSee('Verify Class Results')->assertDontSee('Publish Preview');
+        $this->get($url)->assertOk()->assertSee('170.00')->assertSee('3.92')->assertSee('Verify Class Results')->assertDontSee('Publish Preview')
+            ->assertDontSee('name="backup_reference"', false)->assertDontSee('name="request_key"', false)
+            ->assertViewHas('summary', fn ($summary) => $summary['pass'] === 3 && $summary['ng'] === 1);
         $this->get($url.'&section_label='.$this->resultCohorts[1])->assertOk()->assertViewHas('merit', fn ($rows) => $rows->pluck('rank_number')->all() === [1, 3]);
         $this->assertSame(0, ExamClass::whereNotNull('published_at')->count());
+    }
+
+    public function test_sectionless_scope_and_cross_exam_selection_have_no_stale_controls(): void
+    {
+        $url = '/admin/results?exam_id='.$this->f['exam'].'&exam_class_id='.$this->f['class'];
+        $this->get($url)->assertOk()->assertSee('Complete and lock the examination subjects.')->assertSee('No results or merit list')
+            ->assertSee('data-result-sections hidden', false)->assertDontSee('name="request_key"', false)
+            ->assertViewHas('sectionLabels', []);
+        $this->prepareResultSource();
+        $this->get($url)->assertOk()->assertViewHas('sectionLabels', []);
+        $this->get('/admin/results?exam_id='.$this->f['exam'].'&exam_class_id='.DB::table('exam_classes')->min('id'))->assertNotFound();
+    }
+
+    public function test_missing_verification_blocks_processing_even_when_filtering_by_section(): void
+    {
+        $this->prepareResultSource(false);
+        $url = '/admin/results?exam_id='.$this->f['exam'].'&exam_class_id='.$this->f['class'].'&section_label=A';
+        $this->get($url)->assertOk()->assertSee('Verify all marks for this class')->assertDontSee('name="request_key"', false)
+            ->assertViewHas('summary', fn ($summary) => $summary['students'] === 2 && $summary['expected'] === 8
+                && $summary['verified'] === 6 && $summary['pass'] === null && $summary['action'] === null);
     }
 
     public function test_processing_audit_rollback_and_exam_lock_contention_leave_no_partial_outputs(): void

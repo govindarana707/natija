@@ -58,6 +58,17 @@ class GradeSheetRenderingTest extends TestCase
         $this->assertStringContainsString('Credit hours are unavailable', $html);
     }
 
+    public function test_short_gpa_sheet_fits_on_one_a4_page(): void
+    {
+        $document = ['result_system' => 'GPA'] + $this->document();
+        $document['subjects'] = array_fill(0, 6, $document['subjects'][0]);
+        $sheet = app(ResultDocument::class)->fromDocument($document);
+        $pdf = app(MarksheetPdf::class)->render($sheet);
+
+        $this->assertSame(1, preg_match_all('/\/Type\s*\/Page\b/', $pdf));
+        $this->assertStringContainsString('/MediaBox', $pdf);
+    }
+
     public function test_gpa_pdf_handles_many_subjects(): void
     {
         $document = ['result_system' => 'GPA'] + $this->document();

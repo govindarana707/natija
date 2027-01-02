@@ -1,4 +1,4 @@
-<article class="marksheet-paper result-sheet {{ $sheet['system'] === 'GPA' ? 'gpa-result-sheet' : '' }}" data-marksheet-sheet aria-label="Academic result sheet">
+<article class="marksheet-paper result-sheet {{ $sheet['system'] === 'GPA' ? 'gpa-result-sheet' : '' }} {{ ! empty($singlePageLayout) ? 'single-page-layout' : '' }}" data-marksheet-sheet aria-label="Academic result sheet">
     @if ($sheet['system'] === 'GPA')
         <span class="online-copy-label">ONLINE COPY</span>
     @endif
@@ -102,18 +102,20 @@
         </tr></tbody>
     </table>
     @if ($sheet['system'] === 'GPA')
-        <div class="grade-sheet-signatures">
-            <div><span>Class Teacher</span></div>
-            <div class="school-seal-space"><span>School Seal</span></div>
-            <div><span>Principal</span></div>
-        </div>
-        <section class="grade-sheet-notice">
-            <strong>IMPORTANT NOTICE</strong>
-            <p>This is a computer-generated grade sheet issued for informational purposes only. It is not a substitute for the original academic document. Please obtain the original, duly signed and sealed grade sheet from the school administration.</p>
-        </section>
-        <table class="grade-sheet-footer"><tbody><tr>
-            <td>Electronically generated document</td><td>Powered by NATIJA</td>
-        </tr></tbody></table>
+        <div class="grade-sheet-closing">
+            <div class="grade-sheet-signatures">
+                <div><span>Class Teacher</span></div>
+                <div class="school-seal-space"><span>School Seal</span></div>
+                <div><span>Principal</span></div>
+            </div>
+            <section class="grade-sheet-notice">
+                <strong>IMPORTANT NOTICE</strong>
+                <p>This is a computer-generated grade sheet issued for informational purposes only. It is not a substitute for the original academic document. Please obtain the original, duly signed and sealed grade sheet from the school administration.</p>
+            </section>
+            <table class="grade-sheet-footer"><tbody><tr>
+                <td>Electronically generated document</td><td>Powered by NATIJA</td>
+            </tr></tbody></table>
+            </div>
     @else
         <div class="grade-sheet-signatures">
             <div><span>Class Teacher</span></div>

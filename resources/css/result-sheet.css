@@ -78,13 +78,14 @@
     .result-sheet-print .portal-results-content { width: auto; max-width: none; margin: 0; padding: 0; }
 }
 
-/* GPA grade sheets retain the shared page structure with a school-issued layout. */
+/* GPA sheets use a flowing A4 layout. */
 .result-sheet.gpa-result-sheet {
     position: relative;
-    font-family: "DejaVu Serif", "Times New Roman", serif;
+    font-family: "Times New Roman", "DejaVu Serif", serif;
     border: 3px double #222;
     padding: 8mm;
     color: #111;
+    font-size: 11pt;
 }
 .gpa-result-sheet .online-copy-label {
     position: absolute;
@@ -95,20 +96,21 @@
 }
 .gpa-result-sheet .grade-sheet-header {
     border-bottom: 3px double #222;
-    padding: 4mm 0 3mm;
-    margin-bottom: 3mm;
+    padding: 4mm 0 4mm;
+    margin-bottom: 4mm;
 }
 .gpa-result-sheet .grade-school-logo { display: block; max-width: 32mm; max-height: 18mm; margin: 0 auto 2mm; }
-.gpa-result-sheet .grade-sheet-school { font-size: 17pt; }
-.gpa-result-sheet .grade-sheet-title { margin-top: 3mm; letter-spacing: 1pt; }
-.gpa-result-sheet .grade-sheet-info { margin-bottom: 3mm; }
-.gpa-result-sheet .grade-sheet-info > tbody > tr > td { width: 50%; padding: 1mm 2mm 1mm 0; }
+.gpa-result-sheet .grade-sheet-school { font-size: 21pt; }
+.gpa-result-sheet .grade-sheet-title { font-size: 17pt; margin-top: 3mm; letter-spacing: 1pt; }
+.gpa-result-sheet .grade-sheet-exam { font-size: 12pt; }
+.gpa-result-sheet .grade-sheet-info { margin-bottom: 4mm; }
+.gpa-result-sheet .grade-sheet-info > tbody > tr > td { width: 50%; padding: 1.2mm 2mm 1.2mm 0; }
 .gpa-result-sheet .grade-info-pair { width: 100%; margin: 0; }
 .gpa-result-sheet .grade-info-pair th,
 .gpa-result-sheet .grade-info-pair td { padding: 0; border: 0; text-align: left; vertical-align: top; }
-.gpa-result-sheet .grade-info-pair th { width: 43%; font-size: 9pt; font-weight: bold; }
-.gpa-result-sheet .grade-info-pair .info-colon { width: 4%; }
-.gpa-result-sheet .grade-info-pair .info-value { width: 53%; word-wrap: break-word; overflow-wrap: break-word; }
+.gpa-result-sheet .grade-info-pair th { width: 39%; font-size: 10pt; font-weight: bold; }
+.gpa-result-sheet .grade-info-pair .info-colon { width: 3%; }
+.gpa-result-sheet .grade-info-pair .info-value { width: 58%; word-wrap: break-word; overflow-wrap: break-word; }
 .gpa-result-sheet .grade-number { width: 7%; }
 .gpa-result-sheet .grade-code { width: 15%; }
 .gpa-result-sheet .grade-name { width: 34%; }
@@ -116,36 +118,56 @@
 .gpa-result-sheet .grade-value { width: 12%; }
 .gpa-result-sheet .grade-point { width: 17%; }
 .gpa-result-sheet .grade-subject-table th,
-.gpa-result-sheet .grade-subject-table td { padding: 1.5mm 1mm; border: 0.5pt solid #777; }
+.gpa-result-sheet .grade-subject-table td {
+    padding: 2.3mm 1mm;
+    border: 0.5pt solid #777;
+}
 .gpa-result-sheet .grade-subject-table th { background: #eee; }
-.gpa-result-sheet .grade-sheet-summary { margin-top: 3mm; border: 0; }
-.gpa-result-sheet .grade-sheet-summary td { padding: 1mm 0; border: 0; }
+.gpa-result-sheet .grade-sheet-summary { margin-top: 4mm; border: 0.5pt solid #777; }
+.gpa-result-sheet .grade-sheet-summary td { width: 50%; padding: 2.5mm; }
 .gpa-result-sheet .grade-sheet-summary strong,
-.gpa-result-sheet .grade-sheet-summary td span { display: inline; font-size: 10pt; }
-.gpa-result-sheet .grade-sheet-signatures { margin: 13mm 0 3mm; }
-.gpa-result-sheet .grade-sheet-signatures > div { width: 33.333%; padding: 0 5mm; }
-.gpa-result-sheet .grade-sheet-signatures .school-seal-space span { border: 0; padding-top: 3mm; }
-.gpa-result-sheet .grade-sheet-notice { border-top: 0.5pt solid #777; padding-top: 2mm; font-size: 8.5pt; line-height: 1.35; }
+.gpa-result-sheet .grade-sheet-summary td span { display: inline; font-size: 11pt; }
+.gpa-result-sheet .grade-sheet-closing { padding-top: 6mm; }
+.gpa-result-sheet .grade-sheet-signatures { margin: 0 0 4mm; }
+.gpa-result-sheet .grade-sheet-signatures > div { width: 33.333%; padding: 0 5mm; vertical-align: bottom; }
+.gpa-result-sheet .grade-sheet-signatures > div:not(.school-seal-space) span { margin-top: 26mm; }
+.gpa-result-sheet .grade-sheet-signatures .school-seal-space span {
+    width: 25mm;
+    height: 25mm;
+    margin: 0 auto;
+    padding: 0;
+    border: 0.5pt solid #888;
+    border-radius: 50%;
+    line-height: 25mm;
+    font-size: 9pt;
+}
+.gpa-result-sheet .grade-sheet-notice { border-top: 0.5pt solid #777; padding-top: 2mm; font-size: 10pt; line-height: 1.4; }
 .gpa-result-sheet .grade-sheet-notice p, .gpa-result-sheet .credit-configuration-note { margin: 1mm 0; }
-.gpa-result-sheet .credit-configuration-note { font-size: 8.5pt; }
-.gpa-result-sheet .grade-sheet-footer { margin-top: 2mm; border-top: 0.5pt solid #777; font-size: 8pt; }
+.gpa-result-sheet .credit-configuration-note { font-size: 9pt; }
+.gpa-result-sheet .grade-sheet-footer { margin-top: 2mm; border-top: 0.5pt solid #777; font-size: 9pt; }
 .gpa-result-sheet .grade-sheet-footer td { width: 50%; padding-top: 1.5mm; }
 .gpa-result-sheet .grade-sheet-footer td:last-child { text-align: right; }
-.gpa-result-sheet .grade-sheet-signatures,
-.gpa-result-sheet .grade-sheet-notice,
-.gpa-result-sheet .grade-sheet-footer { page-break-inside: avoid; break-inside: avoid; }
+.gpa-result-sheet .grade-sheet-closing { page-break-inside: avoid; break-inside: avoid; }
+@media screen {
+    .result-sheet.gpa-result-sheet { display: flex; flex-direction: column; min-height: 297mm; }
+    .gpa-result-sheet .grade-sheet-closing { margin-top: auto; }
+}
 @media screen and (max-width: 575.98px) {
-    .result-sheet.gpa-result-sheet { padding: 5mm; }
+    .result-sheet.gpa-result-sheet { min-height: 0; padding: 5mm; font-size: 10pt; }
     .gpa-result-sheet .grade-sheet-info > tbody > tr,
     .gpa-result-sheet .grade-sheet-info > tbody > tr > td { display: block; width: 100%; }
     .gpa-result-sheet .grade-subject-table { min-width: 540px; }
+    .gpa-result-sheet .grade-sheet-closing { margin-top: 6mm; }
 }
 @media print {
     .result-sheet.gpa-result-sheet {
         page: natija-premium-grade-sheet;
+        display: flex;
+        flex-direction: column;
         border: 3px double #222;
         padding: 8mm;
-        min-height: 0;
+        min-height: 275mm;
     }
+    .gpa-result-sheet .grade-sheet-closing { margin-top: auto; }
     @page natija-premium-grade-sheet { size: A4 portrait; margin: 10mm 12mm; }
 }

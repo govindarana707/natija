@@ -110,7 +110,8 @@ Enrollment and identity at roster time, eligibility, roll snapshot and permanent
 - `symbol varchar(30)?`, `allocation_mode varchar(10)?`, `allocation_bs_year smallint unsigned?`, `allocated_by bigint unsigned?`, `allocated_at datetime(6)?`
 
 - PK `id`
-- Unique `exam_id + student_id`, `id + exam_class_id + class_id + section_label`, `id + exam_class_id`, `symbol`, `id + student_id + exam_class_id`
+- Unique `exam_id + student_id`, `id + exam_class_id + class_id + section_label`, `id + exam_class_id`, `id + student_id + exam_class_id`
+- Nonunique index `symbol`. New symbol writes must match the student and examination session in `session_symbols`.
 - Index `enrollment_id`, `recorded_by`, `exam_class_id + exam_id + class_id`, `enrollment_id + student_id + class_id + section_label`, `allocated_by`
 - FK `recorded_by` → `users(id)`
 - FK `exam_class_id, exam_id, class_id` → `exam_classes(id, exam_id, class_id)`
@@ -296,3 +297,9 @@ Encrypted session payload, login version and at most one current public result g
 - Index `grant_expires_at`, `grant_result_id`, `last_activity`, `user_id`
 - FK `user_id` → `users(id)`
 - FK `grant_result_id` → `student_results(id)`
+
+
+
+### session_symbols
+
+One immutable assignment per academic session and student. The primary key is `(session_id, student_id)` referencing academic sessions and students. The globally unique `symbol` is a case-sensitive string of up to 30 uppercase ASCII letters, digits or hyphens. Legacy aliases stay reserved through participant history. Repeated values in participant snapshots are expected across exams. The public lookup key includes the examination ID.

@@ -305,3 +305,11 @@ tests and the production build cover the updated interface.
 Participants & Schedule now allocates missing symbols on finalization and uses
 a shared schedule dialog. Subject scheduling remains optional. Focused workflow
 and allocation tests and the production build were run.
+
+## Academic session symbol ownership
+
+Finalization resolves all Included participants in the roster transaction. Repeated examinations use one session/student assignment. The approved conflict rule chooses the sole published number when historical assignments disagree. An ambiguous or mismatched publication blocks new assignments pending review. Previously assigned participant symbols and sealed outputs stay immutable.
+
+The scoped MySQL regression run passed 26 tests with 528 assertions, including a competing writer, stale requests, recovery, protected history, publication lookup and PDF rendering. Focused Pint and the production build passed. Browser review is reserved for the owner.
+
+Deploy the session-symbol migration with examination writes paused. Review unresolved historical owners before enabling allocation. Use **Generate Missing Symbols** in Participants & Schedule for eligible older classes. See the DS06 migration and recovery instructions.

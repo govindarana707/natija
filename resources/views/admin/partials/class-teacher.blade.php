@@ -1,45 +1,47 @@
-<details id="class-teacher" class="dashboard-panel mb-2" @if (isset($filters['class_id']) || $errors->any()) open @endif>
-    <summary class="fw-semibold small text-primary">Assign Class Teacher</summary>
-    @if ($classOptions->isEmpty() || $eligibleTeachers->isEmpty())
-        <p class="small text-secondary mt-2 mb-0">An active session, class and teacher are required.</p>
-    @else
-        <form method="post" action="{{ route('admin.assignments.class-teacher') }}" class="mt-2">
+<div class="modal fade" id="assignment-change" tabindex="-1" aria-labelledby="change-heading" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-fullscreen-sm-down">
+        <form class="modal-content" method="post">
             @csrf
-            <input type="hidden" name="session_id" value="{{ $classOptions->first()->session_id }}">
-            <div class="row g-2">
-                <div class="col-md-3">
-                    <label for="homeroom-class" class="form-label">Current class</label>
-                    <select id="homeroom-class" class="form-select form-select-sm" name="class_id" required>
-                        <option value="">Select class</option>
-                        @foreach ($classOptions as $offering)
-                            <option value="{{ $offering->id }}" @selected(old('class_id', $filters['class_id'] ?? null) == $offering->id)>{{ $offering->name }} · {{ $offering->section_mode }}</option>
-                        @endforeach
-                    </select>
-                </div>
-                @if ($classOptions->contains('section_mode', 'Sectioned'))
-                    <div class="col-md-2">
-                        <label for="homeroom-section" class="form-label">Section if applicable</label>
-                        <input id="homeroom-section" class="form-control form-control-sm" name="section_label" maxlength="40" value="{{ old('section_label') }}">
-                    </div>
-                @endif
-                <div class="col-md">
-                    <label for="homeroom-teacher" class="form-label">Class Teacher</label>
-                    <select id="homeroom-teacher" class="form-select form-select-sm" name="teacher_user_id" required>
-                        <option value="">Select teacher</option>
-                        @foreach ($eligibleTeachers as $teacher)
-                            <option value="{{ $teacher->id }}" @selected(old('teacher_user_id') == $teacher->id)>{{ $teacher->teacher_code }} · {{ $teacher->full_name }}</option>
-                        @endforeach
-                    </select>
-                </div>
-                <div class="col-md">
-                    <label for="homeroom-reason" class="form-label">Reason</label>
-                    <input class="form-control form-control-sm" id="homeroom-reason" name="reason" maxlength="500" required value="{{ old('reason') }}">
-                </div>
+            <div class="modal-header py-2">
+                <h2 class="modal-title fs-6" id="change-heading"></h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
-            <div class="d-flex flex-wrap gap-2 align-items-center mt-2 small">
-                <label><input type="checkbox" name="confirmed" value="1" required> Confirm immediate class responsibility</label>
-                <button class="btn btn-sm btn-primary">Assign Class Teacher</button>
+            <div class="modal-body small">
+                <p class="fw-semibold text-break mb-2" data-context></p>
+                <fieldset disabled data-appointment>
+                    <input type="hidden" name="session_id">
+                    <input type="hidden" name="class_id">
+                    <div class="mb-2">
+                        <label for="appointment-section" class="form-label">Section</label>
+                        <input class="form-control form-control-sm" id="appointment-section" name="section_label" maxlength="40">
+                    </div>
+                </fieldset>
+                <fieldset disabled data-lifecycle>
+                    <input type="hidden" name="action">
+                    <input type="hidden" name="expected_updated_at">
+                </fieldset>
+                <div class="mb-2" data-staff>
+                    <label for="assignment-candidate" class="form-label">Teacher</label>
+                    <select class="form-select form-select-sm" id="assignment-candidate" required disabled>
+                        <option value="">Select teacher</option>
+                        @foreach ($teachers as $candidate)
+                            @if ($candidate->employment_status === 'Active')
+                                <option value="{{ $candidate->id }}" data-active="{{ (int) ($candidate->status === 'Active') }}">{{ $candidate->full_name }} · {{ $candidate->teacher_code }}</option>
+                            @endif
+                        @endforeach
+                    </select>
+                </div>
+                <label class="form-label" for="change-reason">Reason</label>
+                <textarea id="change-reason" class="form-control form-control-sm mb-2" name="reason" rows="2" maxlength="500" required></textarea>
+                <label class="form-check">
+                    <input class="form-check-input" type="checkbox" name="confirmed" value="1" required>
+                    <span class="form-check-label">I confirm this change takes effect immediately.</span>
+                </label>
+            </div>
+            <div class="modal-footer py-2">
+                <button class="btn btn-sm btn-outline-secondary" type="button" data-bs-dismiss="modal">Cancel</button>
+                <button class="btn btn-sm btn-primary" type="submit" disabled></button>
             </div>
         </form>
-    @endif
-</details>
+    </div>
+</div>

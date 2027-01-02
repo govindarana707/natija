@@ -1,31 +1,151 @@
 @extends('layouts.admin')
 @section('title', 'Teacher Assignments')
-@section('preview-note', 'Official assignment records / Historical responsibility is preserved.')
+@section('preview-note', '')
 @section('content')
-<div class="subjects-page" data-academic-structure>
-    <div class="dashboard-heading"><div><h1 class="page-title">Teacher Assignments</h1><p class="page-subtitle">Teacher responsibility and retained assignment history.</p></div><a class="btn btn-primary" href="{{ route('admin.assignments.create') }}">Add Assignment</a></div>
-    @if(session('assignmentSaved'))<p class="small" role="status">{{ session('assignmentSaved') }}</p>@endif
+<div class="subjects-page assignment-directory">
+    <div class="dashboard-heading">
+        <h1 class="page-title">Teacher Assignments</h1>
+        @if ($tab === 'subjects')
+            <a class="btn btn-sm btn-primary" href="{{ route('admin.assignments.create') }}">Add Assignment</a>
+        @endif
+    </div>
+    @if (session('assignmentSaved'))
+        <div class="alert alert-success small py-2" role="status">{{ session('assignmentSaved') }}</div>
+    @endif
+    @if ($errors->any() && !isset($creating))
+        <div class="alert alert-danger small py-2" role="alert">{{ $errors->first() }}</div>
+    @endif
+    <nav class="nav nav-tabs mb-2 small" aria-label="Assignment views">
+        @foreach (['subjects' => 'Subject Teachers', 'classes' => 'Class Teachers', 'history' => 'History'] as $key => $label)
+            <a @class(['nav-link', 'active' => $key === $tab]) @if ($key === $tab) aria-current="page" @endif
+               href="{{ route('admin.assignments', ['tab' => $key] + Arr::only($filters, ['session_id','class_id','teacher_user_id','search'])) }}">{{ $label }}</a>
+        @endforeach
+    </nav>
     <form method="get" action="{{ route('admin.assignments') }}" class="compact-filters dashboard-panel">
-        <div class="filter-search"><label class="form-label" for="assignment-search">Search</label><input id="assignment-search" name="search" class="form-control form-control-sm" value="{{ $filters['search'] ?? '' }}" maxlength="150" placeholder="Teacher or subject"></div>
-        <div class="filter-status"><label class="form-label" for="assignment-session">Academic session</label><select id="assignment-session" name="session_id" class="form-select form-select-sm"><option value="">All sessions</option>@foreach($sessions as $session)<option value="{{ $session->id }}" @selected(($filters['session_id'] ?? '') == $session->id)>{{ $session->label }}</option>@endforeach</select></div>
-        <div class="filter-status"><label class="form-label" for="assignment-status">Status</label><select id="assignment-status" name="status" class="form-select form-select-sm"><option value="">All statuses</option>@foreach(['Planned','Active','Ended','Cancelled'] as $status)<option @selected(($filters['status'] ?? '') === $status)>{{ $status }}</option>@endforeach</select></div>
-        <button class="btn btn-sm btn-primary">Filter</button><a class="btn btn-sm btn-outline-secondary" href="{{ route('admin.assignments') }}">Reset</a>
+        <input type="hidden" name="tab" value="{{ $tab }}">
+        <div class="filter-search">
+            <label class="form-label" for="assignment-search">Search</label>
+            <input class="form-control form-control-sm" id="assignment-search" name="search" maxlength="150" value="{{ $filters['search'] ?? '' }}" placeholder="Teacher or subject">
+        </div>
+        @foreach (['session_id' => ['Session', $sessions], 'class_id' => ['Class', $classes], 'teacher_user_id' => ['Teacher', $teachers], 'subject_id' => ['Subject', $subjects]] as $field => [$label, $options])
+            @continue($field === 'subject_id' && $tab === 'classes')
+            <div class="{{ $field === 'teacher_user_id' ? 'filter-search' : 'filter-status' }}">
+                <label class="form-label" for="filter-{{ $field }}">{{ $label }}</label>
+                <select class="form-select form-select-sm" id="filter-{{ $field }}" name="{{ $field }}">
+                    <option value="">All {{ strtolower($label) }}{{ $field === 'class_id' ? 'es' : 's' }}</option>
+                    @foreach ($options as $option)
+                        <option value="{{ $option->id }}" @selected(($filters[$field] ?? '') == $option->id)>
+                            @switch($field)
+                                @case('session_id') {{ $option->label }} @break
+                                @case('class_id') {{ $option->name }} · {{ $option->session->label }} @break
+                                @case('teacher_user_id') {{ $option->full_name }} · {{ $option->teacher_code }} @break
+                                @default {{ $option->name }} · {{ $option->code }}
+                            @endswitch
+                        </option>
+                    @endforeach
+                </select>
+            </div>
+        @endforeach
+        <div class="filter-status">
+            <label class="form-label" for="assignment-status">Status</label>
+            <select id="assignment-status" name="status" class="form-select form-select-sm">
+                <option value="">All statuses</option>
+                @foreach ($statuses as $status)
+                    <option @selected(($filters['status'] ?? '') === $status)>{{ $status }}</option>
+                @endforeach
+            </select>
+        </div>
+        <button class="btn btn-sm btn-primary">Filter</button>
+        <a class="btn btn-sm btn-outline-secondary" href="{{ route('admin.assignments', ['tab' => $tab]) }}">Reset</a>
     </form>
-    @if($errors->any())<div class="alert alert-danger" role="alert">{{ $errors->first() }}</div>@endif
-    <x-admin.panel title="Assignments" heading-id="assignments-heading"><x-slot:count>{{ $assignments->total() }} matching / {{ $total }} assignments</x-slot:count>
-        <div class="table-responsive"><table class="table table-sm align-middle mb-0"><caption class="visually-hidden">Official teacher assignment history. Effective dates are UTC.</caption><thead><tr><th>Session</th><th>Teacher</th><th>Class</th><th>Section</th><th>Responsibility</th><th>Effective interval (UTC)</th><th>Status</th><th>Action</th></tr></thead><tbody>
-        @forelse($assignments as $assignment)<tr><td>{{ $assignment->schoolClass->session->label }}</td><td>{{ $assignment->teacher->teacher_code }} / {{ $assignment->teacher->full_name }}</td><td>{{ $assignment->schoolClass->name }}</td><td>{{ $assignment->section_label ?: 'Sectionless' }}</td><td>
-            @if ($assignment->subject_id === null)
-                <strong class="text-primary">Class Teacher</strong>
+    <x-admin.panel :title="['subjects'=>'Subject Teachers','classes'=>'Class Teachers','history'=>'History'][$tab]" heading-id="assignments-heading">
+        <x-slot:count>
+            @if ($tab === 'classes')
+                {{ $counts->assigned }} assigned · {{ $counts->unassigned }} unassigned
             @else
-                <span class="small text-secondary">Subject Teacher · </span>{{ $assignment->subject->code }} / {{ $assignment->subject->name }}
+                {{ $assignments->total() }} matching / {{ $total }} assignments
             @endif
-        </td><td>{{ $assignment->starts_at->format('Y-m-d H:i:s') }} / {{ $assignment->ends_at?->format('Y-m-d H:i:s') ?? 'Open' }}</td><td>{{ $assignment->status }}</td><td>@if($assignment->status === 'Planned')<details><summary>Manage</summary><form method="POST" action="{{ route('admin.assignments.lifecycle', $assignment) }}">@csrf<input type="hidden" name="expected_updated_at" value="{{ $assignment->updated_at->format('Y-m-d H:i:s.u') }}"><label class="form-label" for="assignment-reason-{{ $assignment->id }}">Reason</label><input id="assignment-reason-{{ $assignment->id }}" name="reason" class="form-control form-control-sm" maxlength="500" required><label class="small"><input type="checkbox" name="confirmed" value="1" required> Confirm operation</label><div class="d-flex gap-2"><button name="action" value="activate" class="btn btn-sm btn-primary">Activate</button><button name="action" value="cancel" class="btn btn-sm btn-outline-secondary">Cancel Planned</button></div></form></details>@elseif($assignment->status === 'Active')<details><summary>End / Reassign</summary><form method="POST" action="{{ route('admin.assignments.lifecycle',$assignment) }}">@csrf<input type="hidden" name="expected_updated_at" value="{{ $assignment->updated_at->format('Y-m-d H:i:s.u') }}"><label class="form-label" for="handoff-teacher-{{ $assignment->id }}">Replacement (reassignment only)</label><select class="form-select form-select-sm" id="handoff-teacher-{{ $assignment->id }}" name="replacement_teacher_user_id"><option value="">No replacement for ending</option>@foreach($eligibleTeachers as $candidate)<option value="{{ $candidate->id }}">{{ $candidate->teacher_code }} / {{ $candidate->full_name }}</option>@endforeach</select><label class="form-label" for="handoff-reason-{{ $assignment->id }}">Reason</label><input class="form-control form-control-sm" id="handoff-reason-{{ $assignment->id }}" name="reason" maxlength="500" required><label class="small"><input type="checkbox" name="confirmed" value="1" required> Confirm current-time handoff.</label><div class="d-flex gap-2"><button class="btn btn-sm btn-outline-secondary" name="action" value="end">{{ $assignment->subject_id === null ? 'Remove Class Teacher' : 'End Assignment' }}</button><button class="btn btn-sm btn-primary" name="action" value="reassign">Reassign</button></div></form></details>@else—@endif</td></tr>
-        @empty<tr><td colspan="8" class="text-secondary">No assignments match this selection.</td></tr>@endforelse
-        </tbody></table></div>
-        {{ $assignments->links() }}
+        </x-slot:count>
+        <table class="table table-sm align-middle mb-0">
+            <thead><tr>
+                <th>Class / Section</th><th>Teacher</th>
+                @if ($tab !== 'classes')<th>Subject</th>@endif
+                <th>Effective dates (Nepal time)</th><th>Status</th>
+                @if ($tab !== 'history')<th>Actions</th>@endif
+            </tr></thead>
+            <tbody>
+            @php $previousClass = null; @endphp
+            @forelse ($assignments as $row)
+                @php
+                    $classDuty = $tab === 'classes';
+                    $name = $classDuty ? $row->name : $row->schoolClass->name;
+                    $session = $classDuty ? $row->label : $row->schoolClass->session->label;
+                    $teacher = $classDuty ? $row->full_name : $row->teacher->full_name;
+                    $code = $classDuty ? $row->teacher_code : $row->teacher->teacher_code;
+                    $subject = $classDuty ? null : $row->subject;
+                    $section = $classDuty && $row->section_mode === 'Sectionless' ? '' : $row->section_label;
+                    $newSection = $classDuty && filled($section) && $row->class_id !== $previousClass;
+                    $context = $session.' · '.$name.($section !== '' && $section !== null ? ' / '.$section : '').' · '.($subject?->name ?? 'Class Teacher');
+                    $status = $classDuty ? ($row->id ? 'Assigned' : 'Unassigned') : $row->status;
+                @endphp
+                <tr>
+                    <td data-label="Class / Section">{{ $name }}
+                        <small>{{ $session }} · {{ $section === null ? 'No sections yet' : ($section === '' ? 'Sectionless' : 'Section '.$section) }}</small>
+                    </td>
+                    <td data-label="Teacher">{{ $teacher ?? 'Not assigned' }}<small>{{ $code }}</small></td>
+                    @if (!$classDuty)
+                        <td data-label="Subject">{{ $subject?->name ?? 'Class Teacher' }}<small>{{ $subject?->code }}</small></td>
+                    @endif
+                    <td data-label="Nepal time">
+                        @if ($row->starts_at)
+                            {{ \Carbon\CarbonImmutable::parse($row->starts_at, 'UTC')->setTimezone('Asia/Kathmandu')->format('d M Y, H:i') }}
+                            @if ($row->ends_at)
+                                <small>to {{ \Carbon\CarbonImmutable::parse($row->ends_at, 'UTC')->setTimezone('Asia/Kathmandu')->format('d M Y, H:i') }}</small>
+                            @endif
+                        @else
+                            —
+                        @endif
+                    </td>
+                    <td data-label="Status">{{ $status }}</td>
+                    @if ($tab !== 'history')
+                        <td data-label="Actions">
+                            <div class="d-flex flex-wrap gap-1">
+                                @if ($classDuty)
+                                    @foreach (['Appoint' => !$row->id, 'New section' => $newSection] as $caption => $visible)
+                                        @continue(!$visible)
+                                        <button class="btn btn-sm {{ $caption === 'Appoint' ? 'btn-primary' : 'btn-outline-secondary' }}"
+                                            data-bs-toggle="modal" data-bs-target="#assignment-change" data-class-duty="1" data-operation="appoint"
+                                            data-url="{{ route('admin.assignments.class-teacher') }}" data-session="{{ $row->session_id }}" data-class="{{ $row->class_id }}"
+                                            data-section="{{ $caption === 'Appoint' ? $section : '' }}" data-custom="{{ $caption === 'New section' || $section === null ? 1 : 0 }}"
+                                            data-context="{{ $caption === 'Appoint' ? $context : $session.' · '.$name }}">{{ $caption }}</button>
+                                    @endforeach
+                                @endif
+                                @if ($row->id)
+                                    @foreach ($status === 'Planned' ? ['activate'=>'Activate','cancel'=>'Cancel Planned'] : ['reassign'=>'Reassign','end'=>'End'] as $action => $label)
+                                        <button class="btn btn-sm {{ $loop->first ? 'btn-outline-primary' : 'btn-outline-secondary' }}"
+                                            data-bs-toggle="modal" data-bs-target="#assignment-change" data-class-duty="{{ (int) $classDuty }}" data-operation="{{ $action }}"
+                                            data-url="{{ route('admin.assignments.lifecycle', $row->id) }}"
+                                            data-context="{{ $context.' · '.$teacher }}" data-current="{{ $row->teacher_user_id }}"
+                                            data-version="{{ \Carbon\CarbonImmutable::parse($row->updated_at, 'UTC')->format('Y-m-d H:i:s.u') }}">{{ $label }}</button>
+                                    @endforeach
+                                @endif
+                            </div>
+                        </td>
+                    @endif
+                </tr>
+                @php $previousClass = $row->class_id; @endphp
+            @empty
+                <tr><td colspan="{{ $tab === 'subjects' ? 6 : 5 }}" class="text-secondary">No assignments match this selection.</td></tr>
+            @endforelse
+            </tbody>
+        </table>
+        <x-admin.pagination :paginator="$assignments" />
     </x-admin.panel>
-    @include('admin.partials.class-teacher')
-    @if(isset($creating)) @include('admin.partials.assignment-creation') @endif
+    @if ($tab !== 'history' && $assignments->isNotEmpty())
+        @include('admin.partials.class-teacher')
+    @endif
+    @if (isset($creating))
+        <div data-academic-structure>@include('admin.partials.assignment-creation')</div>
+    @endif
 </div>
 @endsection

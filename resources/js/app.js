@@ -5,6 +5,7 @@ import './subjects';
 import './students';
 import './teachers';
 import './assignments';
+import './assignment-directory';
 import './marks-entry';
 import './results';
 import './reports';

@@ -10,11 +10,14 @@ use App\Models\Subject;
 use App\Models\Teacher;
 use App\Models\TeacherAssignment;
 use App\Services\Teachers\AssignClassTeacher;
+use App\Services\Teachers\AssignmentDirectory;
 use App\Services\Teachers\AssignmentLifecycle;
 use App\Services\Teachers\ClassTeacherOptions;
 use App\Services\Teachers\CreatePlannedAssignment;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
@@ -66,6 +69,12 @@ class TeacherAssignmentController extends Controller
     {
         $destination = $profile ? route('admin.teachers.show', $profile).'#teacher-details' : route('admin.assignments');
 
+        if (! $profile && str_starts_with(url()->previous(), $destination.'?')) {
+            // Return to the same filters. The last row on a page may have moved to history.
+            parse_str(parse_url(url()->previous(), PHP_URL_QUERY), $parameters);
+            $destination = route('admin.assignments', Arr::only($parameters, ['tab', 'session_id', 'class_id', 'teacher_user_id', 'subject_id', 'search', 'status']));
+        }
+
         return redirect($destination)->with('assignmentSaved', $message);
     }
 
@@ -75,16 +84,25 @@ class TeacherAssignmentController extends Controller
 
         return $this->index($request)->with([
             'creating' => true,
-            'teachers' => Teacher::select(['id', 'teacher_code', 'full_name'])->where('employment_status', 'Active')->orderBy('full_name')->orderBy('id')->limit(500)->get(),
+            'teachers' => ClassTeacherOptions::teachers()->get(),
+            'subjects' => Subject::where('is_active', 1)->orderBy('code')->get(['id', 'code', 'name']),
             'offerings' => SchoolClass::where('status', 'Active')->with('session:id,label')->orderByDesc('session_id')->orderBy('display_order')->limit(500)->get(),
-            'subjects' => Subject::where('is_active', 1)->orderBy('code')->limit(500)->get(['id', 'code', 'name']),
         ]);
     }
 
     public function store(CreateTeacherAssignmentRequest $request, CreatePlannedAssignment $service): RedirectResponse
     {
         abort_unless(app()->environment(['local', 'testing']), 404);
-        $service->create($request->user()->id, $request->session()->get('staff_auth_version'), $request->validated());
+        $data = $request->validated();
+        if (isset($data['timezone'])) {
+            foreach (['starts_at', 'ends_at'] as $field) {
+                if (! empty($data[$field])) {
+                    $data[$field] = CarbonImmutable::parse($data[$field], $data['timezone'])->utc()->format('Y-m-d\TH:i:s');
+                }
+            }
+            unset($data['timezone']);
+        }
+        $service->create($request->user()->id, $request->session()->get('staff_auth_version'), $data);
 
         return redirect()->route('admin.assignments')->with('assignmentSaved', 'Planned assignment recorded. It grants no Teacher access until explicitly activated.');
     }
@@ -94,36 +112,42 @@ class TeacherAssignmentController extends Controller
         abort_unless(app()->environment(['local', 'testing']), 404);
         Gate::authorize('listAdministrative', TeacherAssignment::class);
         $filters = $request->validate([
+            'tab' => ['sometimes', Rule::in(['subjects', 'classes', 'history'])],
             'search' => ['nullable', 'string', 'max:150'],
-            'status' => ['nullable', Rule::in(['Planned', 'Active', 'Ended', 'Cancelled'])],
+            'status' => ['nullable', Rule::in(['Planned', 'Active', 'Ended', 'Cancelled', 'Assigned', 'Unassigned'])],
             'session_id' => ['nullable', 'integer', 'min:1'],
             'class_id' => ['nullable', 'integer', 'min:1'],
+            'teacher_user_id' => ['nullable', 'integer', 'min:1'],
+            'subject_id' => ['nullable', 'integer', 'min:1'],
             'page' => ['sometimes', 'integer', 'min:1', 'max:1000000'],
         ]);
-        $query = TeacherAssignment::select(['id', 'teacher_user_id', 'class_id', 'section_label', 'subject_id', 'status', 'starts_at', 'ends_at', 'updated_at'])
-            ->with(['teacher:id,teacher_code,full_name', 'schoolClass:id,session_id,name,section_mode,status', 'schoolClass.session:id,label', 'schoolClass:id,session_id,name,section_mode,status', 'subject:id,code,name,is_active', 'subject:id,code,name']);
-        $total = (clone $query)->count();
-        if ($filters['session_id'] ?? null) {
-            $query->whereHas('schoolClass', fn ($q) => $q->where('session_id', $filters['session_id']));
+        $status = $filters['status'] ?? null;
+        $tab = $filters['tab'] ?? match ($status) {
+            'Ended', 'Cancelled' => 'history',
+            'Assigned', 'Unassigned' => 'classes',
+            default => 'subjects',
+        };
+        $statuses = match ($tab) {
+            'classes' => ['Assigned', 'Unassigned'],
+            'history' => ['Ended', 'Cancelled'],
+            default => ['Active', 'Planned'],
+        };
+        if ($status && ! in_array($status, $statuses, true)) {
+            unset($filters['status']);
         }
-        if ($filters['class_id'] ?? null) {
-            $query->where('class_id', $filters['class_id']);
-        }
-        if ($filters['status'] ?? null) {
-            $query->where('status', $filters['status']);
-        }
-        if ($filters['search'] ?? null) {
-            $query->where(fn ($q) => $q->whereHas('teacher', fn ($t) => $t->whereRaw('LOCATE(?,full_name)>0', [$filters['search']])->orWhereRaw('LOCATE(?,teacher_code)>0', [$filters['search']]))
-                ->orWhereHas('subject', fn ($s) => $s->whereRaw('LOCATE(?,code)>0', [$filters['search']])->orWhereRaw('LOCATE(?,name)>0', [$filters['search']])));
-        }
-        $assignments = $query->orderByDesc('starts_at')->orderByDesc('id')->paginate(15)->appends($filters);
+        $directory = new AssignmentDirectory;
+        $listing = $tab === 'classes' ? $directory->responsibilities($filters) : $directory->records($filters, $tab);
+        $assignments = $listing['assignments'];
         abort_if($assignments->currentPage() > $assignments->lastPage(), 404);
+        $assignments->withPath(route('admin.assignments'))->appends($filters);
+        $sessions = AcademicSession::select(['id', 'label', 'status'])->orderByDesc('starts_on')->orderByDesc('id')->get();
+        $classes = SchoolClass::select(['id', 'name', 'session_id'])->with('session:id,label')
+            ->orderByDesc('session_id')->orderBy('display_order')->orderBy('id')->get();
+        $teachers = Teacher::select(['id', 'teacher_code', 'full_name', 'employment_status', 'status'])->orderBy('full_name')->orderBy('id')->get();
+        $subjects = $tab === 'classes' ? collect() : Subject::orderBy('code')->get(['id', 'code', 'name', 'is_active']);
 
-        return view('admin.assignments', compact('assignments', 'total', 'filters') + [
-            'classOptions' => ClassTeacherOptions::offerings()->get(),
-            'eligibleTeachers' => ClassTeacherOptions::teachers()->get(),
-            'sessions' => AcademicSession::select(['id', 'label'])->orderByDesc('starts_on')->orderByDesc('id')->limit(100)->get(),
-            'preview' => ['school' => SchoolProfile::find(1)?->name ?? 'NATIJA', 'year' => AcademicSession::where('status', 'Active')->value('label') ?? 'Not set'],
+        return view('admin.assignments', $listing + compact('filters', 'sessions', 'classes', 'teachers', 'subjects', 'statuses', 'tab') + [
+            'preview' => ['school' => SchoolProfile::find(1)?->name ?? 'NATIJA', 'year' => $sessions->firstWhere('status', 'Active')?->label ?? 'Not set'],
         ]);
     }
 }

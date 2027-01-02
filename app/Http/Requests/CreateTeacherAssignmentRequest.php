@@ -32,7 +32,8 @@ class CreateTeacherAssignmentRequest extends FormRequest
             $rules[$field] = ['required', 'integer', 'min:1'];
         }
 
-        return $rules + ['section_label' => ['present', 'string', 'max:40'],
+        return $rules + ['timezone' => ['sometimes', 'string', 'in:Asia/Kathmandu'],
+            'section_label' => ['present', 'string', 'max:40'],
             'starts_at' => ['required', 'date_format:Y-m-d\TH:i:s'],
             'ends_at' => ['nullable', 'date_format:Y-m-d\TH:i:s', 'after:starts_at'],
             'reason' => ['required', 'string', 'max:500', 'not_regex:/[\x00-\x1F\x7F]/u'],

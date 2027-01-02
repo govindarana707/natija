@@ -12,7 +12,7 @@
                 @empty
                     <span class="text-secondary">Unassigned</span>
                 @endforelse
-                <a class="small" href="{{ route('admin.assignments', ['session_id' => $row->session_id, 'class_id' => $row->id]) }}#class-teacher">Manage</a>
+                <a class="small" href="{{ route('admin.assignments', ['tab' => 'classes', 'session_id' => $row->session_id, 'class_id' => $row->id]) }}">Manage</a>
             </td><td>{{ $row->status }}</td><td>{{ $row->display_order }}</td><td>@can('update',$row)<a class="btn btn-sm btn-outline-secondary" href="{{ route('admin.masters.edit',['kind'=>'class','master'=>$row->id,'session_id'=>$row->session_id]) }}">Edit</a>@else Used class @endcan</td></tr>@empty<tr><td colspan="6">No classes in this session.</td></tr>@endforelse</tbody></table></div><x-admin.pagination :paginator="$classes" /></x-admin.panel>
 <x-admin.panel :title="isset($editingMaster)?'Edit class':'Add class'" heading-id="class-form-heading"><form method="POST" action="{{ isset($editingMaster)?route('admin.masters.update',['kind'=>'class','master'=>$editingMaster->id]):route('admin.masters.store',['kind'=>'class']) }}">@csrf @isset($editingMaster) @method('PATCH')<input type="hidden" name="expected_revision" value="{{ $editingMaster->revision }}"> @endisset
 @foreach($errors->classMaster->all() as $error)<div class="alert alert-danger">{{ $error }}</div>@endforeach

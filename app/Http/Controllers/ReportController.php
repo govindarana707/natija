@@ -6,6 +6,7 @@ use App\Models\SchoolProfile;
 use App\Models\User;
 use App\Services\Examinations\ExaminationMutation;
 use App\Services\Results\AcademicReport;
+use App\Services\Results\ResultSystem;
 use App\Services\Spreadsheets\SafeWorkbook;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -13,8 +14,6 @@ use Illuminate\Support\Facades\DB;
 
 final class ReportController extends Controller
 {
-    private const SUMMARY = ['Students', 'Pass', 'NG', 'Pass rate', 'Average GPA'];
-
     public function __invoke(Request $request, AcademicReport $service, SafeWorkbook $xlsx)
     {
         abort_unless(app()->environment(['local', 'testing']), 404);
@@ -43,11 +42,15 @@ final class ReportController extends Controller
 
             return $report;
         });
+        $system = $report['exam']?->result_system ?? 'GPA';
+        $summary = ['Students', 'Pass', 'NG', 'Pass rate', $system === 'Percentage' ? 'Average percentage' : 'Average GPA'];
         $headers = [
-            'Summary' => self::SUMMARY,
-            'Classes' => ['Class', 'Status', ...self::SUMMARY],
-            'Subjects' => ['Subject', 'Maximum', 'Students', 'Average', 'Highest', 'Lowest', 'Pass rate'],
-            'Merit' => ['Class', 'Cohort', 'Rank', 'Symbol', 'Student', 'Section', 'Total', 'Percentage', 'GPA'],
+            'Summary' => $summary,
+            'Classes' => ['Class', 'Status', ...$summary],
+            'Subjects' => $system === 'GPA'
+                ? ['Subject', 'Credit hours', 'Students', 'Grades', 'Average grade point', 'Pass rate']
+                : ['Subject', 'Full marks', ...($system === 'Percentage' ? ['Pass marks'] : []), 'Students', 'Average', 'Highest', 'Lowest', 'Pass rate'],
+            'Merit' => ['Class', 'Cohort', 'Rank', 'Symbol', 'Student', 'Section', ...array_values(ResultSystem::metrics($system))],
         ];
         if ($export) {
             $book = $xlsx->tables([

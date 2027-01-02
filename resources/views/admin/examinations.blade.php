@@ -19,6 +19,14 @@
 <div class="col-sm-6"><label class="form-label" for="exam-name">Examination name</label><input id="exam-name" name="name" class="form-control form-control-sm" required maxlength="150" value="{{ is_string(old('name'))?old('name'):'' }}"></div>
 <div class="col-sm-3"><label for="create-session" class="form-label">Session</label><select id="create-session" name="session_id" required class="form-select form-select-sm"><option value="">Select session</option>@foreach($sessions->whereIn('status',['Planned','Active']) as $session)<option value="{{ $session->id }}" @selected(old('session_id')==$session->id)>{{ $session->label }}</option>@endforeach</select></div>
 <div class="col-sm-3"><label for="create-type" class="form-label">Type</label><select id="create-type" name="type_code" required class="form-select form-select-sm"><option value="">Select type</option>@foreach($types as $type)<option value="{{ $type }}" @selected(old('type_code')==$type)>{{ $type }}</option>@endforeach</select></div>
+<div class="col-sm-3">
+    <label for="create-system" class="form-label">Result system</label>
+    <select id="create-system" class="form-select form-select-sm" name="result_system" required>
+        @foreach (\App\Models\Examination::RESULT_SYSTEMS as $system)
+            <option @selected(old('result_system', 'GPA') === $system)>{{ $system }}</option>
+        @endforeach
+    </select>
+</div>
 @foreach(['starts_on'=>'Start date (AD)','ends_on'=>'End date (AD)'] as $field=>$label)<div class="col-sm-3"><label class="form-label" for="{{ $field }}">{{ $label }}</label><input id="{{ $field }}" name="{{ $field }}" type="date" required class="form-control form-control-sm" value="{{ is_string(old($field))?old($field):'' }}"></div>@endforeach
 <div class="col-sm-3"><label for="bs-year" class="form-label">Confirmed BS examination year</label><input id="bs-year" name="symbol_bs_year" type="number" min="1000" max="9999" required class="form-control form-control-sm" value="{{ is_scalar(old('symbol_bs_year'))?old('symbol_bs_year'):'' }}"></div>
 <div class="col-sm-3"><label for="create-policy" class="form-label">Approved grading version</label><input id="create-policy" class="form-control" name="grading_version" value="{{ \App\Services\Results\GradingRegistry::VERSION }}" readonly></div>

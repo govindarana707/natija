@@ -1,4 +1,26 @@
 <div class="dashboard-panel mt-3"><h2 class="panel-title">Configuration</h2>
+<div class="my-2 small">
+    @if ($exam->canSelectResultSystem() && in_array($exam->session->status, ['Planned','Active'], true))
+        <form method="POST" action="{{ route('admin.examinations.result-system', $exam) }}" class="d-flex gap-2 align-items-center flex-wrap">
+            @csrf
+            @method('PATCH')
+            <input type="hidden" name="expected_revision" value="{{ $exam->revision }}">
+            <label for="exam-system" class="form-label mb-0">Result system</label>
+            <select id="exam-system" name="result_system" class="form-select form-select-sm w-auto" required>
+                @if ($exam->result_system === 'Legacy')
+                    <option selected disabled value="">Legacy (grades and marks)</option>
+                @endif
+                @foreach (\App\Models\Examination::RESULT_SYSTEMS as $system)
+                    <option @selected($exam->result_system === $system)>{{ $system }}</option>
+                @endforeach
+            </select>
+            <button class="btn btn-sm btn-primary">Save format</button>
+            <span class="text-secondary">Locks at the first marks entry.</span>
+        </form>
+    @else
+        <strong>Result system</strong> · {{ $exam->result_system === 'Legacy' ? 'Legacy (grades and marks)' : $exam->result_system }} · Locked
+    @endif
+</div>
 @if(!$editable)<p role="status">Configuration is read-only. Marking, roster or historical workflow locks cannot be overridden here.</p>@else
 <details><summary>Add Class</summary><form method="POST" action="{{ route('admin.examinations.classes.store',$exam) }}" class="row g-2 mt-1">@csrf<input type="hidden" name="expected_revision" value="{{ $exam->revision }}"><div class="col-sm-6"><label class="form-label" for="add-exam-class">Class</label><select id="add-exam-class" name="class_id" required class="form-select form-select-sm"><option value="">Select class</option>@foreach($offerings->where('session_id',$exam->session_id)->where('status','Active') as $offering)<option value="{{ $offering->id }}">{{ $offering->name }}</option>@endforeach</select></div><div class="col-sm-6"><label for="add-class-policy" class="form-label">Approved grading version</label><input id="add-class-policy" class="form-control" name="grading_version" value="{{ \App\Services\Results\GradingRegistry::VERSION }}" readonly></div><div><button class="btn btn-sm btn-primary">Add Class</button></div></form></details>
 @endif

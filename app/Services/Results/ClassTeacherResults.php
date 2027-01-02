@@ -26,7 +26,7 @@ final class ClassTeacherResults
             ->whereColumn('processed_source_revision', 'source_revision')
             ->whereHas('studentResults.participant', fn ($q) => $q->where('roster_status', 'Included')
                 ->where('section_label', $scope->section_label)->where('class_id', $scope->class_id))
-            ->with('examination:id,name,code,starts_on');
+            ->with('examination:id,name,code,starts_on,result_system');
     }
 
     public function students(User $actor, TeacherAssignment $scope): Builder

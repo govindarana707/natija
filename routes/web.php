@@ -78,6 +78,7 @@ Route::middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':A
     Route::get('/admin/examinations', [ExaminationController::class, 'index'])->name('admin.examinations');
     Route::post('/admin/examinations', [ExaminationController::class, 'store'])->name('admin.examinations.store');
     Route::get('/admin/examinations/{exam}', [ExaminationController::class, 'show'])->whereNumber('exam')->name('admin.examinations.show');
+    Route::patch('/admin/examinations/{exam}/result-system', [ExaminationConfigurationController::class, 'resultSystem'])->whereNumber('exam')->name('admin.examinations.result-system');
     Route::post('/admin/examinations/{exam}/classes', [ExaminationConfigurationController::class, 'addClass'])->whereNumber('exam')->name('admin.examinations.classes.store');
     Route::post('/admin/examinations/{exam}/classes/{examClass}/subjects', [ExaminationConfigurationController::class, 'subject'])->whereNumber('exam')->whereNumber('examClass')->name('admin.examinations.subjects.store');
     Route::patch('/admin/examinations/{exam}/classes/{examClass}/subjects/{subject}', [ExaminationConfigurationController::class, 'subject'])->whereNumber('exam')->whereNumber('examClass')->whereNumber('subject')->name('admin.examinations.subjects.update');

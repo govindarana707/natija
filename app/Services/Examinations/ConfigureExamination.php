@@ -21,6 +21,21 @@ use Illuminate\Validation\ValidationException;
 
 class ConfigureExamination
 {
+    public function resultSystem(int $actorId, int $version, int $examId, int $revision, string $system): void
+    {
+        app(ExaminationMutation::class)->run($actorId, $version, $examId, $revision, function (Examination $exam, User $actor) use ($system) {
+            Gate::forUser($actor)->authorize('create', Examination::class);
+            $this->valid(in_array($system, Examination::RESULT_SYSTEMS, true), 'result_system', 'Choose GPA or Percentage.');
+            abort_unless($exam->canSelectResultSystem(), 409, 'Result system is locked after marks entry begins.');
+            if ($exam->result_system === $system) {
+                return false;
+            }
+            $before = $exam->only('result_system');
+            $exam->result_system = $system;
+            $this->audit($actor, 'exam.result_system_changed', 'Examination', $exam->id, $before, $exam->only('result_system'));
+        });
+    }
+
     public function available(Examination $exam, bool $locking = false): bool
     {
         if ($exam->status !== 'Draft' || $exam->configuration_locked_at !== null) {

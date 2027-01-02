@@ -87,7 +87,7 @@ class ResultController extends Controller
     {
         $this->guard();
         $filters = $request->validate(['exam_id' => ['nullable', 'integer', 'min:1'], 'exam_class_id' => ['nullable', 'integer', 'min:1'], 'result_generation' => ['nullable', 'integer', 'min:1'], 'section_label' => ['nullable', 'string', 'max:40'], 'page' => ['sometimes', 'integer', 'min:1', 'max:1000000'], 'merit_page' => ['sometimes', 'integer', 'min:1', 'max:1000000']]);
-        $exams = Examination::orderByDesc('starts_on')->orderByDesc('id')->get(['id', 'name', 'code', 'status', 'configuration_locked_at', 'symbol_year_locked_at']);
+        $exams = Examination::orderByDesc('starts_on')->orderByDesc('id')->get(['id', 'name', 'code', 'status', 'configuration_locked_at', 'symbol_year_locked_at', 'result_system']);
         $exam = isset($filters['exam_id']) ? $exams->find($filters['exam_id']) : null;
         abort_if(isset($filters['exam_id']) && ! $exam, 404);
         $classes = ExamClass::with('schoolClass:id,name,section_mode')->orderBy('id')->get(['id', 'exam_id', 'class_id']);

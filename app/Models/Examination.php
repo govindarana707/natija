@@ -8,6 +8,18 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Examination extends Model
 {
+    public const RESULT_SYSTEMS = ['GPA', 'Percentage'];
+
+    public function canSelectResultSystem(): bool
+    {
+        return in_array($this->status, ['Draft', 'Scheduled', 'In Progress', 'Marks Entry'], true)
+            && ! $this->examClasses()->where('result_state', '<>', 'Pending')->exists()
+            && ! $this->examClasses()->join('marks', 'marks.exam_class_id', '=', 'exam_classes.id')
+                ->where(fn ($q) => $q->where('marks.revision', '>', 1)->orWhere('marks.status', '<>', 'Pending')
+                    ->orWhereNotNull('author_id')->orWhereNotNull('theory_mark')->orWhereNotNull('practical_mark')
+                    ->orWhere('theory_absent', 1)->orWhere('practical_absent', 1))->exists();
+    }
+
     protected $table = 'examinations';
 
     protected $dateFormat = 'Y-m-d H:i:s.u';

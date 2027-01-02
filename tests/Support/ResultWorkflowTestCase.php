@@ -9,6 +9,9 @@ use Illuminate\Support\Facades\DB;
 
 abstract class ResultWorkflowTestCase extends ExaminationWorkflowTestCase
 {
+    // Reproduce pre-selection publications for the legacy integrity and correction tests.
+    protected string $resultSystem = 'Legacy';
+
     protected array $resultSubjects = [];
 
     protected array $resultCohorts = [];
@@ -17,7 +20,7 @@ abstract class ResultWorkflowTestCase extends ExaminationWorkflowTestCase
     {
         $offering = DB::table('classes')->insertGetId(['session_id' => $this->f['session'], 'name' => 'Class 10', 'name_normalized' => 'class 10', 'section_mode' => 'Sectioned']);
         $this->resultCohorts = ['A', 'B'];
-        $exam = DB::table('examinations')->insertGetId($this->examRow($this->f['session'], 'EXM000002', 'Result Test Examination'));
+        $exam = DB::table('examinations')->insertGetId(['result_system' => $this->resultSystem] + $this->examRow($this->f['session'], 'EXM000002', 'Result Test Examination'));
         $class = DB::table('exam_classes')->insertGetId(['exam_id' => $exam, 'session_id' => $this->f['session'], 'class_id' => $offering, 'grading_version' => GradingRegistry::VERSION]);
         foreach (['MATH', 'SCI'] as $i => $code) {
             $course = $this->subject($offering, $code, 'Compulsory');

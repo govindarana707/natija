@@ -16,6 +16,11 @@
         </div>
     </div>
     @if ($selected)
+        @php
+            $system = $selected->examination->result_system;
+            $columns = \App\Services\Results\ResultSystem::columns($system);
+            $metrics = \App\Services\Results\ResultSystem::metrics($system);
+        @endphp
         <form method="get" class="compact-filters dashboard-panel p-2">
             <div class="filter-search">
                 <label class="form-label" for="teacher-exam">Examination</label>
@@ -33,9 +38,12 @@
             <x-slot:count>{{ $records->total() }} students</x-slot:count>
             <div class="table-responsive" role="region" aria-labelledby="teacher-results" tabindex="0">
                 <table class="table table-sm small align-middle mb-0">
-                    <thead><tr><th>Student</th><th>Subject</th><th>Obtained</th><th>Grade</th><th>Result</th></tr></thead>
+                    <thead><tr><th>Student</th><th>Subject</th>@foreach ($columns as $label)<th>{{ $label }}</th>@endforeach<th>Result</th></tr></thead>
                     @foreach ($records as $record)
-                        @php($sheet = $record->document())
+                        @php
+                            $sheet = $record->document();
+                            $summary = \App\Services\Results\ResultSystem::summary($sheet['totals'], $system);
+                        @endphp
                         <tbody>
                         @foreach ($sheet['subjects'] as $line)
                             <tr>
@@ -43,14 +51,19 @@
                                     <th scope="rowgroup" rowspan="{{ count($sheet['subjects']) }}" class="align-top">
                                         {{ $sheet['identity']['full_name'] }}
                                         <span class="d-block text-secondary fw-normal">{{ $sheet['identity']['symbol'] }}</span>
+                                        @foreach ($summary as $metric => $value)
+                                            <span class="d-block fw-normal">{{ $metric }}: {{ $value }}</span>
+                                        @endforeach
                                         @if ($selected->isPublished())
                                             <a class="d-inline-block mt-1 fw-normal" href="{{ route('teacher.class-results.pdf', [$scope->id, $record->id]) }}">Marksheet PDF</a>
                                         @endif
                                     </th>
                                 @endif
                                 <td>{{ $line['configuration']['name_snapshot'] }}</td>
-                                <td>{{ $line['subject_obtained'] }} / {{ $line['subject_max'] }}</td>
-                                <td>{{ $line['grade_code'] }}</td>
+                                @php($values = \App\Services\Results\ResultSystem::subject($line, $system))
+                                @foreach ($columns as $key => $label)
+                                    <td>{{ $values[$key] }}</td>
+                                @endforeach
                                 <td>{{ $line['result_status'] }}</td>
                             </tr>
                         @endforeach
@@ -65,7 +78,7 @@
                 <p class="small text-secondary mb-2">Ranks are class-wide within each comparable subject group.</p>
                 <div class="table-responsive" role="region" aria-labelledby="class-merit" tabindex="0">
                     <table class="table table-sm small align-middle mb-0">
-                        <thead><tr><th>Rank</th><th>Student</th><th>Subjects</th><th>Marks</th><th>Percentage</th><th>GPA</th></tr></thead>
+                        <thead><tr><th>Rank</th><th>Student</th><th>Subjects</th>@foreach ($metrics as $label)<th>{{ $label }}</th>@endforeach</tr></thead>
                         <tbody>
                         @forelse ($merit as $ranked)
                             @php($sealed = $ranked->document())
@@ -73,12 +86,12 @@
                                 <th scope="row">{{ $ranked->rank_number }}</th>
                                 <td>{{ $sealed['identity']['full_name'] }}</td>
                                 <td>{{ implode(', ', array_column($sealed['comparability']['subjects'] ?? [], 'code')) }}</td>
-                                <td>{{ $ranked->obtained_total }}</td>
-                                <td>{{ $ranked->percentage_display }}%</td>
-                                <td>{{ $ranked->gpa_display }}</td>
+                                @foreach ($metrics as $key => $label)
+                                    <td>{{ $sealed['totals'][$key] ?? 'NG' }}{{ $key === 'percentage_display' ? '%' : '' }}</td>
+                                @endforeach
                             </tr>
                         @empty
-                            <tr><td colspan="6" class="text-center">No ranked students in this roster.</td></tr>
+                            <tr><td colspan="{{ 3 + count($metrics) }}" class="text-center">No ranked students in this roster.</td></tr>
                         @endforelse
                         </tbody>
                     </table>

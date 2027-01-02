@@ -4,11 +4,29 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\ConfigureExamClassRequest;
 use App\Http\Requests\ConfigureExamSubjectRequest;
+use App\Models\Examination;
 use App\Services\Examinations\ConfigureExamination;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\Rule;
 
 class ExaminationConfigurationController extends Controller
 {
+    public function resultSystem(Request $request, ConfigureExamination $service, string $exam): RedirectResponse
+    {
+        abort_unless(app()->environment(['local', 'testing']), 404);
+        Gate::authorize('create', Examination::class);
+        $data = $request->validate([
+            'expected_revision' => ['required', 'integer', 'min:1'],
+            'result_system' => ['required', 'string', Rule::in(Examination::RESULT_SYSTEMS)],
+        ]);
+        abort_if(array_diff(array_keys($request->all()), ['_token', '_method', 'expected_revision', 'result_system']), 422);
+        $service->resultSystem($request->user()->id, $request->session()->get('staff_auth_version'), (int) $exam, (int) $data['expected_revision'], $data['result_system']);
+
+        return redirect()->route('admin.examinations.show', $exam)->with('examSaved', 'Result system updated.');
+    }
+
     public function addClass(ConfigureExamClassRequest $request, ConfigureExamination $service, string $exam): RedirectResponse
     {
         abort_unless(app()->environment(['local', 'testing']), 404);

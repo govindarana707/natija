@@ -40,13 +40,15 @@ class CreateExamination
                 $this->require($number >= 1 && $number <= 999999, 'examination', 'Examination code sequence exhausted.');
                 $code = 'EXM'.str_pad((string) $number, 6, '0', STR_PAD_LEFT);
                 $this->require(! Examination::where('code', '>=', $code)->exists(), 'examination', 'Sequence reconciliation required; code allocation refused.');
-                $exam = Examination::forceCreate(['session_id' => $session->id, 'type_code' => $data['type_code'], 'code' => $code, 'name' => $name, 'name_normalized' => $normalized, 'starts_on' => $data['starts_on'], 'ends_on' => $data['ends_on'], 'symbol_bs_year' => $data['symbol_bs_year'], 'status' => 'Draft', 'revision' => 1]);
+                $system = $data['result_system'] ?? 'GPA';
+                $this->require(in_array($system, Examination::RESULT_SYSTEMS, true), 'result_system', 'Choose GPA or Percentage.');
+                $exam = Examination::forceCreate(['result_system' => $system, 'session_id' => $session->id, 'type_code' => $data['type_code'], 'code' => $code, 'name' => $name, 'name_normalized' => $normalized, 'starts_on' => $data['starts_on'], 'ends_on' => $data['ends_on'], 'symbol_bs_year' => $data['symbol_bs_year'], 'status' => 'Draft', 'revision' => 1]);
                 foreach ($offerings as $offering) {
                     ExamClass::forceCreate(['exam_id' => $exam->id, 'session_id' => $session->id, 'class_id' => $offering->id, 'grading_version' => GradingRegistry::VERSION]);
                 }
                 $school->next_exam = $number + 1;
                 $school->save();
-                AuditEvent::forceCreate(['actor_id' => $actor->id, 'actor_kind' => 'Staff', 'action' => 'exam.created', 'entity_type' => 'Examination', 'entity_id' => $exam->id, 'correlation_id' => (string) Str::uuid(), 'before_data' => null, 'after_data' => ['code' => $code, 'session_id' => $session->id, 'class_ids' => $ids, 'grading_version' => GradingRegistry::VERSION, 'status' => 'Draft', 'symbol_bs_year' => $exam->symbol_bs_year], 'occurred_at' => now()]);
+                AuditEvent::forceCreate(['actor_id' => $actor->id, 'actor_kind' => 'Staff', 'action' => 'exam.created', 'entity_type' => 'Examination', 'entity_id' => $exam->id, 'correlation_id' => (string) Str::uuid(), 'before_data' => null, 'after_data' => ['result_system' => $system, 'code' => $code, 'session_id' => $session->id, 'class_ids' => $ids, 'grading_version' => GradingRegistry::VERSION, 'status' => 'Draft', 'symbol_bs_year' => $exam->symbol_bs_year], 'occurred_at' => now()]);
 
                 return $exam;
             }, 3);

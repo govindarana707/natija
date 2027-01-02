@@ -5,7 +5,23 @@
 <table class="info">
 @foreach(array_chunk(['full_name'=>'Student name','symbol'=>'Symbol number','class'=>'Class','section'=>'Section','roll_number'=>'Roll No.','dob'=>'Date of birth (AD)'],2,true) as $pair)<tr>@foreach($pair as $field=>$label)<td><strong>{{ $label }} :</strong> {{ $sheet['identity'][$field]??'N/A' }}</td>@endforeach</tr>@endforeach
 </table>
-<table><thead><tr><th>Code</th><th class="subject">Subject</th><th>Full marks</th><th>Marks obtained</th><th>Grade</th></tr></thead><tbody>@foreach($sheet['subjects'] as $subject)<tr><td>{{ $subject['code'] }}</td><td class="subject">{{ $subject['name'] }}</td><td>{{ $subject['full_marks'] }}</td><td>{{ $subject['obtained']??'N/A' }}</td><td>{{ $subject['grade'] }}</td></tr>@endforeach</tbody></table>
-<table class="summary"><tr><td><strong>Total marks :</strong> {{ $sheet['totals']['obtained_total'] }} / {{ $sheet['totals']['applicable_max_total'] }}</td><td><strong>Percentage :</strong> {{ $sheet['totals']['percentage_display']??'N/A' }}</td></tr><tr><td><strong>GPA :</strong> {{ $sheet['totals']['gpa_display']??'N/A' }}</td><td><strong>Result :</strong> {{ $sheet['totals']['result_status'] }}</td></tr></table>
-<table class="signatures"><tr><td>Class Teacher</td><td>Principal</td></tr></table><footer>{{ $sheet['label'] }} / {{ $sheet['revision'] }}<br>Powered by NATIJA</footer>
+<table class="table table-sm table-bordered marksheet-table">
+    <thead><tr><th scope="col">Code</th><th scope="col" class="subject">Subject</th>
+        @foreach ($sheet['columns'] as $label)<th scope="col">{{ $label }}</th>@endforeach
+    </tr></thead>
+    <tbody data-sheet-subjects>
+        @foreach ($sheet['subjects'] as $subject)
+            <tr>
+                <td>{{ $subject['code'] }}</td><td class="subject">{{ $subject['name'] }}</td>
+                @foreach ($sheet['columns'] as $field => $label)<td>{{ $subject[$field] }}</td>@endforeach
+            </tr>
+        @endforeach
+    </tbody>
+</table>
+<table class="summary">
+    @foreach (array_chunk($sheet['summary'], 2, true) as $pair)
+        <tr>@foreach ($pair as $title => $value)<td><strong>{{ $title }} :</strong> {{ $value }}</td>@endforeach</tr>
+    @endforeach
+</table>
+<table class="signatures"><tr><td>Class Teacher</td><td>Principal</td></tr></table><footer>{{ $sheet['label'] }}<br>Powered by NATIJA</footer>
 </body></html>

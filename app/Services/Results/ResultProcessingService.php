@@ -58,6 +58,8 @@ class ResultProcessingService
             'exact' => $calculated['exact'], 'grading_version' => $class->grading_version, 'calculation_version' => ResultCalculator::VERSION,
             'comparability' => $calculated['comparability_snapshot']];
 
+        $document = ResultSystem::seal($document, $class->examination->result_system);
+
         return $totals + ['exam_class_id' => $class->id, 'participant_id' => $participant->id, 'student_id' => $participant->student_id,
             'comparability_signature' => $calculated['comparability_signature'], 'document_snapshot' => $document, 'document_digest' => StudentResult::digest($document)];
     }

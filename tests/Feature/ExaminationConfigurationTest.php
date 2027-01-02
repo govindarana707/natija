@@ -45,6 +45,25 @@ class ExaminationConfigurationTest extends ExaminationDatabaseTestCase
         return array_replace(['expected_revision' => Examination::findOrFail($this->f['exam'])->revision, 'subject_id' => $this->f['subject'], 'credit_hours' => '4.00', 'mode' => 'Both', 'theory_max' => '75.25', 'theory_pass' => '0', 'practical_max' => '24.75', 'practical_pass' => '10.25'], $changes);
     }
 
+    public function test_result_system_remains_editable_before_entry_and_checks_revision_and_role(): void
+    {
+        $exam = Examination::findOrFail($this->f['exam']);
+        $url = '/admin/examinations/'.$exam->id.'/result-system';
+        $payload = ['expected_revision' => $exam->revision, 'result_system' => 'Percentage'];
+        $this->get('/admin/examinations/'.$exam->id)->assertOk()->assertSee('Result system')->assertSee('GPA')->assertSee('Percentage');
+        $this->patchJson($url, ['result_system' => 'Legacy'] + $payload)->assertUnprocessable();
+        $this->patch($url, $payload)->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertSame('Percentage', $exam->refresh()->result_system);
+        $this->assertDatabaseHas('audit_events', ['action' => 'exam.result_system_changed', 'entity_id' => $exam->id]);
+        $this->patchJson($url, ['result_system' => 'GPA'] + $payload)->assertConflict();
+        $exam->status = 'Scheduled';
+        $exam->save();
+        $this->patch($url, ['expected_revision' => $exam->revision, 'result_system' => 'GPA'])->assertRedirect();
+        $this->assertSame('GPA', $exam->refresh()->result_system);
+        CombinedTeacherFixtures::asTeacher($this->admin);
+        $this->patchJson($url, $payload)->assertForbidden();
+    }
+
     public function test_components_snapshots_revisions_and_ui(): void
     {
         $this->post($this->url(), $this->payload())->assertRedirect();

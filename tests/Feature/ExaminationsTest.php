@@ -31,6 +31,16 @@ class ExaminationsTest extends ExaminationDatabaseTestCase
         $this->payload = ['name' => 'First Terminal', 'session_id' => $session, 'type_code' => 'Terminal', 'starts_on' => '2026-07-01', 'ends_on' => '2026-07-15', 'symbol_bs_year' => 2083, 'class_ids' => [$offering], 'grading_version' => $policy];
     }
 
+    public function test_creation_accepts_percentage_and_rejects_unknown_or_legacy_formats(): void
+    {
+        foreach (['Legacy', 'Percent', 'gpa', null] as $invalid) {
+            $this->postJson('/admin/examinations', ['result_system' => $invalid] + $this->payload)
+                ->assertUnprocessable()->assertJsonValidationErrors('result_system');
+        }
+        $this->post('/admin/examinations', ['result_system' => 'Percentage'] + $this->payload)->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertSame('Percentage', Examination::sole()->result_system);
+    }
+
     public function test_creation_multi_class_identifier_and_database_listing(): void
     {
         $this->get('/admin/examinations')->assertOk()->assertSee('No examinations match.');
@@ -40,6 +50,7 @@ class ExaminationsTest extends ExaminationDatabaseTestCase
         $exam = Examination::sole();
         $this->assertSame('EXM000001', $exam->code);
         $this->assertSame('Draft', $exam->status);
+        $this->assertSame('GPA', $exam->result_system);
         $this->assertSame(2, $exam->examClasses()->count());
         $this->assertSame(2, SchoolProfile::sole()->next_exam);
         $this->get('/admin/examinations?search=EXM000001&status=Draft&class_id='.$second)->assertOk()->assertSee('1 matching / 1 examinations')->assertSee('First Terminal');

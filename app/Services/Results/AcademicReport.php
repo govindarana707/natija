@@ -21,10 +21,11 @@ final class AcademicReport
             : ($sessions->firstWhere('status', 'Active') ?? $sessions->first());
         abort_if(isset($filters['session_id']) && ! $session, 422);
 
-        $exams = Examination::where('session_id', $session?->id)->orderByDesc('starts_on')->orderByDesc('id')->get(['id', 'name']);
+        $exams = Examination::where('session_id', $session?->id)->orderByDesc('starts_on')->orderByDesc('id')->get(['id', 'name', 'result_system']);
         $exam = isset($filters['exam_id']) ? $exams->find($filters['exam_id']) : $exams->first();
         abort_if(isset($filters['exam_id']) && ! $exam, 422, 'Choose an examination in this session.');
 
+        $system = $exam?->result_system ?? 'GPA';
         $classes = ExamClass::where('exam_id', $exam?->id)->where('session_id', $session?->id)
             ->whereIn('result_state', ['Verified', 'Published'])->whereNotNull('verified_at')
             ->whereColumn('verified_source_revision', 'source_revision')
@@ -48,6 +49,7 @@ final class AcademicReport
             ->select(['id', 'exam_class_id', 'document_snapshot', 'document_digest', 'comparability_signature'])->cursor();
         foreach ($results as $result) {
             $document = $result->document();
+            abort_unless(ResultSystem::format($document) === $system, 409, 'Result format does not match sealed evidence.');
             $identity = $document['identity'];
             $label = $identity['section'] ?? '';
             if ($label !== '') {
@@ -74,9 +76,21 @@ final class AcademicReport
                 }
                 // Separate different full marks so raw scores remain comparable.
                 $key = $id.'|'.$line['subject_max'];
+                $key .= match ($system) {
+                    'GPA' => '|'.$config['credit_hours'],
+                    'Percentage' => '|'.$config['theory_pass'].'|'.$config['practical_pass'],
+                    default => '',
+                };
                 $scores[$key] ??= ['subject' => $subjects[$id], 'maximum' => $line['subject_max'],
                     'count' => 0, 'passed' => 0, 'sum' => 0, 'high' => null, 'low' => null];
                 $row = &$scores[$key];
+                if ($system === 'GPA') {
+                    $row['credit'] = $config['credit_hours'];
+                    $row['grades'][$line['grade_code']] = ($row['grades'][$line['grade_code']] ?? 0) + 1;
+                    $row['points'] = ($row['points'] ?? 0) + (MarksDecimal::cents($line['grade_point']) ?? 0);
+                } elseif ($system === 'Percentage') {
+                    $row['pass_marks'] = ResultSystem::subject($line, $system)['pass_marks'];
+                }
                 $score = MarksDecimal::cents($line['subject_obtained']);
                 $row['count']++;
                 $row['passed'] += (int) ($line['result_status'] === 'Pass');
@@ -92,7 +106,18 @@ final class AcademicReport
         natcasesort($subjects);
         $subjectRows = [];
         foreach ($scores as $score) {
-            $subjectRows[] = [$score['subject'], $score['maximum'], $score['count'],
+            if ($system === 'GPA') {
+                $grades = [];
+                foreach ($score['grades'] as $grade => $count) {
+                    $grades[] = $grade.' × '.$count;
+                }
+                $subjectRows[] = [$score['subject'], $score['credit'], $score['count'], implode(', ', $grades),
+                    $score['passed'] ? ExactArithmetic::display((string) $score['points'], (string) $score['passed']) : null,
+                    $this->rate($score['passed'], $score['count'])];
+
+                continue;
+            }
+            $subjectRows[] = [$score['subject'], $score['maximum'], ...($system === 'Percentage' ? [$score['pass_marks']] : []), $score['count'],
                 ExactArithmetic::display((string) $score['sum'], (string) $score['count']),
                 MarksDecimal::format($score['high']), MarksDecimal::format($score['low']),
                 $this->rate($score['passed'], $score['count'])];
@@ -107,7 +132,7 @@ final class AcademicReport
             }
             $name = $class->schoolClass->name;
             $sources[$class->id] = $class->only(['result_generation', 'result_state', 'source_revision', 'revision']);
-            $classRows[] = [$name, $class->result_state, ...$this->summary($entries)];
+            $classRows[] = [$name, $class->result_state, ...$this->summary($entries, $system)];
             $groups = [];
             foreach ($entries as $student) {
                 if ($student['status'] !== 'Pass' || $student['rank'] === null) {
@@ -116,11 +141,13 @@ final class AcademicReport
                 // Preserve class-wide Merge Sort ranks, including ties and gaps after filtering.
                 $groups[$student['cohort']] ??= count($groups) + 1;
                 $merit[] = [$name, $groups[$student['cohort']], $student['rank'], $student['symbol'],
-                    $student['student'], $student['section'], $student['total'], $student['percent'], $student['gpa']];
+                    $student['student'], $student['section'],
+                    ...($system !== 'GPA' ? [$student['total'], $student['percent'].'%'] : []),
+                    ...($system !== 'Percentage' ? [$student['gpa']] : [])];
             }
         }
 
-        $summary = $this->summary(array_merge(...array_values($roster)));
+        $summary = $this->summary(array_merge(...array_values($roster)), $system);
         $scopeFilters = array_filter(['session_id' => $session?->id, 'exam_id' => $exam?->id, 'class_id' => $filters['class_id'] ?? null,
             'section_label' => $section, 'subject_id' => $filters['subject_id'] ?? null], fn ($value) => filled($value));
         $revision = hash('sha256', ExactArithmetic::canonical([$sources, $scopeFilters]));
@@ -134,7 +161,7 @@ final class AcademicReport
         return $total ? ExactArithmetic::display((string) ($passed * 10000), (string) $total).'%' : null;
     }
 
-    private function summary(array $entries): array
+    private function summary(array $entries, string $system): array
     {
         $count = count($entries);
         $passed = 0;
@@ -142,13 +169,14 @@ final class AcademicReport
         $graded = 0;
         foreach ($entries as $entry) {
             $passed += (int) ($entry['status'] === 'Pass');
-            if ($entry['gpa'] !== null) {
-                $sum += MarksDecimal::cents($entry['gpa']);
+            $metric = $system === 'Percentage' ? $entry['percent'] : $entry['gpa'];
+            if ($metric !== null) {
+                $sum += MarksDecimal::cents($metric);
                 $graded++;
             }
         }
 
         return [$count, $passed, $count - $passed, $this->rate($passed, $count),
-            $graded ? ExactArithmetic::display((string) $sum, (string) $graded) : null];
+            $graded ? ExactArithmetic::display((string) $sum, (string) $graded).($system === 'Percentage' ? '%' : '') : null];
     }
 }

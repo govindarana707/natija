@@ -52,3 +52,5 @@ document.getElementById('preview-notice')?.addEventListener('show.bs.modal', (ev
 import './marks-entry-backend';
 
 import './examination-list';
+
+import './examination-subject-form';

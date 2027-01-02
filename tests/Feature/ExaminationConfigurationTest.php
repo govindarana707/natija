@@ -214,4 +214,28 @@ class ExaminationConfigurationTest extends ExaminationDatabaseTestCase
             ->assertViewHas('activeTab', 'marks')->assertSee('No cohorts match these filters.');
         $this->getJson($url.'?tab=unknown')->assertUnprocessable();
     }
+
+    public function test_subject_dialog_preserves_input_and_validates_components(): void
+    {
+        $url = '/admin/examinations/'.$this->f['exam'].'?tab=subjects&exam_class_id='.$this->f['class'];
+        $this->get($url)->assertOk()
+            ->assertSee('+ Add Subject')
+            ->assertSee('name="credit_hours"', false)
+            ->assertSee('data-assessment="Practical"', false)
+            ->assertSee('data-full-marks', false);
+
+        $this->from($url)->post($this->url(), $this->payload(['theory_pass' => '99']))
+            ->assertRedirect($url)->assertSessionHasErrors('theory_pass');
+        $this->get($url)->assertOk()
+            ->assertSee('data-open-on-load="true"', false)
+            ->assertSee('value="99"', false);
+
+        $this->postJson($this->url(), $this->payload(['mode' => 'Theory']))
+            ->assertUnprocessable()->assertJsonValidationErrors(['practical_max', 'practical_pass']);
+        $this->post($this->url(), $this->payload())->assertRedirect();
+        $subject = ExamSubject::sole();
+        $this->get($url.'&edit_subject='.$subject->id)->assertOk()
+            ->assertSee('Edit Subject')->assertSee('Stored credit hours cannot be changed here.')
+            ->assertSee('value="4.00" readonly', false);
+    }
 }

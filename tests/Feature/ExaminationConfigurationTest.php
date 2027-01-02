@@ -50,7 +50,7 @@ class ExaminationConfigurationTest extends ExaminationDatabaseTestCase
         $exam = Examination::findOrFail($this->f['exam']);
         $url = '/admin/examinations/'.$exam->id.'/result-system';
         $payload = ['expected_revision' => $exam->revision, 'result_system' => 'Percentage'];
-        $this->get('/admin/examinations/'.$exam->id)->assertOk()->assertSee('Result system')->assertSee('GPA')->assertSee('Percentage');
+        $this->get('/admin/examinations/'.$exam->id.'?tab=settings')->assertOk()->assertSee('Result system')->assertSee('GPA')->assertSee('Percentage');
         $this->patchJson($url, ['result_system' => 'Legacy'] + $payload)->assertUnprocessable();
         $this->patch($url, $payload)->assertRedirect()->assertSessionHasNoErrors();
         $this->assertSame('Percentage', $exam->refresh()->result_system);
@@ -178,9 +178,13 @@ class ExaminationConfigurationTest extends ExaminationDatabaseTestCase
         $this->get($url)->assertOk()
             ->assertHeader('Content-Type', 'text/html; charset=utf-8')
             ->assertSee('Examination details')
-            ->assertSee('aria-current="step"', false)
+            ->assertSee('aria-current="step"', false);
+
+        $this->get($url.'?tab=classes')->assertOk()
             ->assertSee('Subject Configuration')
-            ->assertSee('Roster &amp; Schedule', false)
+            ->assertSee('Roster &amp; Schedule', false);
+
+        $this->get($url.'?tab=marks')->assertOk()
             ->assertSee('Subject-wise Marks Entry Availability')
             ->assertSee($subject->name_snapshot)
             ->assertDontSee("\u{00C2}\u{00B7}")
@@ -188,5 +192,26 @@ class ExaminationConfigurationTest extends ExaminationDatabaseTestCase
 
         $this->get($url.'?availability_status=Verified')->assertOk()
             ->assertSee('No cohorts match these filters.');
+    }
+
+    public function test_configuration_tabs_preserve_class_and_save_context(): void
+    {
+        $url = '/admin/examinations/'.$this->f['exam'];
+        $class = $this->f['class'];
+
+        foreach (['overview', 'classes', 'subjects', 'marks', 'settings'] as $tab) {
+            $this->get($url.'?tab='.$tab.'&exam_class_id='.$class)
+                ->assertOk()->assertViewHas('activeTab', $tab);
+        }
+
+        $this->get($url.'?tab=subjects&exam_class_id='.$class)->assertOk()
+            ->assertSee('No subjects are configured for this class.')
+            ->assertSee('Add Subject')->assertDontSee('name="result_system"', false);
+        $this->post($this->url(), $this->payload())->assertRedirect(
+            route('admin.examinations.show', ['exam' => $this->f['exam'], 'tab' => 'subjects', 'exam_class_id' => $class])
+        );
+        $this->get($url.'?tab=marks&availability_status=Verified')->assertOk()
+            ->assertViewHas('activeTab', 'marks')->assertSee('No cohorts match these filters.');
+        $this->getJson($url.'?tab=unknown')->assertUnprocessable();
     }
 }

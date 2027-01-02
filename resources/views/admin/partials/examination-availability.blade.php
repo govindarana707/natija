@@ -15,8 +15,13 @@
         && ($filterStatus === '' || $item['progress_status'] === $filterStatus));
 @endphp
 <x-admin.panel title="Subject-wise Marks Entry Availability" heading-id="subject-marks-entry-heading" class="exam-section">
-    <p class="exam-section-count">{{ $visibleRows->count() }} of {{ $availabilityRows->count() }} subject cohorts</p>
+    <p class="exam-section-count">{{ $visibleRows->count() }} of {{ trans_choice(':count subject cohort|:count subject cohorts', $availabilityRows->count()) }}</p>
+    @if($availabilityRows->isEmpty())
+        <p class="exam-empty">No subject cohorts are available for marks entry.</p>
+        <a class="btn btn-sm btn-outline-primary" href="{{ route('admin.examinations.show', ['exam' => $exam, 'tab' => 'subjects'] + ($selectedClass ? ['exam_class_id' => $selectedClass->id] : [])) }}">Subject configuration</a>
+    @else
     <form method="GET" class="exam-filters" action="{{ route('admin.examinations.show', $exam) }}#subject-marks-entry-heading">
+        <input type="hidden" name="tab" value="marks">
         @if($selectedClass)<input type="hidden" name="exam_class_id" value="{{ $selectedClass->id }}">@endif
         <div>
             <label for="availability-class" class="form-label">Class</label>
@@ -47,7 +52,7 @@
         </div>
         <div class="exam-actions">
             <button class="btn btn-sm btn-primary" type="submit">Filter</button>
-            <a class="btn btn-sm btn-outline-secondary" href="{{ route('admin.examinations.show', $selectedClass ? ['exam' => $exam, 'exam_class_id' => $selectedClass->id] : $exam) }}#subject-marks-entry-heading">Clear</a>
+            <a class="btn btn-sm btn-outline-secondary" href="{{ route('admin.examinations.show', ['exam' => $exam, 'tab' => 'marks'] + ($selectedClass ? ['exam_class_id' => $selectedClass->id] : [])) }}#subject-marks-entry-heading">Clear</a>
         </div>
     </form>
     <div class="table-responsive" tabindex="0" role="region" aria-label="Marks entry availability table">
@@ -112,4 +117,5 @@
             </tbody>
         </table>
     </div>
+    @endif
 </x-admin.panel>

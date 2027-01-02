@@ -49,3 +49,12 @@
 .exam-state-badge[data-progress="Returned"] { color: #805310; background: #fff8e8; border-color: #ebdbb6; }
 .examination-configuration-page details > summary { color: var(--natija-primary); font-weight: 600; cursor: pointer; }
 .examination-configuration-page details > form { margin-top: 10px; }
+.exam-tab-nav { overflow-x: auto; }
+.exam-tab-nav .nav { flex-wrap: nowrap; min-width: max-content; }
+.exam-tab-nav .nav-link { color: var(--natija-primary); font-size: 14px; font-weight: 500; padding: 8px 14px; }
+.exam-tab-nav .nav-link.active { color: var(--natija-text); font-weight: 600; border-color: var(--natija-border) var(--natija-border) white; }
+.exam-tab-content { display: grid; gap: 12px; min-width: 0; }
+.exam-tab-content .dashboard-panel { margin: 0 !important; }
+.exam-class-selector { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; }
+.exam-class-selector > div { flex: 1 1 180px; max-width: 360px; }
+.exam-class-selector .form-label { font-size: 13px; margin-bottom: 4px; }

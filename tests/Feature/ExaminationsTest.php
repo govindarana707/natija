@@ -54,7 +54,7 @@ class ExaminationsTest extends ExaminationDatabaseTestCase
         $this->assertSame(2, $exam->examClasses()->count());
         $this->assertSame(2, SchoolProfile::sole()->next_exam);
         $this->get('/admin/examinations?search=EXM000001&status=Draft&class_id='.$second)->assertOk()->assertSee('1 matching / 1 examinations')->assertSee('First Terminal');
-        $this->get('/admin/examinations/'.$exam->id)->assertOk()->assertSee('Class 10')->assertSee('Draft');
+        $this->get('/admin/examinations/'.$exam->id.'?tab=classes')->assertOk()->assertSee('Class 10')->assertSee('Draft');
         $this->postJson('/admin/examinations', array_replace($this->payload, ['name' => ' FIRST   TERMINAL ']))->assertUnprocessable();
         $this->assertSame(2, SchoolProfile::sole()->next_exam);
         $this->post('/admin/examinations', array_replace($this->payload, ['name' => 'Second Terminal']))->assertRedirect();

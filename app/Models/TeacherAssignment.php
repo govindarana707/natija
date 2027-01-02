@@ -23,6 +23,21 @@ class TeacherAssignment extends Model
 
     public function scopeCurrentFor(Builder $query, ?User $actor): Builder
     {
+        // Marks, exam-subject access and exports always require a real subject.
+        return $this->currentResponsibility($query, $actor)->whereNotNull('teacher_assignments.subject_id');
+    }
+
+    public function scopeCurrentClassTeacherFor(Builder $query, ?User $actor): Builder
+    {
+        $today = now('Asia/Kathmandu')->toDateString();
+
+        return $this->currentResponsibility($query, $actor)->whereNull('teacher_assignments.subject_id')
+            ->whereHas('schoolClass', fn ($q) => $q->where('status', 'Active')
+                ->whereHas('session', fn ($s) => $s->where('status', 'Active')->where('starts_on', '<=', $today)->where('ends_on', '>=', $today)));
+    }
+
+    private function currentResponsibility(Builder $query, ?User $actor): Builder
+    {
         if ($actor === null || ! StaffPermissions::allows($actor, 'access-teacher-portal')) {
             return $query->whereRaw('1=0');
         }

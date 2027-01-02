@@ -288,3 +288,10 @@ No backend behavior, migrations, dependencies, database writes or deployment wer
 introduced. Details and tracked task status: `docs/branding.md` and
 `docs/frontend-preview.md`. Existing untracked planning drafts, including this
 file, remain outside the branding commit.
+
+
+## Optional subject schedules
+
+Participants & Schedule now supports complete, partial and absent subject
+schedules. Focused workflow tests cover result publication and PDF generation
+for all three cases. The production build passed. No browser checks were run.

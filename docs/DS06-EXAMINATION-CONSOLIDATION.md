@@ -21,3 +21,13 @@ An authorized Admin can allocate once to an Included participant after roster co
 - This baseline requires an empty database. For failed development installation keep maintenance active and use the verified development reset or the protected DS02 recovery procedure with its matching application revision. Populated rollback refuses destructive changes. Historical DS02 artifacts and user work are outside the commit.
 
 DS06 is complete. DS07 marks consolidation requires separate authorization.
+
+
+## Optional subject schedules
+
+The owner approved optional subject schedules. Participant preparation and
+finalization no longer require a schedule. Existing intervals are still checked
+for date containment and student conflicts. Examination start and end dates
+remain mandatory. When a subject has no interval, marks entry waits until the
+end of the examination's final day in Nepal. Lifecycle, assignment and
+publication controls remain in force. No schema change is required.

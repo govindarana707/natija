@@ -305,3 +305,11 @@ tests and the production build cover the updated interface.
 Participants & Schedule now allocates missing symbols on finalization and uses
 a shared schedule dialog. Subject scheduling remains optional. Focused workflow
 and allocation tests and the production build were run.
+
+### Examination overview actions
+
+The lifecycle indicator shows the current phase. The overview displays the next
+eligible action or the first failing readiness check. Requests recheck eligibility
+under the examination mutation locks. The server records the audit reason.
+Archiving requires a successful backup reference and the administrator's explicit
+archive submission. Subject scheduling remains optional.

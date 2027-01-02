@@ -14,7 +14,7 @@
                                 <x-icon name="book" /> Subject Configuration
                             </a>
                             <a class="btn btn-sm btn-outline-secondary exam-action" href="{{ route('admin.examinations.workflow', [$exam, $row]) }}">
-                                <x-icon name="calendar-check" /> Roster &amp; Schedule
+                                <x-icon name="calendar-check" /> Participants &amp; Schedule
                             </a>
                         </div></td>
                     </tr>

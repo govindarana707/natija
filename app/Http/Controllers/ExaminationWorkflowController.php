@@ -58,7 +58,7 @@ class ExaminationWorkflowController extends Controller
         $scheduleMessage = match (true) {
             $exam->status !== 'Draft' => 'Scheduling is read-only while the examination is '.$exam->status.'.',
             $class->hasOutput() || $class->marks()->where('status', '<>', 'Pending')->exists() => 'Scheduling is locked after marks or results are recorded.',
-            ! $class->roster_confirmed_at && $participants->total() === 0 => 'Prepare the eligible roster before scheduling. Draft scheduling does not require finalization.',
+            ! $class->roster_confirmed_at && $participants->total() === 0 => 'Prepare participants before adding a subject schedule to check student conflicts.',
             default => null,
         };
 

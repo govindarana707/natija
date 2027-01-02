@@ -12,3 +12,8 @@
 .exam-schedule-editor form { display: grid; gap: 5px; min-width: 210px; margin-top: 8px; }
 .exam-schedule-editor .form-label { margin: 0; font-size: 12px; }
 @media (max-width: 575.98px) { .exam-workflow-page .exam-page-header { flex-direction: column; } }
+
+.exam-participants-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+.exam-participants-heading .exam-section-count { margin: 0; }
+.exam-optional-schedule > summary { cursor: pointer; color: var(--natija-primary); font-weight: 600; }
+.exam-schedule-content { margin-top: 12px; }

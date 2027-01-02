@@ -1,4 +1,4 @@
-<x-admin.panel title="Examination Schedule" heading-id="exam-subject-schedule">
+<div class="exam-schedule-content">
     <p class="exam-section-count">{{ $subjects->total() }} subjects · Nepal Standard Time (NPT)</p>
     @if($scheduleMessage)
         <p class="exam-help">{{ $scheduleMessage }}</p>
@@ -58,4 +58,4 @@
         </table>
     </div>
     <x-admin.pagination :paginator="$subjects" />
-</x-admin.panel>
+</div>

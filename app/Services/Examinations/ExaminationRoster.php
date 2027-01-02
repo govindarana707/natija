@@ -104,6 +104,8 @@ class ExaminationRoster
                     }
                     $participant->forceFill($this->snapshot($entry, $class) + ['roster_revision' => $class->roster_revision + 1])->save();
                 }
+                app(ExaminationSymbols::class)->allocateMissing($exam, $class, $actor);
+                app(ExaminationSymbols::class)->allocateMissing($exam, $class, $actor);
                 $class->roster_confirmed_by = $actor->id;
                 $class->roster_confirmed_at = now();
             }

@@ -11,6 +11,7 @@ use App\Models\Teacher;
 use App\Models\TeacherAssignment;
 use App\Services\Teachers\AssignClassTeacher;
 use App\Services\Teachers\AssignmentLifecycle;
+use App\Services\Teachers\ClassTeacherOptions;
 use App\Services\Teachers\CreatePlannedAssignment;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -25,6 +26,7 @@ class TeacherAssignmentController extends Controller
         abort_unless(app()->environment(['local', 'testing']), 404);
         Gate::authorize('create', TeacherAssignment::class);
         $data = $request->validate([
+            'from_teacher' => ['sometimes', 'string', 'regex:/^TCH[0-9]{4}$/D'],
             'session_id' => ['required', 'integer', 'min:1'],
             'class_id' => ['required', 'integer', 'min:1'],
             'section_label' => ['nullable', 'string', 'max:40'],
@@ -33,20 +35,38 @@ class TeacherAssignmentController extends Controller
             'confirmed' => ['required', 'accepted'],
         ]);
         abort_if(array_diff(array_keys($request->all()), ['_token', ...array_keys($data)]) !== [], 422);
+        $profile = $data['from_teacher'] ?? null;
+        unset($data['from_teacher']);
         $service->assign($request->user()->id, $request->session()->get('staff_auth_version'), $data);
 
-        return redirect()->route('admin.assignments')->with('assignmentSaved', 'Class teacher assigned.');
+        return $this->assignmentSaved($profile, 'Class teacher assigned.');
     }
 
     public function lifecycle(Request $request, string $assignment, AssignmentLifecycle $service): RedirectResponse
     {
         abort_unless(app()->environment(['local', 'testing']), 404);
         Gate::authorize('create', TeacherAssignment::class);
-        $data = $request->validate(['action' => ['required', Rule::in(['activate', 'cancel', 'end', 'reassign'])], 'expected_updated_at' => ['required', 'date_format:Y-m-d H:i:s.u'], 'reason' => ['required', 'string', 'max:500', 'not_regex:/[\x00-\x1F\x7F]/u'], 'confirmed' => ['required', 'accepted'], 'replacement_teacher_user_id' => ['nullable', 'required_if:action,reassign', 'prohibited_unless:action,reassign', 'integer', 'min:1']]);
+        $data = $request->validate([
+            'from_teacher' => ['sometimes', 'string', 'regex:/^TCH[0-9]{4}$/D'],
+            'action' => ['required', Rule::in(['activate', 'cancel', 'end', 'reassign'])],
+            'expected_updated_at' => ['required', 'date_format:Y-m-d H:i:s.u'],
+            'reason' => ['required', 'string', 'max:500', 'not_regex:/[\x00-\x1F\x7F]/u'],
+            'confirmed' => ['required', 'accepted'],
+            'replacement_teacher_user_id' => ['nullable', 'required_if:action,reassign', 'prohibited_unless:action,reassign', 'integer', 'min:1'],
+        ]);
         abort_if(array_diff(array_keys($request->all()), ['_token', ...array_keys($data)]) !== [], 422);
+        $profile = $data['from_teacher'] ?? null;
+        unset($data['from_teacher']);
         $service->change($request->user()->id, $request->session()->get('staff_auth_version'), (int) $assignment, $data);
 
-        return redirect()->route('admin.assignments')->with('assignmentSaved', 'Assignment lifecycle operation recorded.');
+        return $this->assignmentSaved($profile, 'Assignment lifecycle operation recorded.');
+    }
+
+    private function assignmentSaved(?string $profile, string $message): RedirectResponse
+    {
+        $destination = $profile ? route('admin.teachers.show', $profile).'#teacher-details' : route('admin.assignments');
+
+        return redirect($destination)->with('assignmentSaved', $message);
     }
 
     public function create(Request $request): View
@@ -100,9 +120,8 @@ class TeacherAssignmentController extends Controller
         abort_if($assignments->currentPage() > $assignments->lastPage(), 404);
 
         return view('admin.assignments', compact('assignments', 'total', 'filters') + [
-            'classOptions' => SchoolClass::where('status', 'Active')->whereHas('session', fn ($q) => $q->where('status', 'Active'))
-                ->orderBy('display_order')->orderBy('id')->get(['id', 'name', 'session_id', 'section_mode']),
-            'eligibleTeachers' => Teacher::select(['id', 'teacher_code', 'full_name'])->where('employment_status', 'Active')->orderBy('full_name')->orderBy('id')->limit(500)->get(),
+            'classOptions' => ClassTeacherOptions::offerings()->get(),
+            'eligibleTeachers' => ClassTeacherOptions::teachers()->get(),
             'sessions' => AcademicSession::select(['id', 'label'])->orderByDesc('starts_on')->orderByDesc('id')->limit(100)->get(),
             'preview' => ['school' => SchoolProfile::find(1)?->name ?? 'NATIJA', 'year' => AcademicSession::where('status', 'Active')->value('label') ?? 'Not set'],
         ]);

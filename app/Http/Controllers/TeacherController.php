@@ -7,7 +7,9 @@ use App\Http\Requests\RegisterTeacherRequest;
 use App\Models\AcademicSession;
 use App\Models\SchoolProfile;
 use App\Models\Teacher;
+use App\Models\TeacherAssignment;
 use App\Models\User;
+use App\Services\Teachers\ClassTeacherOptions;
 use App\Services\Teachers\RegisterTeacher;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -58,15 +60,35 @@ class TeacherController extends Controller
         $detail = $teacher ? AcademicRecordReads::query(Teacher::class, $request->user())->where('teacher_code', $teacher)->firstOrFail() : null;
         $account = null;
         $assignments = null;
+        $appointments = null;
         if ($detail) {
             Gate::authorize('viewAssignments', $detail);
             $assignments = $detail->teacherAssignments()->select(['id', 'class_id', 'section_label', 'subject_id', 'status', 'starts_at', 'ends_at'])->with(['schoolClass:id,session_id,name,section_mode,status', 'schoolClass.session:id,label', 'schoolClass:id,session_id,name,section_mode,status', 'subject:id,code,name,is_active', 'subject:id,code,name'])->orderByDesc('starts_at')->orderByDesc('id')->paginate(15, ['*'], 'assignments_page')->appends($filters);
             abort_if($assignments->currentPage() > $assignments->lastPage(), 404);
+            if (Gate::allows('create', TeacherAssignment::class)) {
+                $appointments = $this->classTeacherOptions($detail);
+            }
             if (Gate::allows('viewAny', User::class)) {
                 $account = User::whereKey($detail->id)->select(['role', 'status'])->first()?->only(['role', 'status']);
             }
         }
 
-        return view('admin.teachers', compact('teachers', 'detail', 'account', 'assignments', 'total', 'filters') + ['preview' => ['school' => SchoolProfile::find(1)?->name ?? 'NATIJA', 'year' => AcademicSession::where('status', 'Active')->value('label') ?? 'Not set']]);
+        return view('admin.teachers', compact('teachers', 'detail', 'account', 'assignments', 'appointments', 'total', 'filters') + ['preview' => ['school' => SchoolProfile::find(1)?->name ?? 'NATIJA', 'year' => AcademicSession::where('status', 'Active')->value('label') ?? 'Not set']]);
+    }
+
+    private function classTeacherOptions(Teacher $detail): array
+    {
+        $classes = ClassTeacherOptions::offerings()->with([
+            'session:id,label',
+            'teacherAssignments' => fn ($rows) => $rows->whereNull('subject_id')->where('status', 'Active')
+                ->select(['id', 'class_id', 'section_label', 'teacher_user_id', 'updated_at'])
+                ->with('teacher:id,full_name,teacher_code')->chaperone()->orderBy('section_label'),
+        ])->get();
+        $current = $classes->flatMap->teacherAssignments->where('teacher_user_id', $detail->id);
+        $replacements = $current->isEmpty() ? collect() : ClassTeacherOptions::teachers()->whereKeyNot($detail->id)
+            ->where('status', 'Active')->get();
+        $eligible = $detail->employment_status === 'Active' && Teacher::whereKey($detail->id)->where('status', 'Active')->exists();
+
+        return compact('classes', 'current', 'replacements', 'eligible');
     }
 }

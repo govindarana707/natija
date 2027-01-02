@@ -62,9 +62,33 @@ class ClassTeacherAssignmentTest extends TeacherManagementTestCase
         ])->assertRedirect()->assertSessionHasNoErrors();
         $this->get('/admin/teachers?class_teacher=assigned')->assertOk()
             ->assertSee('No teachers match this selection.');
+        $this->get('/admin/teacher-assignments?tab=history')->assertOk()->assertSee('2 matching / 2 assignments')
+            ->assertSee('Class Teacher')->assertDontSee('data-operation=', false);
+        $this->get('/admin/teacher-assignments?tab=classes')->assertOk()->assertSee('0 assigned · 1 unassigned');
         $this->assertSame('Active', $subject->fresh()->status);
         $this->assertSame(2, TeacherAssignment::whereNull('subject_id')->where('status', 'Ended')->count());
         $this->assertSame(3, DB::table('audit_events')->where('entity_type', 'TeacherAssignment')->where('actor_id', $this->admin->id)->count());
+    }
+
+    public function test_class_assignment_directory_includes_vacant_sections_and_preserves_history(): void
+    {
+        $args = $this->scopeData();
+        [$offering] = $this->scope($args['session_id'], 'Class 10', 'Sectioned');
+        DB::table('enrollments')->insert($this->enrollmentRow($args['session_id'], $offering, 'B', $this->student(), $this->admin->id));
+        $url = '/admin/teacher-assignments?tab=classes';
+        $this->get($url)->assertOk()->assertSee('0 assigned · 2 unassigned')
+            ->assertSee('Sectionless')->assertSee('Section B')->assertSee('Appoint')->assertSee('assignment-change');
+        $this->from($url)->post('/admin/teacher-assignments/class-teacher', ['class_id' => $offering, 'section_label' => 'A'] + $args)
+            ->assertRedirect($url)->assertSessionHasNoErrors();
+        $this->get($url.'&session_id='.$args['session_id'].'&class_id='.$offering)->assertOk()
+            ->assertSee('1 assigned · 1 unassigned')->assertSee('Section A')->assertSee('Section B')
+            ->assertSee('Reassign')->assertSee('data-operation="end"', false)->assertSee('name="expected_updated_at"', false);
+        $this->get($url.'&status=Unassigned')->assertOk()->assertSee('Section B')->assertDontSee('Section A')
+            ->assertDontSee('data-operation="reassign"', false);
+        $this->get($url.'&teacher_user_id='.$args['teacher_user_id'])->assertOk()
+            ->assertSee('1 assigned · 0 unassigned')->assertDontSee('Section B');
+        $this->get('/admin/teacher-assignments')->assertOk()->assertSee('No assignments match');
+        $this->getJson($url.'&teacher_user_id[]=1')->assertUnprocessable();
     }
 
     public function test_directory_groups_active_duties_by_teacher_and_filters_within_the_selected_session(): void

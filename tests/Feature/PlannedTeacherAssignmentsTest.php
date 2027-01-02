@@ -26,6 +26,20 @@ class PlannedTeacherAssignmentsTest extends TeacherManagementTestCase
         return ['teacher_user_id' => $this->officialTeacher()->id, 'class_id' => $offering, 'section_label' => $cohort, 'subject_id' => $this->subject($offering), 'starts_at' => '2026-05-01T00:00:00', 'ends_at' => '2026-06-01T00:00:00', 'reason' => 'Approved synthetic responsibility', 'confirmed' => '1'];
     }
 
+    public function test_nepal_form_dates_round_trip_through_the_utc_service(): void
+    {
+        $data = $this->input();
+        $data['timezone'] = 'Asia/Kathmandu';
+        $data['starts_at'] = '2026-05-01T01:00:00';
+        $this->post('/admin/teacher-assignments', $data)->assertRedirect()->assertSessionHasNoErrors();
+        $row = TeacherAssignment::sole();
+        $this->assertSame('2026-04-30 19:15:00', $row->starts_at->format('Y-m-d H:i:s'));
+        $this->assertSame('2026-05-31 18:15:00', $row->ends_at->format('Y-m-d H:i:s'));
+        $this->get('/admin/teacher-assignments?status=Planned')->assertOk()
+            ->assertSee('01 May 2026, 01:00')->assertSee('01 Jun 2026, 00:00')->assertSee('Cancel Planned');
+        $this->postJson('/admin/teacher-assignments', ['timezone' => 'bad'] + $data)->assertUnprocessable();
+    }
+
     public function test_planned_creation_duplicate_prevention_and_adjacent_intervals(): void
     {
         $data = $this->input();

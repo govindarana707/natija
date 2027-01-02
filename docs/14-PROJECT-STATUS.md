@@ -9,6 +9,14 @@
 
 The [DS10 verification record](DS10-VERIFICATION.md) links the physical dictionary, ERD, DFD, algorithms and open checks. The F16 record below is historical. Current database direction and phase evidence are recorded in [DS01.5](DS01.5-REDUCED-ACADEMIC-CONTRACT.md), [DS02](DS02-BACKUP-AND-RESTORE-VERIFICATION.md) and [DS03](DS03-TEACHER-USER-CONSOLIDATION.md). The reduced 15-business/19-physical target is approved; [DS08 class results consolidation](DS08-CLASS-RESULTS.md) reached 18 business / 26 physical tables. [DS09](DS09-SUPPORT-CONSOLIDATION.md) reached the approved inventory on isolated and local MySQL. Existing runtime behavior governs later phases until their approved migrations are completed.
 
+## Admin Teacher Assignments
+
+Subject Teachers lists active and planned subject work. Class Teachers shows active class duties and vacancies in active offerings. Sections come from distinct enrollment and assignment labels. A sectioned class without a stored label has one placeholder for its first appointment. History lists ended and cancelled records. Counts reflect the filters, with assigned and unassigned scopes counted before the status selection.
+
+The UI uses Nepal time for display and planned entry. The form declares Asia/Kathmandu, which the controller converts to UTC for the existing service. Requests without a timezone retain UTC semantics. Lifecycle operations retain the original precision of the record version and use the existing confirmation, authorization and audit checks.
+
+Focused PHPUnit checks covered AssignmentsTest, ClassTeacherAssignmentTest, PlannedTeacherAssignmentsTest and AssignmentLifecycleTest (14 tests). One sectionless vacancy label failed initially. All six affected checks passed after correction (183 assertions). Pint, Node syntax and Vite build passed. Visual checks remain manual.
+
 ## Admin teacher directory
 
 The Class Teacher column and Assigned/Unassigned filter share the same active, effective, subject-free assignments for active classes in the selected session. The directory defaults to the active session. With no active session, select a session to see duties. The list loads responsibilities and classes in batches and retains filters on profile links.

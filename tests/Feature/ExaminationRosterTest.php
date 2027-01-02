@@ -13,7 +13,7 @@ class ExaminationRosterTest extends ExaminationWorkflowTestCase
 {
     public function test_preparation_exclusion_restoration_and_finalization_freeze_history(): void
     {
-        $this->get($this->workflowUrl('workflow'))->assertOk()->assertSee('No participants prepared.');
+        $this->get($this->workflowUrl('workflow'))->assertOk()->assertSee('No participants have been prepared.');
         $this->post($this->workflowUrl(), $this->rosterPayload())->assertRedirect();
         $id = ExamParticipant::sole()->id;
         $this->post($this->workflowUrl(), $this->rosterPayload('exclude', ['participant_id' => $id]))->assertRedirect();

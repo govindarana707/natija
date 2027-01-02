@@ -182,7 +182,7 @@ class ExaminationConfigurationTest extends ExaminationDatabaseTestCase
 
         $this->get($url.'?tab=classes')->assertOk()
             ->assertSee('Subject Configuration')
-            ->assertSee('Roster &amp; Schedule', false);
+            ->assertSee('Participants &amp; Schedule', false);
 
         $this->get($url.'?tab=marks')->assertOk()
             ->assertSee('Subject-wise Marks Entry Availability')

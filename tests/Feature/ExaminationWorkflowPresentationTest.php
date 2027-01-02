@@ -11,17 +11,17 @@ class ExaminationWorkflowPresentationTest extends ExaminationWorkflowTestCase
     {
         $this->get($this->workflowUrl('workflow'))->assertOk()
             ->assertSee('Not prepared')
-            ->assertSee('Prepare the eligible roster before scheduling.');
+            ->assertSee('Prepare participants before adding a subject schedule');
 
         $this->finalizeRoster();
         $this->get($this->workflowUrl('workflow'))->assertOk()
-            ->assertSee('Roster finalized')
+            ->assertSee('Participants finalized')
             ->assertSee('name="schedule_revision"', false)
             ->assertDontSee('Prepare the eligible roster before scheduling.');
 
         DB::table('examinations')->where('id', $this->f['exam'])->update(['status' => 'Scheduled']);
         $this->get($this->workflowUrl('workflow'))->assertOk()
-            ->assertSee('Roster finalized')
+            ->assertSee('Participants finalized')
             ->assertSee('Scheduling is read-only while the examination is Scheduled.')
             ->assertDontSee('name="schedule_revision"', false)
             ->assertDontSee('Prepare the eligible roster before scheduling.');

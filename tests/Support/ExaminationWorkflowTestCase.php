@@ -41,10 +41,10 @@ abstract class ExaminationWorkflowTestCase extends ExaminationDatabaseTestCase
         return array_replace(['action' => $action, 'expected_revision' => (int) DB::table('examinations')->where('id', $this->f['exam'])->value('revision'), 'roster_revision' => (int) DB::table('exam_classes')->where('id', $this->f['class'])->value('roster_revision'), 'reason' => 'Approved synthetic roster', 'confirmed' => 1], $changes);
     }
 
-    protected function finalizeRoster(): void
+    protected function finalizeRoster(bool $schedule = true): void
     {
         $this->post($this->workflowUrl(), $this->rosterPayload())->assertRedirect();
-        foreach (ExamSubject::where('exam_class_id', $this->f['class'])->orderBy('id')->get() as $i => $subject) {
+        foreach ($schedule ? ExamSubject::where('exam_class_id', $this->f['class'])->orderBy('id')->get() : [] as $i => $subject) {
             if (! $subject->starts_at) {
                 $this->post($this->workflowUrl('schedule'), ['expected_revision' => (int) DB::table('examinations')->where('id', $this->f['exam'])->value('revision'), 'schedule_revision' => 0, 'exam_subject_id' => $subject->id, 'starts_at' => '2026-07-15T'.(10 + $i).':00:00', 'ends_at' => '2026-07-15T'.(11 + $i).':00:00', 'reason' => 'Preliminary isolated schedule', 'confirmed' => 1])->assertRedirect();
             }

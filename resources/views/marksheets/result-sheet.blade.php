@@ -1,6 +1,12 @@
-<article class="marksheet-paper result-sheet" data-marksheet-sheet aria-label="Academic result sheet">
+<article class="marksheet-paper result-sheet {{ $sheet['system'] === 'GPA' ? 'gpa-result-sheet' : '' }}" data-marksheet-sheet aria-label="Academic result sheet">
+    @if ($sheet['system'] === 'GPA')
+        <span class="online-copy-label">ONLINE COPY</span>
+    @endif
     <header class="grade-sheet-header">
-        <h2 class="grade-sheet-school">{{ $sheet['school']['name'] }}</h2>
+        @if ($sheet['system'] === 'GPA' && filled($sheet['logo'] ?? null))
+            <img class="grade-school-logo" src="{{ $sheet['logo'] }}" alt="{{ $sheet['school']['name'] }} logo">
+        @endif
+        <h2 class="grade-sheet-school">{{ $sheet['system'] === 'GPA' ? mb_strtoupper($sheet['school']['name'], 'UTF-8') : $sheet['school']['name'] }}</h2>
         @if (filled($sheet['school']['address'] ?? null))
             <p class="grade-sheet-address">{{ $sheet['school']['address'] }}</p>
         @endif
@@ -10,18 +16,33 @@
     </header>
 
     @php
-        $fields = ['full_name' => 'Student Name', 'symbol' => 'Symbol Number', 'class' => 'Class'];
-        if (filled($sheet['identity']['section'] ?? null)) {
+        $fields = $sheet['system'] === 'GPA'
+            ? ['full_name' => 'Name', 'symbol' => 'Symbol No.', 'class' => 'Class', 'roll_number' => 'Roll No.', 'dob' => 'Date of Birth (AD)']
+            : ['full_name' => 'Student Name', 'symbol' => 'Symbol Number', 'class' => 'Class'];
+        if ($sheet['system'] === 'GPA' && filled($sheet['identity']['section'] ?? null)) {
             $fields['section'] = 'Section';
+        } elseif ($sheet['system'] !== 'GPA') {
+            if (filled($sheet['identity']['section'] ?? null)) {
+                $fields['section'] = 'Section';
+            }
+            $fields += ['roll_number' => 'Roll Number', 'dob' => 'Date of Birth'];
         }
-        $fields += ['roll_number' => 'Roll Number', 'dob' => 'Date of Birth'];
     @endphp
     <table class="grade-sheet-info" aria-label="Student information">
         <tbody>
         @foreach (array_chunk($fields, 2, true) as $pair)
             <tr>
                 @foreach ($pair as $field => $label)
-                    <td><strong>{{ $label }}</strong><span>{{ $sheet['identity'][$field] ?? 'N/A' }}</span></td>
+                    @if ($sheet['system'] === 'GPA')
+                        <td>
+                            <table class="grade-info-pair"><tbody><tr>
+                                <th scope="row">{{ $label }}</th><td class="info-colon">:</td>
+                                <td class="info-value">{{ $sheet['identity'][$field] ?? 'N/A' }}</td>
+                            </tr></tbody></table>
+                        </td>
+                    @else
+                        <td><strong>{{ $label }}</strong><span>{{ $sheet['identity'][$field] ?? 'N/A' }}</span></td>
+                    @endif
                 @endforeach
                 @if (count($pair) === 1)<td></td>@endif
             </tr>
@@ -37,6 +58,7 @@
                     <th scope="col" class="grade-code">Subject Code</th>
                     <th scope="col" class="grade-name">Subject Name</th>
                     @if ($sheet['system'] === 'GPA')
+                        <th scope="col" class="grade-credit">Credit Hour</th>
                         <th scope="col" class="grade-value">Grade</th>
                         <th scope="col" class="grade-point">Grade Point</th>
                     @else
@@ -52,6 +74,7 @@
                     <td class="grade-code">{{ $subject['code'] }}</td>
                     <td class="grade-name">{{ $subject['name'] }}</td>
                     @if ($sheet['system'] === 'GPA')
+                        <td class="grade-credit">{{ $subject['credit'] }}</td>
                         <td class="grade-value">{{ $subject['grade'] }}</td>
                         <td class="grade-point">{{ $subject['point'] }}</td>
                     @else
@@ -64,15 +87,37 @@
         </table>
     </div>
 
+    @if ($sheet['system'] === 'GPA' && $sheet['missing_credit_hours'] > 0)
+        <p class="credit-configuration-note">Credit hours are unavailable for one or more subjects.</p>
+    @endif
     <table class="grade-sheet-summary" aria-label="Result summary">
         <tbody><tr>
             @foreach ($sheet['summary'] as $label => $value)
-                <td><strong>{{ $label }}</strong><span>{{ $value }}</span></td>
+                @if ($sheet['system'] === 'GPA')
+                    <td><strong>{{ $label === 'GPA' ? 'Grade Point Average (GPA)' : $label }}:</strong> <span>{{ $value }}</span></td>
+                @else
+                    <td><strong>{{ $label }}</strong><span>{{ $value }}</span></td>
+                @endif
             @endforeach
         </tr></tbody>
     </table>
-    <div class="grade-sheet-signatures">
-        <div><span>Class Teacher</span></div>
-        <div><span>Principal</span></div>
-    </div>
+    @if ($sheet['system'] === 'GPA')
+        <div class="grade-sheet-signatures">
+            <div><span>Class Teacher</span></div>
+            <div class="school-seal-space"><span>School Seal</span></div>
+            <div><span>Principal</span></div>
+        </div>
+        <section class="grade-sheet-notice">
+            <strong>IMPORTANT NOTICE</strong>
+            <p>This is a computer-generated grade sheet issued for informational purposes only. It is not a substitute for the original academic document. Please obtain the original, duly signed and sealed grade sheet from the school administration.</p>
+        </section>
+        <table class="grade-sheet-footer"><tbody><tr>
+            <td>Electronically generated document</td><td>Powered by NATIJA</td>
+        </tr></tbody></table>
+    @else
+        <div class="grade-sheet-signatures">
+            <div><span>Class Teacher</span></div>
+            <div><span>Principal</span></div>
+        </div>
+    @endif
 </article>

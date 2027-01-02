@@ -14,7 +14,13 @@ class ResultDocument
         $document = $result->document();
         abort_if($class->published_at && $class->template_version !== 'NATIJA-A4-v1', 503, 'Unsupported document template.');
 
-        return $this->fromDocument($document, $label, $class->examination->result_system);
+        $sheet = $this->fromDocument($document, $label, $class->examination->result_system);
+        if ($sheet['system'] === 'GPA' && ! filled($sheet['logo'])) {
+            $path = $document['school']['logo_path'] ?? SchoolProfile::find(1)?->logo_path;
+            $sheet['logo'] = $this->logo($path);
+        }
+
+        return $sheet;
     }
 
     public function fromDocument(array $document, string $label = 'Published', ?string $configuredSystem = null): array
@@ -23,10 +29,6 @@ class ResultDocument
         $subjects = collect($document['subjects'])->map(fn ($line) => ResultSystem::sheetSubject($line, $system))->all();
         $missingCredits = $system === 'GPA' ? collect($subjects)->where('credit', '-')->count() : 0;
         $logo = $document['school']['logo'] ?? null;
-        if ($system === 'GPA' && ! array_key_exists('logo', $document['school'])) {
-            $path = $document['school']['logo_path'] ?? SchoolProfile::find(1)?->logo_path;
-            $logo = $this->logo($path);
-        }
 
         return ['school' => array_intersect_key($document['school'], array_flip(['name', 'address', 'phone', 'email', 'principal_name'])),
             'logo' => $logo, 'missing_credit_hours' => $missingCredits, 'identity' => array_intersect_key($document['identity'], array_flip(['student_code', 'full_name', 'class', 'section', 'session', 'symbol', 'roll_number', 'dob'])),

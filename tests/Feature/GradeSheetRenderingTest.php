@@ -12,7 +12,7 @@ class GradeSheetRenderingTest extends TestCase
     private function document(): array
     {
         return [
-            'school' => ['name' => 'Synthetic Academy', 'address' => 'Kathmandu'],
+            'school' => ['name' => 'Synthetic Academy', 'address' => 'Kathmandu', 'logo' => null],
             'identity' => ['full_name' => 'A Very Long Synthetic Student Name', 'symbol' => 'SYM001',
                 'class' => 'Class 10', 'section' => null, 'roll_number' => '07', 'dob' => '2010-01-01', 'session' => '2083'],
             'exam' => 'Terminal Examination',
@@ -35,8 +35,8 @@ class GradeSheetRenderingTest extends TestCase
         $pdfHtml = view('pdf.marksheet', compact('sheet'))->render();
 
         foreach ([$web, $pdfHtml] as $html) {
-            foreach (['GRADE SHEET', 'Synthetic Academy', 'Kathmandu', 'Terminal Examination', 'Subject Code',
-                'Subject Name', 'Grade Point', '3.60', 'Result Status', 'Class Teacher', 'Principal'] as $text) {
+            foreach (['GRADE SHEET', 'SYNTHETIC ACADEMY', 'Kathmandu', 'Terminal Examination', 'Subject Code',
+                'Subject Name', 'Credit Hour', 'Grade Point', '3.60', 'Result Status', 'Class Teacher', 'Principal'] as $text) {
                 $this->assertStringContainsString($text, $html);
             }
             foreach (['<strong>Section</strong>', 'Full marks', 'Pass marks', 'Obtained marks', 'Total marks', 'Percentage'] as $text) {
@@ -47,13 +47,37 @@ class GradeSheetRenderingTest extends TestCase
         $this->assertStringStartsWith('%PDF-', app(MarksheetPdf::class)->render($sheet));
     }
 
+    public function test_missing_credits_are_reported_without_inventing_values(): void
+    {
+        $document = ['result_system' => 'GPA'] + $this->document();
+        unset($document['subjects'][0]['configuration']['credit_hours']);
+        $sheet = app(ResultDocument::class)->fromDocument($document);
+        $this->assertSame('-', $sheet['subjects'][0]['credit']);
+        $this->assertSame(1, $sheet['missing_credit_hours']);
+        $html = view('marksheets.result-sheet', compact('sheet'))->render();
+        $this->assertStringContainsString('Credit hours are unavailable', $html);
+    }
+
+    public function test_gpa_pdf_handles_many_subjects(): void
+    {
+        $document = ['result_system' => 'GPA'] + $this->document();
+        $subject = $document['subjects'][0];
+        $document['subjects'] = array_fill(0, 75, $subject);
+        $sheet = app(ResultDocument::class)->fromDocument($document);
+        $pdf = app(MarksheetPdf::class)->render($sheet);
+        $pages = preg_match_all('/\/Type\s*\/Page\b/', $pdf);
+        $this->assertGreaterThan(1, $pages);
+        $this->assertLessThan(10, $pages);
+    }
+
     public function test_section_is_shown_when_present_and_percentage_keeps_its_layout(): void
     {
         $document = $this->document();
         $document['identity']['section'] = 'B';
         $gpa = app(ResultDocument::class)->fromDocument(['result_system' => 'GPA'] + $document);
         $html = view('marksheets.result-sheet', ['sheet' => $gpa])->render();
-        $this->assertStringContainsString('<strong>Section</strong><span>B</span>', $html);
+        $this->assertStringContainsString('<th scope="row">Section</th><td class="info-colon">:</td>', $html);
+        $this->assertStringContainsString('<td class="info-value">B</td>', $html);
 
         $sheet = app(ResultDocument::class)->fromDocument(['result_system' => 'Percentage'] + $document);
         $html = view('pdf.marksheet', compact('sheet'))->render();

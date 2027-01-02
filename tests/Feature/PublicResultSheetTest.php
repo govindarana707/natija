@@ -16,7 +16,7 @@ class PublicResultSheetTest extends TestCase
     private function sampleResult(string $configured, ?string $sealed = null): StudentResult
     {
         $document = [
-            'school' => ['name' => 'Synthetic Academy', 'address' => 'Kathmandu'],
+            'school' => ['name' => 'Synthetic Academy', 'address' => 'Kathmandu', 'logo' => 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/aX8AAAAASUVORK5CYII='],
             'identity' => ['full_name' => 'Synthetic Student', 'symbol' => 'SYM001', 'class' => 'Class 10',
                 'section' => null, 'roll_number' => '07', 'dob' => '2010-01-01', 'session' => '2083'],
             'exam' => 'Terminal Examination',
@@ -44,8 +44,8 @@ class PublicResultSheetTest extends TestCase
 
     public function test_public_gpa_sheet_and_pdf(): void
     {
-        $this->checkSheet('GPA', ['S.N.', 'Subject Code', 'Subject Name', 'Grade', 'Grade Point'],
-            ['GPA', 'Result Status'], ['Full Marks', 'Marks Obtained', 'Total Marks', 'Percentage']);
+        $this->checkSheet('GPA', ['S.N.', 'Subject Code', 'Subject Name', 'Credit Hour', 'Grade', 'Grade Point'],
+            ['Grade Point Average (GPA):', 'Result Status:'], ['Full Marks', 'Marks Obtained', 'Total Marks', 'Percentage']);
     }
 
     public function test_public_percentage_sheet_and_pdf(): void
@@ -86,6 +86,15 @@ class PublicResultSheetTest extends TestCase
         $this->assertSame($system === 'GPA' ? 'GRADE SHEET' : 'MARK SHEET',
             trim($xpath->query('//h3[contains(@class, "grade-sheet-title")]')->item(0)->textContent));
         $this->assertStringNotContainsString('<strong>Section</strong>', $html);
+        if ($system === 'GPA') {
+            $this->assertStringContainsString('IMPORTANT NOTICE', $html);
+            $this->assertStringContainsString('class="grade-school-logo"', $html);
+            $this->assertStringContainsString('not a substitute for the original academic document', $html);
+            $pairs = $xpath->query('//table[contains(@class, "grade-info-pair")]//tr');
+            $this->assertSame(['Name', ':', 'Synthetic Student'], array_values(array_filter($labels($pairs->item(0)->childNodes), fn ($value) => $value !== '')));
+        } else {
+            $this->assertStringNotContainsString('IMPORTANT NOTICE', $html);
+        }
         foreach ($excluded as $label) {
             $this->assertStringNotContainsString($label, $html);
         }
@@ -103,6 +112,11 @@ class PublicResultSheetTest extends TestCase
             } finally {
                 unlink($pdfPath);
                 unlink($textPath);
+            }
+            if ($system === 'GPA') {
+                $this->assertStringContainsString('IMPORTANT NOTICE', $text);
+                $this->assertStringContainsString('Electronically generated document', $text);
+                $this->assertStringContainsString('Powered by NATIJA', $text);
             }
             foreach (array_merge($columns, $summary) as $label) {
                 $this->assertStringContainsString($label, $text);

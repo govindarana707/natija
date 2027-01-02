@@ -28,7 +28,9 @@ class AcademicStructureController extends Controller
         if ($filters['search'] ?? null) {
             $query->whereRaw('LOCATE(?,name)>0', [$filters['search']]);
         }
-        $classes = $query->orderBy('display_order')->orderBy('id')->paginate(25)->withQueryString();
+        $classes = $query->with(['teacherAssignments' => fn ($assignments) => $assignments
+            ->whereNull('subject_id')->where('status', 'Active')->orderBy('section_label')
+            ->with('teacher:id,full_name,teacher_code')])->orderBy('display_order')->orderBy('id')->paginate(25)->withQueryString();
 
         return view('admin.classes', compact('classes', 'sessions', 'sessionId', 'filters') + ['preview' => ['school' => SchoolProfile::find(1)?->name ?? 'NATIJA', 'year' => $sessions->firstWhere('id', $sessionId)?->label ?? 'Not set']]);
     }

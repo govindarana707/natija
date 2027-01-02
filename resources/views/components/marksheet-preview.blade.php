@@ -1,4 +1,7 @@
 @props(['school', 'address' => null, 'logo' => null, 'sheet' => null])
+@if (($sheet['system'] ?? null) === 'GPA')
+    @include('marksheets.gpa-grade-sheet')
+@else
 <article class="marksheet-paper" data-marksheet-sheet aria-label="{{ $sheet ? 'Published A4 marksheet' : 'Mock A4 marksheet' }}" @if(!$sheet) hidden @endif>
     <header class="marksheet-school">
         @if ($logo)<img class="marksheet-school-logo" src="{{ $logo }}" alt="{{ $school }} logo" width="56" height="56">@endif
@@ -41,3 +44,5 @@
     <div class="marksheet-signatures"><span>Class Teacher</span><span>Principal</span></div>
     @if(!$sheet)<p class="marksheet-disclaimer">MOCK PREVIEW — NOT AN OFFICIAL MARKSHEET. Synthetic data; no grading policy, certification or publication is implied.</p>@endif
 </article>
+
+@endif

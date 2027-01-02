@@ -42,7 +42,9 @@ class TeachersTest extends CombinedStaffLifecycleTestCase
             return true;
         });
         $this->get('/admin/teachers?page=2')->assertOk()->assertViewHas('teachers', fn ($rows) => $rows->count() === 1);
-        $this->get('/admin/teachers?status=OnLeave&search=TCH')->assertOk()->assertSee('1 matching / 16 teachers');
+        $this->get('/admin/teachers?status=OnLeave&search=TCH')->assertOk()->assertSee('1 matching / 16 teachers')
+            ->assertSee('aria-haspopup="dialog"', false)
+            ->assertSee(route('admin.teachers.show', ['teacher' => 'TCH0016', 'search' => 'TCH', 'status' => 'OnLeave']));
         $this->getJson('/admin/teachers?status=Inactive')->assertUnprocessable();
         $this->getJson('/admin/teachers?search[]=forged')->assertUnprocessable();
         $this->get('/admin/teachers?page=999')->assertNotFound();

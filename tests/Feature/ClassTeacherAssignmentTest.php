@@ -73,9 +73,17 @@ class ClassTeacherAssignmentTest extends TeacherManagementTestCase
         $endpoint = '/admin/teacher-assignments/class-teacher';
         $this->get('/admin/teachers')->assertOk()->assertDontSee('Appoint as Class Teacher');
         $this->get($profile)->assertOk()->assertSee('Appoint as Class Teacher')->assertSee('No current class responsibility.')
-            ->assertSee('id="teacher-appointment"', false)->assertSee('modal-dialog-centered')->assertSee('id="duty-scope"', false)
+            ->assertSee('id="teacher-appointment"', false)->assertSee('modal-dialog-centered')->assertSee('modal-dialog-scrollable')->assertSee('modal-fullscreen-sm-down')->assertSee('id="duty-scope"', false)
             ->assertDontSee('data-sectioned', false)->assertSee('name="confirmed"', false)
             ->assertSee('name="from_teacher" value="TCH0001"', false)->assertSee(route('admin.assignments.class-teacher'));
+        $fragment = $this->get($profile, ['X-Requested-With' => 'XMLHttpRequest'])->assertOk()
+            ->assertViewIs('admin.partials.teacher-details')
+            ->assertSeeInOrder(['Personal details', 'Professional details', 'Class Teacher responsibilities', 'Appoint as Class Teacher', 'Subject assignments'])
+            ->assertSee('data-open-duty', false)->assertSee('data-duty-back', false)
+            ->assertDontSee('teacher-registration')->assertDontSee('data-bs-toggle="modal"', false);
+        $this->assertSame(1, substr_count($fragment->getContent(), 'id="teacher-appointment"'));
+        $this->assertDoesNotMatchRegularExpression('/class="[^"]*\bmodal(?: |")/', $fragment->getContent());
+
         $this->postJson($endpoint, ['from_teacher' => 'https://invalid.example'] + $payload)->assertUnprocessable();
         $this->post($endpoint, $payload)->assertRedirect(route('admin.teachers.show', 'TCH0001').'#teacher-details')
             ->assertSessionHas('assignmentSaved');
@@ -130,6 +138,7 @@ class ClassTeacherAssignmentTest extends TeacherManagementTestCase
             ->assertViewHas('appointments', fn ($options) => $options['current']->pluck('section_label')->all() === ['A', 'B']);
         $this->postJson($url, ['section_label' => ' a '] + $args)->assertUnprocessable();
         CombinedTeacherFixtures::asTeacher($this->admin);
+        $this->get('/admin/teachers/TCH0001', ['X-Requested-With' => 'XMLHttpRequest'])->assertForbidden();
         $this->postJson($url, ['section_label' => 'C'] + $args)->assertForbidden();
         $this->assertSame(2, TeacherAssignment::whereNull('subject_id')->count());
     }

@@ -11,7 +11,9 @@ The [DS10 verification record](DS10-VERIFICATION.md) links the physical dictiona
 
 ## Admin teacher details
 
-The appointment modal lists current class and section responsibilities independently of the history page. Appointment, handoff and removal use the existing assignment services and return to the staff profile. Focused PHP tests passed (12 tests, 224 assertions), as did six frontend tests and the Vite build. Browser review remains manual.
+View opens a scrollable profile with personal and professional details, current Class Teacher duties and paginated subject and responsibility history. Appointment, reassignment and removal use the same dialog. Direct links open the selected profile. Closing restores the filtered list.
+
+Focused checks passed with PHPUnit (TeachersTest and ClassTeacherAssignmentTest, 6 tests, 160 assertions), Node (teacher-appointment and teacher-profile, 6 tests), Pint on affected PHP files and the Vite build. The three affected page tests passed again after isolating the dialog from registration. Desktop and mobile visual review remains manual.
 
 ## Class Teacher responsibility
 

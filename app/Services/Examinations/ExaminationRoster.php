@@ -66,6 +66,12 @@ class ExaminationRoster
             $class = $exam->examClasses()->whereKey($classId)->lockForUpdate()->firstOrFail();
             abort_unless($class->roster_confirmed_at === null && $class->roster_revision === (int) $data['roster_revision'], 409, 'Roster is finalized or stale.');
             abort_if(DB::table('marks')->where('exam_class_id', $class->id)->where('status', '<>', 'Pending')->lockForUpdate()->exists() || $class->hasOutput(), 409, 'Historical marks/results prevent roster changes.');
+            $reason = match ($data['action']) {
+                'prepare' => 'Prepared eligible participants from enrollment records.',
+                'finalize' => 'Finalized participants and their subject applicability.',
+                default => $data['reason'] ?? null,
+            };
+            $this->valid(is_string($reason) && trim($reason) !== '' && mb_strlen($reason) <= 500, 'A reason is required for this participant action.');
             $rows = $this->candidates($class, true);
             $participants = $class->participants()->orderBy('id')->lockForUpdate()->get();
             if ($data['action'] === 'prepare') {
@@ -74,14 +80,14 @@ class ExaminationRoster
                     $existing = ExamParticipant::where('exam_id', $exam->id)->where('student_id', $entry->student_id)->lockForUpdate()->first();
                     $this->valid(! $existing || ($existing->exam_class_id === $class->id && $existing->enrollment_id === $entry->id), 'Existing participation cannot be retargeted after enrollment changes.');
                     if (! $existing) {
-                        ExamParticipant::forceCreate($this->snapshot($entry, $class) + ['exam_id' => $exam->id, 'exam_class_id' => $class->id, 'class_id' => $class->class_id, 'student_id' => $entry->student_id, 'enrollment_id' => $entry->id, 'section_label' => $entry->section_label, 'roster_status' => 'Included', 'reason' => $data['reason'], 'recorded_by' => $actor->id, 'roster_revision' => $class->roster_revision + 1]);
+                        ExamParticipant::forceCreate($this->snapshot($entry, $class) + ['exam_id' => $exam->id, 'exam_class_id' => $class->id, 'class_id' => $class->class_id, 'student_id' => $entry->student_id, 'enrollment_id' => $entry->id, 'section_label' => $entry->section_label, 'roster_status' => 'Included', 'reason' => $reason, 'recorded_by' => $actor->id, 'roster_revision' => $class->roster_revision + 1]);
                     }
                 }
             } elseif (in_array($data['action'], ['exclude', 'restore'], true)) {
                 $participant = $participants->firstWhere('id', (int) $data['participant_id']);
                 abort_unless($participant, 404);
                 $this->valid($rows->contains('id', $participant->enrollment_id), 'Admin cannot override enrollment eligibility.');
-                $participant->forceFill(['roster_status' => $data['action'] === 'exclude' ? 'Excluded' : 'Included', 'reason' => $data['reason'], 'recorded_by' => $actor->id, 'roster_revision' => $class->roster_revision + 1])->save();
+                $participant->forceFill(['roster_status' => $data['action'] === 'exclude' ? 'Excluded' : 'Included', 'reason' => $reason, 'recorded_by' => $actor->id, 'roster_revision' => $class->roster_revision + 1])->save();
             } else {
                 $this->valid($participants->isNotEmpty(), 'Prepare a roster before finalization.');
                 $this->valid($rows->count() === $participants->count() && $rows->pluck('id')->sort()->values()->all() === $participants->pluck('enrollment_id')->sort()->values()->all(), 'Roster eligibility changed; reconcile before finalization.');
@@ -105,7 +111,7 @@ class ExaminationRoster
             $class->source_revision++;
             $class->save();
             $exam->configuration_locked_at ??= now();
-            $this->mutation->audit($actor, 'exam.roster_'.$data['action'], 'ExamClass', $class->id, ['roster_revision' => $class->roster_revision, 'reason' => $data['reason'], 'participant_id' => $data['participant_id'] ?? null]);
+            $this->mutation->audit($actor, 'exam.roster_'.$data['action'], 'ExamClass', $class->id, ['roster_revision' => $class->roster_revision, 'reason' => $reason, 'participant_id' => $data['participant_id'] ?? null]);
         });
     }
 

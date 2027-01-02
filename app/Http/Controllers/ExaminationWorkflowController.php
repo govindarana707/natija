@@ -27,7 +27,7 @@ class ExaminationWorkflowController extends Controller
     public function schedule(Request $request, string $exam, string $class, ExaminationScheduling $service)
     {
         $this->guard();
-        $data = $request->validate(['expected_revision' => ['required', 'integer', 'min:1'], 'schedule_revision' => ['required', 'integer', 'min:0'], 'exam_subject_id' => ['required', 'integer', 'min:1'], 'starts_at' => ['required', 'date_format:Y-m-d\TH:i:s'], 'ends_at' => ['required', 'date_format:Y-m-d\TH:i:s', 'after:starts_at'], 'location' => ['nullable', 'string', 'max:150'], 'reason' => ['required', 'string', 'max:500'], 'confirmed' => ['required', 'accepted']]);
+        $data = $request->validate(['expected_revision' => ['required', 'integer', 'min:1'], 'schedule_revision' => ['required', 'integer', 'min:0'], 'exam_subject_id' => ['required', 'integer', 'min:1'], 'starts_at' => ['required', 'date_format:Y-m-d\TH:i:s'], 'ends_at' => ['required', 'date_format:Y-m-d\TH:i:s', 'after:starts_at'], 'location' => ['nullable', 'string', 'max:150'], 'reason' => ['sometimes', 'nullable', 'string', 'max:500'], 'confirmed' => ['sometimes', 'accepted']]);
         abort_if(array_diff(array_keys($request->all()), ['_token', ...array_keys($data)]) !== [], 422);
         $service->save($request->user()->id, $request->session()->get('staff_auth_version'), (int) $exam, (int) $class, $data);
 
@@ -68,7 +68,7 @@ class ExaminationWorkflowController extends Controller
     public function roster(Request $request, string $exam, string $class, ExaminationRoster $service)
     {
         $this->guard();
-        $data = $request->validate(['action' => ['required', Rule::in(['prepare', 'exclude', 'restore', 'finalize'])], 'expected_revision' => ['required', 'integer', 'min:1'], 'roster_revision' => ['required', 'integer', 'min:1'], 'reason' => ['required', 'string', 'max:500'], 'confirmed' => ['required', 'accepted'], 'participant_id' => ['required_if:action,exclude,restore', 'nullable', 'integer', 'min:1']]);
+        $data = $request->validate(['action' => ['required', Rule::in(['prepare', 'exclude', 'restore', 'finalize'])], 'expected_revision' => ['required', 'integer', 'min:1'], 'roster_revision' => ['required', 'integer', 'min:1'], 'reason' => [Rule::requiredIf(in_array($request->input('action'), ['exclude', 'restore'], true)), 'nullable', 'string', 'max:500'], 'confirmed' => $request->input('action') === 'prepare' ? ['sometimes', 'accepted'] : ['required', 'accepted'], 'participant_id' => ['required_if:action,exclude,restore', 'nullable', 'integer', 'min:1']]);
         abort_if(array_diff(array_keys($request->all()), ['_token', ...array_keys($data)]) !== [], 422);
         $service->apply($request->user()->id, $request->session()->get('staff_auth_version'), (int) $exam, (int) $class, $data);
 

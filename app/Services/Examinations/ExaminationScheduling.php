@@ -104,6 +104,9 @@ class ExaminationScheduling
                 throw ValidationException::withMessages(['schedule' => 'An applicable student already has an overlapping examination interval.']);
             }
             abort_unless(($subject->schedule_revision ?? 0) === (int) $data['schedule_revision'], 409, 'Schedule changed. Refresh before retrying.');
+            $reason = $subject->starts_at === null
+                ? 'Created subject examination schedule.'
+                : 'Updated subject examination schedule.';
             $fields = ['starts_at', 'ends_at', 'location', 'schedule_revision'];
             $before = $subject->only($fields);
             $subject->forceFill([
@@ -112,7 +115,7 @@ class ExaminationScheduling
                 'location' => $data['location'] ?? null,
                 'schedule_revision' => ($subject->schedule_revision ?? 0) + 1,
             ])->save();
-            $this->mutation->audit($actor, 'exam.schedule_saved', 'ExamSubject', $subject->id, ['reason' => $data['reason'], 'before' => $before, 'after' => $subject->only($fields)]);
+            $this->mutation->audit($actor, 'exam.schedule_saved', 'ExamSubject', $subject->id, ['reason' => $reason, 'before' => $before, 'after' => $subject->only($fields)]);
         });
     }
 }

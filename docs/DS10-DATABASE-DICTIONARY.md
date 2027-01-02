@@ -224,12 +224,14 @@ Reusable compulsory subject codes and names.
 
 Teacher, class, section and subject authorization with effective interval.
 
-- `id bigint unsigned AI`, `teacher_user_id bigint unsigned`, `class_id bigint unsigned`, `section_label varchar(40)`, `subject_id bigint unsigned`
-- `starts_at datetime(6)`, `ends_at datetime(6)?`, `status varchar(12)`, `active_guard tinyint unsigned? generated`, `reason varchar(500)`
+- `id bigint unsigned AI`, `teacher_user_id bigint unsigned`, `class_id bigint unsigned`, `section_label varchar(40)`, `subject_id bigint unsigned?`
+- `starts_at datetime(6)`, `ends_at datetime(6)?`, `status varchar(12)`, `active_guard tinyint unsigned? generated`, `class_teacher_guard tinyint unsigned? generated`, `reason varchar(500)`
 - `assigned_by bigint unsigned`, `created_at datetime(6)`, `updated_at datetime(6)`, `teacher_role varchar(10)? generated`
 
 - PK `id`
-- Unique `class_id + section_label + subject_id + active_guard`
+- Unique `class_id + section_label + subject_id + active_guard` for a subject responsibility.
+- Unique `class_id + section_label + class_teacher_guard` for an active Class Teacher. The class identifies the session. Sectionless classes use the empty label. The generated guard is 1 only for active rows with a null subject. These rows can be Active or Ended. Subject duties keep their existing lifecycle.
+- Class Teachers can see their roster, read verified and published results and stored cohort ranks, and retrieve PDFs for current publications. Marks entry still requires an exact subject assignment. Ending or transferring class responsibility preserves history and staff audit evidence.
 - Index `subject_id`, `assigned_by`, `teacher_user_id + teacher_role`, `class_id + section_label + subject_id + starts_at + ends_at`, `teacher_user_id + status`
 - FK `class_id` → `classes(id)`
 - FK `subject_id` → `subjects(id)`

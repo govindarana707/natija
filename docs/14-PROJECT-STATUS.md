@@ -9,6 +9,10 @@
 
 The [DS10 verification record](DS10-VERIFICATION.md) links the physical dictionary, ERD, DFD, algorithms and open checks. The F16 record below is historical. Current database direction and phase evidence are recorded in [DS01.5](DS01.5-REDUCED-ACADEMIC-CONTRACT.md), [DS02](DS02-BACKUP-AND-RESTORE-VERIFICATION.md) and [DS03](DS03-TEACHER-USER-CONSOLIDATION.md). The reduced 15-business/19-physical target is approved; [DS08 class results consolidation](DS08-CLASS-RESULTS.md) reached 18 business / 26 physical tables. [DS09](DS09-SUPPORT-CONSOLIDATION.md) reached the approved inventory on isolated and local MySQL. Existing runtime behavior governs later phases until their approved migrations are completed.
 
+## Class Teacher responsibility
+
+Admin assigns an active Teacher under Teacher Assignments and can reassign or end that duty with a reason and confirmation. Classes links to the matching assignment history. The Teacher dashboard and My Classes show the current scope, roster, read-only results and stored merit list. PDFs require a current publication. The change uses teacher_assignments in the existing 15-business-table schema. Downgrade stops when class-teacher history exists.
+
 ## Admin Results
 
 Examination and class selections use live academic records. Sections narrow the displayed students and stored merit ranks. Readiness and all confirmed actions cover the full class. Lookup key maintenance is accessible from Settings. Focused Results, verification, publication and Settings tests passed in isolation, together with the filter tests and Vite build. Layout review remains manual.

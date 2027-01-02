@@ -10,6 +10,7 @@ use App\Models\SchoolProfile;
 use App\Models\Subject;
 use App\Services\Examinations\ConfigureExamination;
 use App\Services\Examinations\CreateExamination;
+use App\Services\Examinations\ExaminationAvailability;
 use App\Services\Examinations\ExaminationLifecycle;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -85,7 +86,9 @@ class ExaminationController extends Controller
         }
         $editable = app(ConfigureExamination::class)->available($exam) && in_array($exam->session->status, ['Planned', 'Active'], true);
 
-        return view('admin.examination-details', compact('exam', 'classes', 'selectedClass', 'subjects', 'editingSubject', 'subjectChoices', 'editable') + $this->choices());
+        $subjectReadiness = app(ExaminationAvailability::class)->rows($exam);
+
+        return view('admin.examination-details', compact('exam', 'classes', 'selectedClass', 'subjects', 'editingSubject', 'subjectChoices', 'editable', 'subjectReadiness') + $this->choices());
     }
 
     private function guard(): void

@@ -168,4 +168,25 @@ class ExaminationConfigurationTest extends ExaminationDatabaseTestCase
         $this->assertDatabaseCount('audit_events', 0);
         $this->post($this->url(), $this->payload())->assertRedirect();
     }
+
+    public function test_configuration_page_shows_lifecycle_and_filters_availability(): void
+    {
+        $this->post($this->url(), $this->payload())->assertRedirect();
+        $subject = ExamSubject::sole();
+        $url = '/admin/examinations/'.$this->f['exam'];
+
+        $this->get($url)->assertOk()
+            ->assertHeader('Content-Type', 'text/html; charset=utf-8')
+            ->assertSee('Examination details')
+            ->assertSee('aria-current="step"', false)
+            ->assertSee('Subject Configuration')
+            ->assertSee('Roster &amp; Schedule', false)
+            ->assertSee('Subject-wise Marks Entry Availability')
+            ->assertSee($subject->name_snapshot)
+            ->assertDontSee("\u{00C2}\u{00B7}")
+            ->assertDontSee("\u{00E2}\u{2020}\u{2019}");
+
+        $this->get($url.'?availability_status=Verified')->assertOk()
+            ->assertSee('No cohorts match these filters.');
+    }
 }

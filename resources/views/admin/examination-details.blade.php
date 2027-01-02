@@ -71,6 +71,8 @@
         <x-admin.pagination :paginator="$classes" />
     </x-admin.panel>
 
+    @include('admin.partials.examination-availability')
+
     @include('admin.partials.examination-lifecycle')
     @include('admin.partials.examination-configuration')
 </div>

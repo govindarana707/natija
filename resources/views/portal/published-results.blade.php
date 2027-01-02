@@ -1,6 +1,6 @@
 @extends('portal.home')
 @section('title', 'Examination Results')
-@section('portal-body-class', $sheet && ($sheet['system'] ?? null) === 'GPA' ? 'gpa-grade-sheet-print' : '')
+@section('portal-body-class', $sheet ? 'result-sheet-print' : '')
 @section('content')
 <div class="portal-school-heading"><h1>{{ $preview['school'] }}</h1><p>Examination and Result Management System</p></div>
 <div class="portal-results-content">

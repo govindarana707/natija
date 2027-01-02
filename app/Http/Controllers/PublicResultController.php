@@ -15,10 +15,15 @@ class PublicResultController extends Controller
 {
     private function page(?array $sheet = null, ?string $error = null, int $status = 200)
     {
-        $school = SchoolProfile::find(1);
-        $exams = Examination::whereHas('examClasses', fn ($q) => $q->where('result_state', 'Published'))->orderByDesc('starts_on')->orderByDesc('id')->limit(100)->get(['code', 'name']);
+        if ($sheet) {
+            $schoolName = $sheet['school']['name'];
+            $exams = collect();
+        } else {
+            $schoolName = SchoolProfile::find(1)?->name ?? 'NATIJA';
+            $exams = Examination::whereHas('examClasses', fn ($q) => $q->where('result_state', 'Published'))->orderByDesc('starts_on')->orderByDesc('id')->limit(100)->get(['code', 'name']);
+        }
 
-        return response()->view('portal.published-results', compact('sheet', 'error', 'exams') + ['preview' => ['school' => $school?->name ?? 'NATIJA']], $status)->header('Cache-Control', 'no-store, private')->header('Referrer-Policy', 'no-referrer');
+        return response()->view('portal.published-results', compact('sheet', 'error', 'exams') + ['preview' => ['school' => $schoolName]], $status)->header('Cache-Control', 'no-store, private')->header('Referrer-Policy', 'no-referrer');
     }
 
     public function index()

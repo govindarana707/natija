@@ -54,8 +54,8 @@
                                         @foreach ($summary as $metric => $value)
                                             <span class="d-block fw-normal">{{ $metric }}: {{ $value }}</span>
                                         @endforeach
-                                        @if ($system === 'GPA')
-                                            <a class="d-block mt-1 fw-normal" href="{{ request()->fullUrlWithQuery(['grade_sheet' => $record->id]) }}#grade-sheet">Grade Sheet Preview</a>
+                                        @if (in_array($system, ['GPA', 'Percentage', 'Legacy'], true))
+                                            <a class="d-block mt-1 fw-normal" href="{{ request()->fullUrlWithQuery(['grade_sheet' => $record->id]) }}#grade-sheet">{{ $system === 'Percentage' ? 'Mark Sheet Preview' : 'Grade Sheet Preview' }}</a>
                                         @endif
                                         @if ($selected->isPublished())
                                             <a class="d-inline-block mt-1 fw-normal" href="{{ route('teacher.class-results.pdf', [$scope->id, $record->id]) }}">Marksheet PDF</a>

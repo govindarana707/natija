@@ -37,8 +37,8 @@
                             <details>
                                 <summary>Subjects</summary>
                                 <a class="d-inline-block my-2" href="{{ route('admin.marksheets.pdf', $record) }}">Download PDF</a>
-                                @if ($system === 'GPA')
-                                    <a class="d-inline-block my-2" href="{{ request()->fullUrlWithQuery(['grade_sheet' => $record->id]) }}#grade-sheet">Grade Sheet Preview</a>
+                                @if (in_array($system, ['GPA', 'Percentage', 'Legacy'], true))
+                                    <a class="d-inline-block my-2" href="{{ request()->fullUrlWithQuery(['grade_sheet' => $record->id]) }}#grade-sheet">{{ $system === 'Percentage' ? 'Mark Sheet Preview' : 'Grade Sheet Preview' }}</a>
                                 @endif
                                 <table class="table table-sm table-bordered">
                                     <thead><tr><th>Subject</th>@foreach ($columns as $label)<th>{{ $label }}</th>@endforeach</tr></thead>

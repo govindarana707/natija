@@ -1,6 +1,6 @@
 @props(['school', 'address' => null, 'logo' => null, 'sheet' => null])
-@if (($sheet['system'] ?? null) === 'GPA')
-    @include('marksheets.gpa-grade-sheet')
+@if ($sheet)
+    @include('marksheets.result-sheet')
 @else
 <article class="marksheet-paper" data-marksheet-sheet aria-label="{{ $sheet ? 'Published A4 marksheet' : 'Mock A4 marksheet' }}" @if(!$sheet) hidden @endif>
     <header class="marksheet-school">

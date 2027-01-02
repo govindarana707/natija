@@ -52,14 +52,16 @@ class GradeSheetRenderingTest extends TestCase
         $document = $this->document();
         $document['identity']['section'] = 'B';
         $gpa = app(ResultDocument::class)->fromDocument(['result_system' => 'GPA'] + $document);
-        $html = view('marksheets.gpa-grade-sheet', ['sheet' => $gpa])->render();
+        $html = view('marksheets.result-sheet', ['sheet' => $gpa])->render();
         $this->assertStringContainsString('<strong>Section</strong><span>B</span>', $html);
 
         $sheet = app(ResultDocument::class)->fromDocument(['result_system' => 'Percentage'] + $document);
         $html = view('pdf.marksheet', compact('sheet'))->render();
-        $this->assertStringContainsString('Full marks', $html);
-        $this->assertStringContainsString('Pass marks', $html);
+        $this->assertStringContainsString('Full Marks', $html);
+        $this->assertStringContainsString('MARK SHEET', $html);
         $this->assertStringContainsString('Percentage', $html);
+        $this->assertStringNotContainsString('Pass marks', $html);
+        $this->assertStringNotContainsString('Grade Point', $html);
         $this->assertStringNotContainsString('GRADE SHEET', $html);
     }
 }

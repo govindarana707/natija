@@ -35,7 +35,7 @@ class ClassTeacherResultController extends Controller
             }
             $gradeSheet = null;
             if (isset($data['grade_sheet'])) {
-                abort_unless($selected?->examination->result_system === 'GPA' && $records, 404);
+                abort_unless($selected && $records, 404);
                 $record = $records->getCollection()->firstWhere('id', $data['grade_sheet']);
                 abort_unless($record, 404);
                 $gradeSheet = $documents->project($record, 'Preview');

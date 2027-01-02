@@ -53,7 +53,7 @@ class ExaminationResultSystemTest extends PublishedResultTestCase
         $this->post('/admin/results/publication', $this->publicationPayload($class))->assertRedirect()->assertSessionHasNoErrors();
         $sheet = app(ResultDocument::class)->project($result->fresh());
         $html = view('pdf.marksheet', compact('sheet'))->render();
-        foreach ([$column, $metric] as $visible) {
+        foreach ([$system === 'GPA' ? 'Grade Point' : 'Full Marks', $metric] as $visible) {
             $this->assertStringContainsString($visible, $html);
         }
         foreach ([$excluded, 'Generation ', 'Source ', 'calculation_version', 'document_digest'] as $hidden) {
@@ -72,7 +72,7 @@ class ExaminationResultSystemTest extends PublishedResultTestCase
         $this->get('/results')->assertOk();
         $this->withCookie(config('session.cookie'), app('session.store')->getId());
         $this->post('/results', ['examination' => 'EXM000002', 'symbol' => $result->document()['identity']['symbol'], 'dob' => '2010-01-01'])->assertRedirect('/results/view');
-        $this->get('/results/view')->assertOk()->assertSee($column)->assertSee($metric)->assertDontSee('>'.$excluded.'<', false);
+        $this->get('/results/view')->assertOk()->assertSee($system === 'GPA' ? 'Grade Point' : 'Full Marks')->assertSee($metric)->assertDontSee('>'.$excluded.'<', false);
         $this->get('/results/pdf')->assertOk()->assertHeader('Content-Type', 'application/pdf');
     }
 }

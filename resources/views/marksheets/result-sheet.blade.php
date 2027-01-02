@@ -1,10 +1,10 @@
-<article class="marksheet-paper gpa-grade-sheet" data-marksheet-sheet aria-label="GPA Grade Sheet">
+<article class="marksheet-paper result-sheet" data-marksheet-sheet aria-label="Academic result sheet">
     <header class="grade-sheet-header">
         <h2 class="grade-sheet-school">{{ $sheet['school']['name'] }}</h2>
         @if (filled($sheet['school']['address'] ?? null))
             <p class="grade-sheet-address">{{ $sheet['school']['address'] }}</p>
         @endif
-        <h3 class="grade-sheet-title">GRADE SHEET</h3>
+        <h3 class="grade-sheet-title">{{ $sheet['system'] === 'GPA' ? 'GRADE SHEET' : 'MARK SHEET' }}</h3>
         <p class="grade-sheet-exam">{{ $sheet['exam'] }}</p>
         <p>Academic session: {{ $sheet['identity']['session'] ?? 'N/A' }}</p>
     </header>
@@ -36,8 +36,13 @@
                     <th scope="col" class="grade-number">S.N.</th>
                     <th scope="col" class="grade-code">Subject Code</th>
                     <th scope="col" class="grade-name">Subject Name</th>
-                    <th scope="col" class="grade-value">Grade</th>
-                    <th scope="col" class="grade-point">Grade Point</th>
+                    @if ($sheet['system'] === 'GPA')
+                        <th scope="col" class="grade-value">Grade</th>
+                        <th scope="col" class="grade-point">Grade Point</th>
+                    @else
+                        <th scope="col" class="grade-value">Full Marks</th>
+                        <th scope="col" class="grade-point">Marks Obtained</th>
+                    @endif
                 </tr>
             </thead>
             <tbody>
@@ -46,8 +51,13 @@
                     <td class="grade-number">{{ $loop->iteration }}</td>
                     <td class="grade-code">{{ $subject['code'] }}</td>
                     <td class="grade-name">{{ $subject['name'] }}</td>
-                    <td class="grade-value">{{ $subject['grade'] }}</td>
-                    <td class="grade-point">{{ $subject['point'] }}</td>
+                    @if ($sheet['system'] === 'GPA')
+                        <td class="grade-value">{{ $subject['grade'] }}</td>
+                        <td class="grade-point">{{ $subject['point'] }}</td>
+                    @else
+                        <td class="grade-value">{{ $subject['full_marks'] }}</td>
+                        <td class="grade-point">{{ $subject['obtained'] }}</td>
+                    @endif
                 </tr>
             @endforeach
             </tbody>
@@ -56,8 +66,9 @@
 
     <table class="grade-sheet-summary" aria-label="Result summary">
         <tbody><tr>
-            <td><strong>Grade Point Average (GPA)</strong><span class="grade-sheet-gpa">{{ $sheet['totals']['gpa_display'] ?? 'NG' }}</span></td>
-            <td><strong>Result Status</strong><span>{{ $sheet['totals']['result_status'] }}</span></td>
+            @foreach ($sheet['summary'] as $label => $value)
+                <td><strong>{{ $label }}</strong><span>{{ $value }}</span></td>
+            @endforeach
         </tr></tbody>
     </table>
     <div class="grade-sheet-signatures">

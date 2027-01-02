@@ -129,7 +129,7 @@ class ResultController extends Controller
 
         $gradeSheet = null;
         if (isset($filters['grade_sheet'])) {
-            abort_unless($exam?->result_system === 'GPA' && $records, 404);
+            abort_unless($exam && $records, 404);
             $record = $records->getCollection()->firstWhere('id', $filters['grade_sheet']);
             abort_unless($record, 404);
             $gradeSheet = $documents->project($record, 'Preview');

@@ -47,6 +47,7 @@ class TeacherController extends Controller
         Gate::authorize('access-admin-portal');
         Gate::authorize('read-academic-records', [Teacher::class]);
         $filters = $request->validate(['search' => ['nullable', 'string', 'max:150'], 'status' => ['nullable', Rule::in(['Active', 'OnLeave', 'Left', 'Retired'])], 'page' => ['sometimes', 'integer', 'min:1', 'max:1000000'], 'assignments_page' => ['sometimes', 'integer', 'min:1', 'max:1000000']]);
+        $listFilters = array_diff_key($filters, ['assignments_page' => true]);
         $query = AcademicRecordReads::query(Teacher::class, $request->user());
         $total = (clone $query)->count();
         if ($filters['search'] ?? null) {
@@ -55,7 +56,7 @@ class TeacherController extends Controller
         if ($filters['status'] ?? null) {
             $query->where('employment_status', $filters['status']);
         }
-        $teachers = $query->orderBy('full_name')->orderBy('id')->paginate(15)->appends($filters);
+        $teachers = $query->orderBy('full_name')->orderBy('id')->paginate(15)->withPath(route('admin.teachers'))->appends($listFilters);
         abort_if($teachers->currentPage() > $teachers->lastPage(), 404);
         $detail = $teacher ? AcademicRecordReads::query(Teacher::class, $request->user())->where('teacher_code', $teacher)->firstOrFail() : null;
         $account = null;
@@ -73,7 +74,12 @@ class TeacherController extends Controller
             }
         }
 
-        return view('admin.teachers', compact('teachers', 'detail', 'account', 'assignments', 'appointments', 'total', 'filters') + ['preview' => ['school' => SchoolProfile::find(1)?->name ?? 'NATIJA', 'year' => AcademicSession::where('status', 'Active')->value('label') ?? 'Not set']]);
+        $profile = compact('detail', 'account', 'assignments', 'appointments');
+        if ($detail && $request->ajax()) {
+            return view('admin.partials.teacher-details', $profile);
+        }
+
+        return view('admin.teachers', $profile + compact('teachers', 'total', 'filters', 'listFilters') + ['preview' => ['school' => SchoolProfile::find(1)?->name ?? 'NATIJA', 'year' => AcademicSession::where('status', 'Active')->value('label') ?? 'Not set']]);
     }
 
     private function classTeacherOptions(Teacher $detail): array

@@ -1,0 +1,19 @@
+.teacher-profile .modal-header { background: #f2f6fa; }
+.teacher-profile .modal-header h2 { color: var(--natija-muted); font-weight: 500; }
+.teacher-profile .modal-body { padding: 12px 16px; font-size: 13px; }
+.teacher-profile h3 { font-size: 14px; font-weight: 600; color: var(--natija-primary); margin: 0; }
+.teacher-info { border: 1px solid var(--natija-border); border-radius: var(--natija-radius); padding: 10px 12px; height: 100%; }
+.teacher-info dl { display: grid; grid-template-columns: minmax(0, 40%) minmax(0, 1fr); gap: 5px 8px; margin: 8px 0 0; overflow-wrap: anywhere; }
+.teacher-info dt { font-weight: 400; color: var(--natija-muted); }
+.teacher-info dd { margin: 0; font-weight: 500; }
+.teacher-duties { padding: 10px 0; border-bottom: 1px solid var(--natija-border); margin-bottom: 10px; }
+.teacher-profile thead th { color: var(--natija-primary); background: #f2f6fa; font-weight: 600; white-space: nowrap; }
+.teacher-profile tbody th { font-weight: 500; overflow-wrap: anywhere; }
+.teacher-profile #teacher-appointment { max-width: 460px; margin: 0 auto; }
+.teacher-profile .form-label { margin-bottom: 3px; }
+@media (max-width: 575.98px) {
+    .teacher-profile .modal-body { padding: 10px 12px; }
+    .teacher-info { padding: 9px; }
+    .teacher-profile .table { min-width: 555px; font-size: 12px; }
+    .teacher-profile .teacher-duties .btn-primary { width: 100%; }
+}

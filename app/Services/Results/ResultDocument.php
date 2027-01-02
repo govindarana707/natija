@@ -13,18 +13,18 @@ class ResultDocument
         $document = $result->document();
         abort_if($class->published_at && $class->template_version !== 'NATIJA-A4-v1', 503, 'Unsupported document template.');
 
-        return $this->fromDocument($document, $label);
+        return $this->fromDocument($document, $label, $class->examination->result_system);
     }
 
-    public function fromDocument(array $document, string $label = 'Published'): array
+    public function fromDocument(array $document, string $label = 'Published', ?string $configuredSystem = null): array
     {
-        $system = ResultSystem::format($document);
-        $subjects = collect($document['subjects'])->map(fn ($line) => ResultSystem::subject($line, $system))->all();
+        $system = ResultSystem::presentationFormat($document, $configuredSystem);
+        $subjects = collect($document['subjects'])->map(fn ($line) => ResultSystem::sheetSubject($line, $system))->all();
 
         return ['school' => array_intersect_key($document['school'], array_flip(['name', 'address', 'phone', 'email', 'principal_name'])),
             'logo' => $document['school']['logo'] ?? null, 'identity' => array_intersect_key($document['identity'], array_flip(['student_code', 'full_name', 'class', 'section', 'session', 'symbol', 'roll_number', 'dob'])),
             'exam' => $document['exam'], 'subjects' => $subjects, 'totals' => $document['totals'], 'label' => $label,
-            'system' => $system, 'columns' => ResultSystem::columns($system), 'summary' => ResultSystem::summary($document['totals'], $system)];
+            'system' => $system, 'summary' => ResultSystem::sheetSummary($document['totals'], $system)];
     }
 
     public function logo(?string $path): ?string

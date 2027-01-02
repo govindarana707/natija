@@ -28,6 +28,38 @@ final class ResultSystem
         return $document['result_system'];
     }
 
+    public static function presentationFormat(array $document, ?string $configured): string
+    {
+        $sealed = self::format($document);
+        if ($configured !== null && $configured !== 'Legacy') {
+            abort_unless(in_array($configured, Examination::RESULT_SYSTEMS, true), 409, 'Unknown result system.');
+
+            return $configured;
+        }
+
+        // Older snapshots and examinations have no selected format. GPA is the
+        // presentation default, without changing the sealed evidence.
+        return $sealed === 'Legacy' ? 'GPA' : $sealed;
+    }
+
+    public static function sheetSubject(array $line, string $system): array
+    {
+        $subject = ['code' => $line['configuration']['code_snapshot'], 'name' => $line['configuration']['name_snapshot']];
+
+        return $subject + ($system === 'GPA'
+            ? ['grade' => $line['grade_code'], 'point' => $line['grade_point'] ?? 'NG']
+            : ['full_marks' => $line['subject_max'], 'obtained' => $line['subject_obtained']]);
+    }
+
+    public static function sheetSummary(array $totals, string $system): array
+    {
+        return ($system === 'GPA'
+            ? ['GPA' => $totals['gpa_display'] ?? 'NG']
+            : ['Total Marks' => $totals['obtained_total'].' / '.$totals['applicable_max_total'],
+                'Percentage' => $totals['percentage_display'].'%'])
+            + ['Result Status' => $totals['result_status']];
+    }
+
     public static function columns(string $system): array
     {
         return match ($system) {

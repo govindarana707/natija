@@ -24,7 +24,7 @@ class ExaminationConfigurationController extends Controller
         abort_if(array_diff(array_keys($request->all()), ['_token', '_method', 'expected_revision', 'result_system']), 422);
         $service->resultSystem($request->user()->id, $request->session()->get('staff_auth_version'), (int) $exam, (int) $data['expected_revision'], $data['result_system']);
 
-        return redirect()->route('admin.examinations.show', $exam)->with('examSaved', 'Result system updated.');
+        return redirect()->route('admin.examinations.show', ['exam' => $exam, 'tab' => 'settings'])->with('examSaved', 'Result system updated.');
     }
 
     public function addClass(ConfigureExamClassRequest $request, ConfigureExamination $service, string $exam): RedirectResponse
@@ -32,7 +32,7 @@ class ExaminationConfigurationController extends Controller
         abort_unless(app()->environment(['local', 'testing']), 404);
         $service->addClass($request->user()->id, $request->session()->get('staff_auth_version'), (int) $exam, $request->validated());
 
-        return redirect()->route('admin.examinations.show', $exam)->with('examSaved', 'Examination class added.');
+        return redirect()->route('admin.examinations.show', ['exam' => $exam, 'tab' => 'classes'])->with('examSaved', 'Examination class added.');
     }
 
     public function subject(ConfigureExamSubjectRequest $request, ConfigureExamination $service, string $exam, string $examClass, ?string $subject = null): RedirectResponse
@@ -40,6 +40,6 @@ class ExaminationConfigurationController extends Controller
         abort_unless(app()->environment(['local', 'testing']), 404);
         $service->subject($request->user()->id, $request->session()->get('staff_auth_version'), (int) $exam, (int) $examClass, $subject === null ? null : (int) $subject, $request->validated());
 
-        return redirect()->route('admin.examinations.show', ['exam' => $exam, 'exam_class_id' => $examClass])->with('examSaved', 'Subject configuration saved.');
+        return redirect()->route('admin.examinations.show', ['exam' => $exam, 'tab' => 'subjects', 'exam_class_id' => $examClass])->with('examSaved', 'Subject configuration saved.');
     }
 }

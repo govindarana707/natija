@@ -27,7 +27,7 @@ class ExaminationController extends Controller
         abort_if(array_diff(array_keys($request->all()), ['_token', ...array_keys($data)]) !== [], 422);
         $service->transition($request->user()->id, $request->session()->get('staff_auth_version'), (int) $exam, $data);
 
-        return redirect()->route('admin.examinations.show', $exam)->with('examSaved', 'Examination transition recorded after readiness validation.');
+        return redirect()->route('admin.examinations.show', ['exam' => $exam, 'tab' => 'overview'])->with('examSaved', 'Examination transition recorded after readiness validation.');
     }
 
     public const STATUSES = ['Draft', 'Scheduled', 'In Progress', 'Marks Entry', 'Processing', 'Completed', 'Archived'];
@@ -79,7 +79,7 @@ class ExaminationController extends Controller
         $this->guard();
         $exam = Examination::findOrFail($exam);
         Gate::authorize('view', $exam);
-        $filters = $request->validate(['page' => ['sometimes', 'integer', 'min:1', 'max:1000000'], 'exam_class_id' => ['nullable', 'integer', 'min:1'], 'edit_subject' => ['nullable', 'integer', 'min:1'], 'subjects_page' => ['sometimes', 'integer', 'min:1', 'max:1000000']]);
+        $filters = $request->validate(['tab' => ['nullable', Rule::in(['overview', 'classes', 'subjects', 'marks', 'settings'])], 'page' => ['sometimes', 'integer', 'min:1', 'max:1000000'], 'exam_class_id' => ['nullable', 'integer', 'min:1'], 'edit_subject' => ['nullable', 'integer', 'min:1'], 'subjects_page' => ['sometimes', 'integer', 'min:1', 'max:1000000']]);
         $classes = $exam->examClasses()->with(['schoolClass:id,session_id,name,section_mode,status'])->withCount('examSubjects')->orderBy('id')->paginate(15)->appends($filters);
         abort_if($classes->currentPage() > $classes->lastPage(), 404);
 
@@ -99,7 +99,13 @@ class ExaminationController extends Controller
 
         $subjectReadiness = app(ExaminationAvailability::class)->rows($exam);
 
-        return view('admin.examination-details', compact('exam', 'classes', 'selectedClass', 'subjects', 'editingSubject', 'subjectChoices', 'editable', 'subjectReadiness') + $this->choices());
+        $hasAvailabilityFilters = $request->hasAny(['availability_class', 'availability_subject', 'availability_status']);
+        $activeTab = $filters['tab'] ?? ($hasAvailabilityFilters ? 'marks' : ($selectedClass ? 'subjects' : 'overview'));
+        $classOptions = $activeTab === 'subjects'
+            ? $exam->examClasses()->with('schoolClass:id,name')->orderBy('id')->get(['id', 'exam_id', 'class_id'])
+            : collect();
+
+        return view('admin.examination-details', compact('exam', 'classes', 'selectedClass', 'subjects', 'editingSubject', 'subjectChoices', 'editable', 'subjectReadiness', 'activeTab', 'classOptions') + $this->choices());
     }
 
     private function guard(): void

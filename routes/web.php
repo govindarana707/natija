@@ -70,6 +70,7 @@ Route::get('/admin/teachers/{teacher}', [TeacherController::class, 'index'])->wh
 
 Route::get('/admin/teacher-assignments/create', [TeacherAssignmentController::class, 'create'])->middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':Admin'])->name('admin.assignments.create');
 Route::post('/admin/teacher-assignments', [TeacherAssignmentController::class, 'store'])->middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':Admin'])->name('admin.assignments.store');
+Route::post('/admin/teacher-assignments/class-teacher', [TeacherAssignmentController::class, 'assignClass'])->middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':Admin'])->name('admin.assignments.class-teacher');
 Route::get('/admin/teacher-assignments', [TeacherAssignmentController::class, 'index'])->middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':Admin'])->name('admin.assignments');
 
 Route::middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':Admin'])->group(function () {

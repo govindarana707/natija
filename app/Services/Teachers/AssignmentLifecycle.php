@@ -32,23 +32,26 @@ class AssignmentLifecycle
             $session = AcademicSession::whereKey(SchoolClass::whereKey($hint->class_id)->value('session_id'))->lockForUpdate()->firstOrFail();
             $offering = SchoolClass::whereKey($hint->class_id)->lockForUpdate()->firstOrFail();
             $sectionLabel = SectionLabel::forClass($offering, $hint->section_label);
-            $subject = Subject::whereKey($hint->subject_id)->lockForUpdate()->firstOrFail();
+            $subject = $hint->subject_id === null ? null : Subject::whereKey($hint->subject_id)->lockForUpdate()->firstOrFail();
+            abort_if(! $subject && ! in_array($data['action'], ['end', 'reassign'], true), 409);
             $row = TeacherAssignment::whereKey($id)->lockForUpdate()->firstOrFail();
             abort_unless($row->only(['teacher_user_id', 'class_id', 'section_label', 'subject_id']) === $hint->only(['teacher_user_id', 'class_id', 'section_label', 'subject_id']), 409);
             abort_unless($row->updated_at->format('Y-m-d H:i:s.u') === $data['expected_updated_at'], 409, 'Assignment changed. Refresh before retrying.');
             if (in_array($data['action'], ['end', 'reassign'], true)) {
-                app(AssignmentMarksReadiness::class)->check($row->class_id, $row->section_label, $row->subject_id, $data['action'] === 'end');
+                if ($subject) {
+                    app(AssignmentMarksReadiness::class)->check($row->class_id, $row->section_label, $row->subject_id, $data['action'] === 'end');
+                }
                 $handoff = now('UTC')->toImmutable();
                 $today = $handoff->setTimezone('Asia/Kathmandu')->toDateString();
                 abort_unless($row->status === 'Active' && $row->starts_at < $handoff && ($row->ends_at === null || $row->ends_at > $handoff), 409, 'Assignment is not currently effective.');
-                if ($session->status !== 'Active' || $today < $session->starts_on->toDateString() || $today > $session->ends_on->toDateString() || $offering->status !== 'Active' || ! $subject->is_active) {
+                if ($session->status !== 'Active' || $today < $session->starts_on->toDateString() || $today > $session->ends_on->toDateString() || $offering->status !== 'Active' || ($subject && ! $subject->is_active)) {
                     throw ValidationException::withMessages(['assignment' => 'Active academic scope and current session dates are required.']);
                 }
                 $replacement = null;
-                $before = $row->only(['status', 'ends_at', 'teacher_user_id']);
+                $before = $row->only(['status', 'ends_at', 'teacher_user_id', 'class_id', 'section_label', 'subject_id']);
                 if ($data['action'] === 'reassign') {
                     $next = $teachers->get((int) $data['replacement_teacher_user_id']);
-                    if (! $next || $next->id === $teacher->id || $next->employment_status !== 'Active') {
+                    if (! $next || $next->id === $teacher->id || $next->employment_status !== 'Active' || (! $subject && $next->status !== 'Active')) {
                         throw ValidationException::withMessages(['replacement_teacher_user_id' => 'Select a different Active replacement teacher.']);
                     }
                     $overlap = TeacherAssignment::where('class_id', $row->class_id)->where('section_label', $row->section_label)->where('subject_id', $row->subject_id)->whereKeyNot($row->id)->where('status', '<>', 'Cancelled')->where(fn ($q) => $q->whereNull('ends_at')->orWhere('ends_at', '>', $handoff));
@@ -63,7 +66,7 @@ class AssignmentLifecycle
                 }
                 $row->forceFill(['status' => 'Ended', 'ends_at' => $handoff])->save();
                 $replacement?->save();
-                AuditEvent::forceCreate(['actor_id' => $actor->id, 'actor_kind' => 'Staff', 'action' => 'teacher.assignment_'.$data['action'], 'entity_type' => 'TeacherAssignment', 'entity_id' => $row->id, 'correlation_id' => (string) Str::uuid(), 'before_data' => $before, 'after_data' => ['status' => 'Ended', 'handoff_at' => $handoff->format('Y-m-d H:i:s.u'), 'replacement_assignment_id' => $replacement?->id, 'reason' => $data['reason']], 'occurred_at' => $handoff]);
+                AuditEvent::forceCreate(['actor_id' => $actor->id, 'actor_kind' => 'Staff', 'action' => 'teacher.assignment_'.$data['action'], 'entity_type' => 'TeacherAssignment', 'entity_id' => $row->id, 'correlation_id' => (string) Str::uuid(), 'before_data' => $before, 'after_data' => ['status' => 'Ended', 'handoff_at' => $handoff->format('Y-m-d H:i:s.u'), 'replacement_assignment_id' => $replacement?->id, 'replacement_teacher_user_id' => $replacement?->teacher_user_id, 'reason' => $data['reason']], 'occurred_at' => $handoff]);
 
                 return;
             }

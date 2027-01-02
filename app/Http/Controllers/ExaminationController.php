@@ -23,7 +23,14 @@ class ExaminationController extends Controller
     public function transition(Request $request, string $exam, ExaminationLifecycle $service): RedirectResponse
     {
         $this->guard();
-        $data = $request->validate(['expected_revision' => ['required', 'integer', 'min:1'], 'target' => ['required', Rule::in(self::STATUSES)], 'reason' => ['required', 'string', 'max:500'], 'confirmed' => ['required', 'accepted'], 'backup_confirmed' => $request->input('target') === 'Archived' ? ['required', 'accepted'] : ['prohibited'], 'backup_reference' => ['required_if:target,Archived', 'nullable', 'string', 'regex:/\A[A-Za-z0-9][A-Za-z0-9._-]{0,99}\z/D']]);
+        $data = $request->validate([
+            'expected_revision' => ['required', 'integer', 'min:1'],
+            'target' => ['required', Rule::in(self::STATUSES)],
+            'reason' => ['sometimes', 'string', 'max:500'],
+            'confirmed' => ['sometimes', 'accepted'],
+            'backup_confirmed' => $request->input('target') === 'Archived' ? ['required', 'accepted'] : ['prohibited'],
+            'backup_reference' => ['required_if:target,Archived', 'nullable', 'string', 'regex:/\A[A-Za-z0-9][A-Za-z0-9._-]{0,99}\z/D'],
+        ]);
         abort_if(array_diff(array_keys($request->all()), ['_token', ...array_keys($data)]) !== [], 422);
         $service->transition($request->user()->id, $request->session()->get('staff_auth_version'), (int) $exam, $data);
 
@@ -101,11 +108,12 @@ class ExaminationController extends Controller
 
         $hasAvailabilityFilters = $request->hasAny(['availability_class', 'availability_subject', 'availability_status']);
         $activeTab = $filters['tab'] ?? ($hasAvailabilityFilters ? 'marks' : ($selectedClass ? 'subjects' : 'overview'));
+        $lifecycle = $activeTab === 'overview' ? app(ExaminationLifecycle::class)->nextAction($exam) : null;
         $classOptions = $activeTab === 'subjects'
             ? $exam->examClasses()->with('schoolClass:id,name')->orderBy('id')->get(['id', 'exam_id', 'class_id'])
             : collect();
 
-        return view('admin.examination-details', compact('exam', 'classes', 'selectedClass', 'subjects', 'editingSubject', 'subjectChoices', 'editable', 'subjectReadiness', 'activeTab', 'classOptions') + $this->choices());
+        return view('admin.examination-details', compact('exam', 'lifecycle', 'classes', 'selectedClass', 'subjects', 'editingSubject', 'subjectChoices', 'editable', 'subjectReadiness', 'activeTab', 'classOptions') + $this->choices());
     }
 
     private function guard(): void

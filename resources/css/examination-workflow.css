@@ -7,10 +7,6 @@
 .exam-workflow-page .exam-schedule-table { min-width: 700px; }
 .exam-workflow-page .exam-state-badge[data-status="Included"] { color: #166534; background: #edf7f0; border-color: #c6dfce; }
 .exam-workflow-page .exam-state-badge[data-status="Excluded"] { color: #805310; background: #fff8e8; border-color: #ebdbb6; }
-.exam-schedule-editor summary { list-style: none; cursor: pointer; }
-.exam-schedule-editor summary::-webkit-details-marker { display: none; }
-.exam-schedule-editor form { display: grid; gap: 5px; min-width: 210px; margin-top: 8px; }
-.exam-schedule-editor .form-label { margin: 0; font-size: 12px; }
 @media (max-width: 575.98px) { .exam-workflow-page .exam-page-header { flex-direction: column; } }
 
 .exam-participants-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }

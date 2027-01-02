@@ -57,7 +57,7 @@
                             </th>
                             <td>{{ $participant->roll_snapshot ?? 'Not allocated' }}</td>
                             @unless($sectionless)<td>{{ $participant->identity_snapshot['section'] ?? 'Not recorded' }}</td>@endunless
-                            <td>{{ $participant->symbol ?? 'Not allocated' }} @include('admin.partials.examination-symbol')</td>
+                            <td>{{ $participant->symbol ?? 'Pending' }}</td>
                             <td><span class="exam-state-badge" data-status="{{ $participant->roster_status }}">{{ $participant->roster_status }}</span></td>
                             <td>
                                 @if($participantsEditable)
@@ -86,7 +86,7 @@
         @endif
     </section>
 
-    <details class="dashboard-panel exam-optional-schedule">
+    <details class="dashboard-panel exam-optional-schedule" @if($errors->any() && old('exam_subject_id')) open @endif>
         <summary>Examination Schedule (Optional)</summary>
         @include('admin.partials.examination-schedule')
     </details>

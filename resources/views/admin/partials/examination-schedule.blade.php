@@ -1,5 +1,5 @@
 <div class="exam-schedule-content">
-    <p class="exam-section-count">{{ $subjects->total() }} subjects · Nepal Standard Time (NPT)</p>
+    <p class="exam-section-count">{{ trans_choice(':count subject|:count subjects', $subjects->total()) }} · Nepal Standard Time (NPT)</p>
     @if($scheduleMessage)
         <p class="exam-help">{{ $scheduleMessage }}</p>
     @endif
@@ -29,22 +29,15 @@
                     <td>{{ $subject->location ?? '—' }}</td>
                     <td>
                         @unless($scheduleMessage)
-                            <details class="exam-schedule-editor">
-                                <summary class="btn btn-sm btn-outline-primary exam-action"><x-icon name="calendar" /> {{ $start ? 'Edit' : 'Set' }} schedule</summary>
-                                <form method="POST" action="{{ route('admin.examinations.schedule', [$exam, $class]) }}">
-                                    @csrf
-                                    <input type="hidden" name="expected_revision" value="{{ $exam->revision }}">
-                                    <input type="hidden" name="exam_subject_id" value="{{ $subject->id }}">
-                                    <input type="hidden" name="schedule_revision" value="{{ $subject->schedule_revision ?? 0 }}">
-                                    @foreach(['starts_at' => 'Start (NPT)', 'ends_at' => 'End (NPT)'] as $field => $label)
-                                        <label class="form-label" for="slot-{{ $subject->id }}-{{ $field }}">{{ $label }}</label>
-                                        <input class="form-control form-control-sm" id="slot-{{ $subject->id }}-{{ $field }}" name="{{ $field }}" type="datetime-local" step="1" required value="{{ $subject->$field?->setTimezone('Asia/Kathmandu')->format('Y-m-d\TH:i:s') }}">
-                                    @endforeach
-                                    <label class="form-label" for="slot-{{ $subject->id }}-location">Location (optional)</label>
-                                    <input class="form-control form-control-sm" id="slot-{{ $subject->id }}-location" name="location" maxlength="150" value="{{ $subject->location }}">
-                                    <button class="btn btn-sm btn-primary">Save Schedule</button>
-                                </form>
-                            </details>
+                            <button type="button" class="btn btn-sm btn-outline-primary exam-action"
+                                    data-bs-toggle="modal" data-bs-target="#schedule-editor"
+                                    data-subject-id="{{ $subject->id }}" data-subject-name="{{ $subject->name_snapshot }}"
+                                    data-revision="{{ $subject->schedule_revision ?? 0 }}"
+                                    data-start-date="{{ $start?->format('Y-m-d') }}" data-end-date="{{ $end?->format('Y-m-d') }}"
+                                    data-start-time="{{ $start?->format('H:i:s') }}" data-end-time="{{ $end?->format('H:i:s') }}"
+                                    data-location="{{ $subject->location }}">
+                                <x-icon name="calendar" /> {{ $start ? 'Edit' : 'Set' }} Schedule
+                            </button>
                         @endunless
                     </td>
                 </tr>
@@ -55,4 +48,7 @@
         </table>
     </div>
     <x-admin.pagination :paginator="$subjects" />
+    @unless($scheduleMessage)
+        @include('admin.partials.schedule-editor')
+    @endunless
 </div>

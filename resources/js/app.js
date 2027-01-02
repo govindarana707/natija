@@ -56,3 +56,5 @@ import './examination-list';
 import './examination-subject-form';
 
 import './participant-actions';
+
+import './schedule-editor';

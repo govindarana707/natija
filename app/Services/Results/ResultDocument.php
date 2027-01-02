@@ -12,6 +12,12 @@ class ResultDocument
         $class = $result->examClass;
         $document = $result->document();
         abort_if($class->published_at && $class->template_version !== 'NATIJA-A4-v1', 503, 'Unsupported document template.');
+
+        return $this->fromDocument($document, $label);
+    }
+
+    public function fromDocument(array $document, string $label = 'Published'): array
+    {
         $system = ResultSystem::format($document);
         $subjects = collect($document['subjects'])->map(fn ($line) => ResultSystem::subject($line, $system))->all();
 

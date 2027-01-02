@@ -8,6 +8,7 @@ use App\Models\Examination;
 use App\Models\SchoolProfile;
 use App\Models\StudentResult;
 use App\Services\Results\PublicationService;
+use App\Services\Results\ResultDocument;
 use App\Services\Results\ResultProcessingService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -83,10 +84,10 @@ class ResultController extends Controller
         return redirect()->route('admin.results', ['exam_id' => $data['exam_id'], 'exam_class_id' => $data['exam_class_id'], 'section_label' => $section, 'result_generation' => $generation])->with('resultsSaved', 'Results verified. Publication requires confirmation.');
     }
 
-    public function index(Request $request)
+    public function index(Request $request, ResultDocument $documents)
     {
         $this->guard();
-        $filters = $request->validate(['exam_id' => ['nullable', 'integer', 'min:1'], 'exam_class_id' => ['nullable', 'integer', 'min:1'], 'result_generation' => ['nullable', 'integer', 'min:1'], 'section_label' => ['nullable', 'string', 'max:40'], 'page' => ['sometimes', 'integer', 'min:1', 'max:1000000'], 'merit_page' => ['sometimes', 'integer', 'min:1', 'max:1000000']]);
+        $filters = $request->validate(['exam_id' => ['nullable', 'integer', 'min:1'], 'exam_class_id' => ['nullable', 'integer', 'min:1'], 'result_generation' => ['nullable', 'integer', 'min:1'], 'section_label' => ['nullable', 'string', 'max:40'], 'page' => ['sometimes', 'integer', 'min:1', 'max:1000000'], 'merit_page' => ['sometimes', 'integer', 'min:1', 'max:1000000'], 'grade_sheet' => ['nullable', 'integer', 'min:1']]);
         $exams = Examination::orderByDesc('starts_on')->orderByDesc('id')->get(['id', 'name', 'code', 'status', 'configuration_locked_at', 'symbol_year_locked_at', 'result_system']);
         $exam = isset($filters['exam_id']) ? $exams->find($filters['exam_id']) : null;
         abort_if(isset($filters['exam_id']) && ! $exam, 404);
@@ -117,16 +118,24 @@ class ResultController extends Controller
             if ($class->hasOutput()) {
                 $query = $class->studentResults()->when(filled($section), fn ($q) => $q->whereHas('participant', fn ($p) => $p->where('section_label', $section)));
                 $summary['pass'] = (clone $query)->where('result_status', 'Pass')->count();
-                $records = (clone $query)->orderBy('participant_id')->paginate(25)->appends($filters)->fragment('result-students');
+                $records = (clone $query)->orderBy('participant_id')->paginate(25)->appends(collect($filters)->except('grade_sheet')->all())->fragment('result-students');
                 $summary['ng'] = $records->total() - $summary['pass'];
                 $merit = $query->where('result_status', 'Pass')->whereNotNull('rank_number')
                     ->orderBy('rank_number')->orderByRaw("JSON_UNQUOTE(JSON_EXTRACT(document_snapshot,'$.identity.student_code'))")
-                    ->paginate(25, ['*'], 'merit_page')->appends($filters)->fragment('merit');
+                    ->paginate(25, ['*'], 'merit_page')->appends(collect($filters)->except('grade_sheet')->all())->fragment('merit');
                 abort_if($records->currentPage() > $records->lastPage() || $merit->currentPage() > $merit->lastPage(), 404);
             }
         }
 
-        return view('admin.results', compact('exams', 'exam', 'options', 'class', 'sectionLabels', 'section', 'scope', 'records', 'merit', 'summary') + [
+        $gradeSheet = null;
+        if (isset($filters['grade_sheet'])) {
+            abort_unless($exam?->result_system === 'GPA' && $records, 404);
+            $record = $records->getCollection()->firstWhere('id', $filters['grade_sheet']);
+            abort_unless($record, 404);
+            $gradeSheet = $documents->project($record, 'Preview');
+        }
+
+        return view('admin.results', compact('exams', 'exam', 'options', 'class', 'sectionLabels', 'section', 'scope', 'records', 'merit', 'summary', 'gradeSheet') + [
             'requestKey' => Str::uuid()->toString(), 'hidePreviewNotice' => true,
             'preview' => ['school' => SchoolProfile::find(1)?->name ?? 'NATIJA', 'year' => AcademicSession::where('status', 'Active')->value('label') ?? 'Not set'],
         ]);

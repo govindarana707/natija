@@ -84,6 +84,12 @@
             </div>
             @if ($records)
                 @include('admin.partials.result-list', ['rows' => $records, 'ranking' => false])
+                @if ($gradeSheet)
+                    <section id="grade-sheet" aria-label="Grade sheet preview">
+                        <a class="btn btn-sm btn-outline-secondary" href="{{ request()->fullUrlWithoutQuery(['grade_sheet']) }}">Close Preview</a>
+                        <x-marksheet-preview :school="$gradeSheet['school']['name']" :sheet="$gradeSheet" />
+                    </section>
+                @endif
                 <section id="merit" class="mt-2">
                     @include('admin.partials.result-list', ['rows' => $merit, 'ranking' => true])
                 </section>

@@ -65,3 +65,15 @@
     .gpa-grade-sheet { page: natija-grade-sheet; width: 100%; max-width: none; min-height: 0; margin: 0; padding: 0; border: 0; }
     .gpa-grade-sheet .grade-table-scroll { overflow: visible; }
 }
+
+@media print {
+    .gpa-grade-sheet-print .portal-header,
+    .gpa-grade-sheet-print .portal-public-header,
+    .gpa-grade-sheet-print .portal-school-heading,
+    .gpa-grade-sheet-print .portal-footer,
+    .gpa-grade-sheet-print .marksheet-controls,
+    .gpa-grade-sheet-print .skip-link { display: none !important; }
+    .gpa-grade-sheet-print .portal-shell,
+    .gpa-grade-sheet-print #portal-content,
+    .gpa-grade-sheet-print .portal-results-content { width: auto; max-width: none; margin: 0; padding: 0; }
+}

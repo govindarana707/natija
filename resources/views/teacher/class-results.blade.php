@@ -54,6 +54,9 @@
                                         @foreach ($summary as $metric => $value)
                                             <span class="d-block fw-normal">{{ $metric }}: {{ $value }}</span>
                                         @endforeach
+                                        @if ($system === 'GPA')
+                                            <a class="d-block mt-1 fw-normal" href="{{ request()->fullUrlWithQuery(['grade_sheet' => $record->id]) }}#grade-sheet">Grade Sheet Preview</a>
+                                        @endif
                                         @if ($selected->isPublished())
                                             <a class="d-inline-block mt-1 fw-normal" href="{{ route('teacher.class-results.pdf', [$scope->id, $record->id]) }}">Marksheet PDF</a>
                                         @endif
@@ -73,6 +76,12 @@
             </div>
             <x-admin.pagination :paginator="$records" />
         </x-admin.panel>
+        @if ($gradeSheet)
+            <section id="grade-sheet" aria-label="Grade sheet preview">
+                <a class="btn btn-sm btn-outline-secondary" href="{{ request()->fullUrlWithoutQuery(['grade_sheet']) }}">Close Preview</a>
+                <x-marksheet-preview :school="$gradeSheet['school']['name']" :sheet="$gradeSheet" />
+            </section>
+        @endif
         <section id="merit">
             <x-admin.panel title="Merit List" heading-id="class-merit">
                 <p class="small text-secondary mb-2">Ranks are class-wide within each comparable subject group.</p>

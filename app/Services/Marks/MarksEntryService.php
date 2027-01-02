@@ -62,6 +62,10 @@ class MarksEntryService
                 && $exam->configuration_locked_at && $class->roster_confirmed_at
                 && in_array($session->status, ['Planned', 'Active'], true), 409, 'This examination is closed for marks entry.');
             abort_if($class->published_at, 409, 'Publication permanently seals this class.');
+            if ($exam->status === 'Marks Entry') {
+                $end = SubjectExaminationTiming::endAt($exam, $subject);
+                abort_unless($end && now('UTC')->greaterThanOrEqualTo($end), 409, 'Marks entry opens after the examination interval ends.');
+            }
             $roster = Mark::where('exam_subject_id', $subject->id)->where('section_label', $sectionLabel)
                 ->whereHas('participant', fn ($q) => $q->where('roster_status', 'Included'))
                 ->orderBy('id')->lockForUpdate()->get()->keyBy('id');

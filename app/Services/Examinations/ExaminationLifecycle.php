@@ -65,8 +65,11 @@ class ExaminationLifecycle
                     if (! $applicable) {
                         continue;
                     }
-                    $slot = $subject->starts_at ? $subject : null;
-                    $this->valid($slot !== null, 'Schedule every applicable subject first.');
+                    if ($subject->starts_at === null && $subject->ends_at === null) {
+                        continue;
+                    }
+                    $slot = $subject;
+                    $this->valid($slot->starts_at !== null && $slot->ends_at !== null, 'The subject schedule is incomplete.');
                     $start = $slot->starts_at->setTimezone('Asia/Kathmandu');
                     $end = $slot->ends_at->setTimezone('Asia/Kathmandu');
                     $this->valid($end > $start && $start->toDateString() >= $exam->starts_on->toDateString() && $end->toDateString() <= $exam->ends_on->toDateString(), 'Schedule endpoints must remain within examination dates.');

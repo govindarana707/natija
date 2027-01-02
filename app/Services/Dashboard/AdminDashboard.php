@@ -7,9 +7,9 @@ use App\Models\AcademicSession;
 use App\Models\AuditEvent;
 use App\Models\ExamClass;
 use App\Models\Examination;
+use App\Models\SchoolClass;
 use App\Models\SchoolProfile;
 use App\Models\Student;
-use App\Models\SchoolClass;
 use App\Models\Teacher;
 use App\Models\User;
 use Carbon\CarbonImmutable;
@@ -76,7 +76,6 @@ class AdminDashboard
              SUM(m.status='Verified' AND m.reviewed_by IS NOT NULL AND m.reviewed_at IS NOT NULL) AS verified,
              SUM(m.status='Draft') AS draft, SUM(m.status='Returned') AS returned")
             ->groupBy('m.exam_class_id', 'm.exam_subject_id', 'm.section_label')->get()->groupBy('exam_class_id');
-        $scheduled = DB::table('exam_subjects')->whereNotNull('starts_at')->whereIn('id', $required->flatten(1)->pluck('exam_subject_id')->unique())->pluck('id');
         $rows = [];
         $pending = [];
         foreach ($classes as $c) {
@@ -115,9 +114,6 @@ class AdminDashboard
                 } elseif ($c->roster_confirmed_at) {
                     if ($c->unsymbolized_count) {
                         $add('Allocate missing symbols', $workflow);
-                    }
-                    if ($scopes->pluck('exam_subject_id')->unique()->diff($scheduled)->isNotEmpty()) {
-                        $add('Complete examination schedules', $workflow);
                     }
                 }
             }
@@ -179,6 +175,7 @@ class AdminDashboard
             'statusMessage' => $message, 'pagination' => $page,
         ];
     }
+
     private function latestResult(int $sessionId): ?object
     {
         $latest = ExamClass::where('session_id', $sessionId)->where('result_state', 'Published')

@@ -73,11 +73,14 @@ class ExaminationScheduling
         $this->configurationComplete($class->examination);
         foreach ($class->examination->examClasses()->orderBy('id')->lockForUpdate()->get() as $scope) {
             foreach ($scope->examSubjects()->orderBy('id')->lockForUpdate()->get() as $subject) {
+                if ($subject->starts_at === null && $subject->ends_at === null) {
+                    continue;
+                }
                 if ($this->eligible($subject) === []) {
                     continue;
                 }
-                $slot = $subject->starts_at ? $subject : null;
-                abort_unless($slot, 409, 'Schedule every applicable subject before finalization.');
+                $slot = $subject;
+                abort_unless($slot->starts_at && $slot->ends_at, 409, 'The subject schedule is incomplete.');
                 $this->interval($subject, $slot->starts_at, $slot->ends_at);
                 abort_if($this->conflicts($subject, $slot->starts_at, $slot->ends_at), 409, 'Eligible student schedule conflict blocks finalization.');
             }

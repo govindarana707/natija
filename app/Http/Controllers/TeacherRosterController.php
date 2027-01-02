@@ -19,6 +19,16 @@ class TeacherRosterController extends Controller
         return ['school' => SchoolProfile::find(1)?->name ?? 'NATIJA', 'year' => AcademicSession::where('status', 'Active')->value('label') ?? 'Not set'];
     }
 
+    public function dashboard(Request $request, TeacherRoster $service): View
+    {
+        abort_unless(app()->environment(['local', 'testing']), 404);
+        if (! $request->user()->exists) {
+            return view('teacher.dashboard', ['preview' => require resource_path('data/admin-preview.php')]);
+        }
+
+        return $this->index($request, $service)->with('dashboard', true);
+    }
+
     public function index(Request $request, TeacherRoster $service): View
     {
         $preview = $this->guard($request);
@@ -47,6 +57,6 @@ class TeacherRosterController extends Controller
         $rows = $service->query($request->user(), $record)->orderByRaw('CAST(e.roll_number AS UNSIGNED)')->orderBy('s.student_code')->paginate(15);
         abort_if($rows->currentPage() > $rows->lastPage(), 404);
 
-        return view('teacher.roster', compact('rows', 'preview'));
+        return view('teacher.roster', compact('rows', 'preview', 'record'));
     }
 }

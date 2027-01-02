@@ -3,6 +3,7 @@
 use App\Http\Controllers\AcademicSessionController;
 use App\Http\Controllers\AcademicStructureController;
 use App\Http\Controllers\AdminDashboardController;
+use App\Http\Controllers\ClassTeacherResultController;
 use App\Http\Controllers\EnrollmentLifecycleController;
 use App\Http\Controllers\ExaminationConfigurationController;
 use App\Http\Controllers\ExaminationController;
@@ -114,14 +115,12 @@ Route::get('/results', [PublicResultController::class, 'index'])->name('preview.
 Route::post('/results', [PublicResultController::class, 'lookup'])->middleware('throttle:public-results')->name('results.lookup');
 Route::get('/results/view', [PublicResultController::class, 'show'])->middleware('throttle:public-results')->name('results.show');
 
-Route::get('/teacher/dashboard', function () {
-    abort_unless(app()->environment(['local', 'testing']), 404);
-
-    return view('teacher.dashboard', ['preview' => require resource_path('data/admin-preview.php')]);
-})->middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':Teacher'])->name('teacher.dashboard');
+Route::get('/teacher/dashboard', [TeacherRosterController::class, 'dashboard'])->middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':Teacher'])->name('teacher.dashboard');
 
 Route::get('/teacher/classes', [TeacherRosterController::class, 'index'])->middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':Teacher'])->name('teacher.classes');
 Route::get('/teacher/classes/{assignment}/roster', [TeacherRosterController::class, 'roster'])->whereNumber('assignment')->middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':Teacher'])->name('teacher.roster');
+Route::get('/teacher/classes/{assignment}/results', [ClassTeacherResultController::class, 'index'])->whereNumber('assignment')->middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':Teacher'])->name('teacher.class-results');
+Route::get('/teacher/classes/{assignment}/results/{result}/pdf', [MarksheetPdfController::class, 'teacher'])->whereNumber('assignment')->whereNumber('result')->middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':Teacher'])->name('teacher.class-results.pdf');
 
 Route::get('/teacher/marks-entry', [MarksEntryController::class, 'index'])->middleware(['auth', EnsureStaffSession::class, EnsureStaffRole::class.':Teacher'])->name('teacher.marks-entry');
 

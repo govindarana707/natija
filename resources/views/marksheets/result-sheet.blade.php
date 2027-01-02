@@ -1,6 +1,6 @@
 <article class="marksheet-paper result-sheet {{ $sheet['system'] === 'GPA' ? 'gpa-result-sheet' : '' }} {{ ! empty($singlePageLayout) ? 'single-page-layout' : '' }}" data-marksheet-sheet aria-label="Academic result sheet">
     @if ($sheet['system'] === 'GPA')
-        <span class="online-copy-label">ONLINE COPY</span>
+        <span class="online-copy-label">{{ ($sheet['label'] ?? 'Published') === 'UNPUBLISHED' ? 'UNPUBLISHED' : 'ONLINE COPY' }}</span>
     @endif
     <header class="grade-sheet-header">
         @if ($sheet['system'] === 'GPA' && filled($sheet['logo'] ?? null))

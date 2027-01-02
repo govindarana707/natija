@@ -18,7 +18,8 @@ class MarksheetPdfTest extends PublishedResultTestCase
         $this->assertStringStartsWith('%PDF-', $pdf->getContent());
         $sheet = app(ResultDocument::class)->project($result, 'UNPUBLISHED');
         $html = view('pdf.marksheet', compact('sheet'))->render();
-        $this->assertStringContainsString('170.00', $html);
+        $this->assertStringContainsString('Result Test Examination', $html);
+        $this->assertStringContainsString($result->document()['identity']['symbol'], $html);
         $this->assertStringContainsString('3.92', $html);
         $this->assertStringContainsString('UNPUBLISHED', $html);
         $this->assertStringNotContainsString('guardian', $html);

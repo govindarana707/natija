@@ -39,6 +39,20 @@ class SecureResultLookupTest extends PublishedResultTestCase
             DB::table('sessions')->insert(['id' => $id, 'payload' => '', 'last_activity' => time()]);
         }
         $access = app(PublicResultAccess::class);
+        // The same student also sat an unpublished exam with the same session symbol.
+        $participant = $result->participant;
+        $other = DB::table('exam_classes')->where('exam_id', DB::table('examinations')->where('code', 'EXM000001')->value('id'))->sole();
+        $otherClass = DB::table('exam_classes')->insertGetId($this->examClassRow(
+            $other->exam_id, $other->session_id, $participant->class_id
+        ));
+        DB::table('exam_participants')->insert($participant->only([
+            'student_id', 'class_id', 'enrollment_id', 'section_label', 'reason', 'recorded_by',
+            'symbol', 'allocation_mode', 'allocation_bs_year', 'allocated_by', 'allocated_at',
+        ]) + [
+            'exam_id' => $other->exam_id, 'exam_class_id' => $otherClass,
+            'identity_snapshot' => json_encode($participant->identity_snapshot, JSON_THROW_ON_ERROR),
+        ]);
+        $this->unavailable(fn () => $access->issue('session-one', array_replace($tuple, ['code' => 'EXM000001'])));
         $token = $access->issue('session-one', $tuple);
         $grant = Session::whereNotNull('grant_result_id')->sole();
         $this->assertEquals(900, $grant->grant_issued_at->diffInSeconds($grant->grant_expires_at));
@@ -87,7 +101,9 @@ class SecureResultLookupTest extends PublishedResultTestCase
         $payload = ['examination' => 'EXM000002', 'symbol' => $result->document()['identity']['symbol'], 'dob' => '2010-01-01'];
         $this->post('/results', $payload)->assertRedirect('/results/view');
         $this->withCookie(config('session.cookie'), app('session.store')->getId());
-        $this->get('/results/view')->assertOk()->assertSee('Published A4 marksheet')->assertSee('170.00')->assertDontSee('MOCK PREVIEW')->assertHeader('Cache-Control', 'no-store, private');
+        $this->get('/results/view')->assertOk()->assertSee('Result Test Examination')
+            ->assertSee('Academic session: 2083')->assertSee($payload['symbol'])
+            ->assertSee('3.92')->assertDontSee('MOCK PREVIEW')->assertHeader('Cache-Control', 'no-store, private');
         $store = app('session.store');
         $id = $store->getId();
         $current = DB::table('sessions')->where('id', $id)->sole();

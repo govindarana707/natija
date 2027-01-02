@@ -17,11 +17,18 @@ class ExaminationWorkflowController extends Controller
     public function symbols(Request $request, string $exam, string $class, ExaminationSymbols $service)
     {
         $this->guard();
-        $data = $request->validate(['expected_revision' => ['required', 'integer', 'min:1'], 'participant_id' => ['required', 'integer', 'min:1'], 'current_symbol_id' => ['prohibited'], 'mode' => ['required', Rule::in(['Manual', 'Automatic'])], 'symbol' => ['nullable', 'required_if:mode,Manual', 'prohibited_if:mode,Automatic', 'string', 'max:30'], 'reason' => ['required', 'string', 'max:500'], 'confirmed' => ['required', 'accepted']]);
+        if ($request->input('action') === 'recover') {
+            $data = $request->validate([
+                'action' => ['required', 'in:recover'],
+                'expected_revision' => ['required', 'integer', 'min:1'],
+            ]);
+        } else {
+            $data = $request->validate(['expected_revision' => ['required', 'integer', 'min:1'], 'participant_id' => ['required', 'integer', 'min:1'], 'current_symbol_id' => ['prohibited'], 'mode' => ['required', Rule::in(['Manual', 'Automatic'])], 'symbol' => ['nullable', 'required_if:mode,Manual', 'prohibited_if:mode,Automatic', 'string', 'max:30'], 'reason' => ['required', 'string', 'max:500'], 'confirmed' => ['required', 'accepted']]);
+        }
         abort_if(array_diff(array_keys($request->all()), ['_token', ...array_keys($data)]) !== [], 422);
         $service->allocate($request->user()->id, $request->session()->get('staff_auth_version'), (int) $exam, (int) $class, $data);
 
-        return redirect()->route('admin.examinations.workflow', [$exam, $class])->with('workflowSaved', 'Permanent symbol allocated.');
+        return redirect()->route('admin.examinations.workflow', [$exam, $class])->with('workflowSaved', isset($data['participant_id']) ? 'Symbol allocated.' : 'Missing symbols resolved.');
     }
 
     public function schedule(Request $request, string $exam, string $class, ExaminationScheduling $service)
@@ -66,6 +73,9 @@ class ExaminationWorkflowController extends Controller
         abort_if($subjects->currentPage() > $subjects->lastPage(), 404);
 
         // Explain the same scheduling restrictions enforced by the save workflow.
+        $missingSymbols = $class->roster_confirmed_at && $class->participants()
+            ->where('roster_status', 'Included')->whereNull('symbol')->exists();
+        $recoveryMessage = $missingSymbols ? app(ExaminationSymbols::class)->recoveryBlock($exam, $class) : null;
         $scheduleMessage = match (true) {
             $exam->status !== 'Draft' => 'Scheduling is read-only while the examination is '.$exam->status.'.',
             $class->hasOutput() || $class->marks()->where('status', '<>', 'Pending')->exists() => 'Scheduling is locked after marks or results are recorded.',
@@ -73,7 +83,7 @@ class ExaminationWorkflowController extends Controller
             default => null,
         };
 
-        return view('admin.examination-workflow', compact('exam', 'class', 'participants', 'subjects', 'scheduleMessage') + ['preview' => ['school' => SchoolProfile::find(1)?->name ?? 'NATIJA', 'year' => AcademicSession::where('status', 'Active')->value('label') ?? 'Not set']]);
+        return view('admin.examination-workflow', compact('exam', 'class', 'participants', 'subjects', 'missingSymbols', 'recoveryMessage', 'scheduleMessage') + ['preview' => ['school' => SchoolProfile::find(1)?->name ?? 'NATIJA', 'year' => AcademicSession::where('status', 'Active')->value('label') ?? 'Not set']]);
     }
 
     public function roster(Request $request, string $exam, string $class, ExaminationRoster $service)

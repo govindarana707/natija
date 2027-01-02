@@ -31,7 +31,16 @@
                 <h2 id="participants-heading" class="panel-heading">Participants</h2>
                 <p class="exam-section-count">{{ trans_choice(':count participant|:count participants', $participants->total()) }}</p>
             </div>
-            @if($participantsEditable)
+            @if($missingSymbols && $recoveryMessage)
+                <p role="alert">{{ $recoveryMessage }}</p>
+            @elseif($missingSymbols)
+                <form method="POST" action="{{ route('admin.examinations.symbols', [$exam, $class]) }}">
+                    @csrf
+                    <input type="hidden" name="action" value="recover">
+                    <input type="hidden" name="expected_revision" value="{{ $exam->revision }}">
+                    <button type="submit" class="btn btn-sm btn-primary">Generate Missing Symbols</button>
+                </form>
+            @elseif($participantsEditable)
                 <form method="POST" action="{{ route('admin.examinations.roster', [$exam, $class]) }}">
                     @csrf
                     <input type="hidden" name="action" value="prepare">
@@ -47,7 +56,7 @@
                     <thead><tr>
                         <th scope="col">Student</th><th scope="col">Roll number</th>
                         @unless($sectionless)<th scope="col">Section</th>@endunless
-                        <th scope="col">Symbol number</th><th scope="col">Status</th><th scope="col">Action</th>
+                        <th scope="col">Symbol number</th><th scope="col">Status</th>@if($participantsEditable)<th scope="col">Action</th>@endif
                     </tr></thead>
                     <tbody>
                     @foreach($participants as $participant)
@@ -57,20 +66,18 @@
                             </th>
                             <td>{{ $participant->roll_snapshot ?? 'Not allocated' }}</td>
                             @unless($sectionless)<td>{{ $participant->identity_snapshot['section'] ?? 'Not recorded' }}</td>@endunless
-                            <td>{{ $participant->symbol ?? 'Pending' }}</td>
+                            <td>{{ $participant->symbol ?? ($participant->roster_status === 'Included' ? 'Pending' : '—') }}</td>
                             <td><span class="exam-state-badge" data-status="{{ $participant->roster_status }}">{{ $participant->roster_status }}</span></td>
-                            <td>
-                                @if($participantsEditable)
+                            @if($participantsEditable)
+                                <td>
                                     @php
                                         $action = $participant->roster_status === 'Included' ? 'exclude' : 'restore';
                                         $label = $action === 'exclude' ? 'Exclude' : 'Restore';
                                     @endphp
                                     <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#participant-action"
                                             data-action="{{ $action }}" data-participant-id="{{ $participant->id }}" data-label="{{ $label }}" data-student="{{ $participant->identity_snapshot['full_name'] }}">{{ $label }}</button>
-                                @else
-                                    <span class="text-secondary">—</span>
-                                @endif
-                            </td>
+                                </td>
+                            @endif
                         </tr>
                     @endforeach
                     </tbody>

@@ -21,6 +21,9 @@ class AutomaticParticipantSymbolsTest extends ExaminationWorkflowTestCase
         $participants = ExamParticipant::orderBy('student_id')->get();
         $this->assertCount(4, $participants);
         // A previously allocated symbol is permanent and must be skipped by the sequence.
+        DB::table('session_symbols')->insert([
+            'session_id' => $this->f['session'], 'student_id' => $participants[0]->student_id, 'symbol' => '2083000001',
+        ]);
         $participants[0]->forceFill(['symbol' => '2083000001', 'allocation_mode' => 'Manual',
             'allocated_by' => $this->admin->id, 'allocated_at' => now()])->save();
         DB::table('examinations')->where('id', $this->f['exam'])->update(['symbol_year_locked_at' => now()]);

@@ -70,6 +70,7 @@ class ExaminationRosterTest extends ExaminationDatabaseTestCase
             $this->rejected(fn () => $participants->update(array_replace($row, $bad)), 3819, 'ck_participant_symbol');
         }
         $this->rejected(fn () => $participants->update(array_replace($row, ['allocated_by' => 99999])), 1452, 'fk_participant_allocator');
+        DB::table('session_symbols')->insert(['session_id' => $f['session'], 'student_id' => $f['student'], 'symbol' => $row['symbol']]);
         $participants->update($row);
         foreach (['symbol' => '2083000002', 'allocated_by' => null, 'allocation_bs_year' => 2084, 'allocation_mode' => 'Manual', 'allocated_at' => now()] as $k => $v) {
             $this->rejected(fn () => $participants->update([$k => $v]), 1644, 'immutable');
@@ -80,7 +81,12 @@ class ExaminationRosterTest extends ExaminationDatabaseTestCase
         $otherExam = DB::table('examinations')->insertGetId($this->examRow($f['session'], 'EXM000002', 'Duplicate symbol scope'));
         $otherClass = DB::table('exam_classes')->insertGetId($this->examClassRow($otherExam, $f['session'], $f['offering']));
         $duplicate = array_replace($f['row'], $row, ['exam_id' => $otherExam, 'exam_class_id' => $otherClass]);
-        $this->rejected(fn () => DB::table('exam_participants')->insert($duplicate), 1062, 'uq_participant_symbol');
+        DB::table('exam_participants')->insert($duplicate);
+        $this->assertDatabaseCount('session_symbols', 1);
+        $this->rejected(fn () => DB::table('session_symbols')->insert([
+            'session_id' => $f['session'], 'student_id' => $f['student'], 'symbol' => '2083000002',
+        ]), 1062, 'PRIMARY');
+        $this->rejected(fn () => DB::table('session_symbols')->update(['symbol' => 'NEW']), 1644, 'immutable');
         $this->rejected(fn () => $participants->delete(), 1644, 'permanent');
     }
 

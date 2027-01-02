@@ -139,4 +139,34 @@ class ExaminationsTest extends ExaminationDatabaseTestCase
         $this->assertDatabaseHas('school_profile', ['next_exam' => 2]);
         $this->assertDatabaseCount('examinations', 1);
     }
+
+    public function test_listing_overview_uses_academic_context_and_restores_creation_input(): void
+    {
+        $this->post('/admin/examinations', $this->payload)->assertRedirect();
+        $this->post('/admin/examinations', ['name' => 'Second Terminal', 'result_system' => 'Percentage'] + $this->payload)->assertRedirect();
+        $first = Examination::where('name', 'First Terminal')->firstOrFail();
+        $second = Examination::where('name', 'Second Terminal')->firstOrFail();
+        DB::table('examinations')->where('id', $first->id)->update(['status' => 'Scheduled']);
+        DB::table('examinations')->where('id', $second->id)->update(['status' => 'Completed']);
+
+        $otherSession = $this->academicSession('2084');
+        [$otherClass] = $this->scope($otherSession, 'Class 11');
+        $this->post('/admin/examinations', array_replace($this->payload, [
+            'name' => 'Other Session Exam', 'session_id' => $otherSession, 'class_ids' => [$otherClass],
+        ]))->assertRedirect();
+
+        $this->get('/admin/examinations?session_id='.$this->payload['session_id'].'&status=Scheduled')
+            ->assertOk()->assertViewHas('overview', ['total' => 2, 'scheduled' => 1, 'completed' => 1])
+            ->assertSee('Result system')->assertSee('GPA')->assertDontSee('Other Session Exam');
+        $this->get('/admin/examinations?session_id='.$this->payload['session_id'])
+            ->assertOk()->assertSee('Percentage');
+
+        $this->from('/admin/examinations')->post('/admin/examinations', array_replace($this->payload, [
+            'name' => 'Remember This', 'ends_on' => '2026-06-01',
+        ]))->assertRedirect('/admin/examinations')->assertSessionHasErrors('ends_on')
+            ->assertSessionHasInput('name', 'Remember This');
+        $this->get('/admin/examinations')->assertOk()
+            ->assertSee('data-open-on-load="true"', false)
+            ->assertSee('value="Remember This"', false);
+    }
 }

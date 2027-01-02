@@ -22,5 +22,5 @@
             <div><dt>Classes</dt><dd>{{ $classes->total() }}</dd></div>
             <div><dt>Configuration</dt><dd>{{ $editable ? 'Editable' : 'Read-only' }}</dd></div>
         </dl>
-        <p class="exam-help">Use the lifecycle controls below for explicit, validated transitions.</p>
+        @include('admin.partials.examination-lifecycle')
     </section>

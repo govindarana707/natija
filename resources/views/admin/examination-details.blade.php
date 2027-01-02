@@ -35,7 +35,6 @@
         @switch($activeTab)
             @case('overview')
                 @include('admin.partials.examination-overview')
-                @include('admin.partials.examination-lifecycle')
                 @break
             @case('classes')
                 @include('admin.partials.examination-classes')

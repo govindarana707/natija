@@ -48,13 +48,21 @@ class ExaminationWorkflowController extends Controller
         $class = $exam->examClasses()->whereKey($class)->firstOrFail();
         $participants = $class->participants()->orderBy('student_id')->orderBy('id')->paginate(25)->appends($filters);
         abort_if($participants->currentPage() > $participants->lastPage(), 404);
-        $subjects = $class->examSubjects()->orderBy('code_snapshot')->orderBy('id')->paginate(25, ['*'], 'subjects_page')->appends($filters);
+        $subjects = $class->examSubjects()->orderByRaw('starts_at IS NULL')->orderBy('starts_at')->orderBy('ends_at')->orderBy('code_snapshot')->orderBy('id')->paginate(25, ['*'], 'subjects_page')->appends($filters);
         abort_if($subjects->currentPage() > $subjects->lastPage(), 404);
 
         $symbolsEditable = in_array($exam->status, ['Draft', 'Scheduled', 'In Progress', 'Marks Entry'], true)
             && ! $exam->examClasses()->where('result_generation', '>', 0)->exists();
 
-        return view('admin.examination-workflow', compact('exam', 'class', 'participants', 'subjects', 'symbolsEditable') + ['preview' => ['school' => SchoolProfile::find(1)?->name ?? 'NATIJA', 'year' => AcademicSession::where('status', 'Active')->value('label') ?? 'Not set']]);
+        // Explain the same scheduling restrictions enforced by the save workflow.
+        $scheduleMessage = match (true) {
+            $exam->status !== 'Draft' => 'Scheduling is read-only while the examination is '.$exam->status.'.',
+            $class->hasOutput() || $class->marks()->where('status', '<>', 'Pending')->exists() => 'Scheduling is locked after marks or results are recorded.',
+            ! $class->roster_confirmed_at && $participants->total() === 0 => 'Prepare the eligible roster before scheduling. Draft scheduling does not require finalization.',
+            default => null,
+        };
+
+        return view('admin.examination-workflow', compact('exam', 'class', 'participants', 'subjects', 'symbolsEditable', 'scheduleMessage') + ['preview' => ['school' => SchoolProfile::find(1)?->name ?? 'NATIJA', 'year' => AcademicSession::where('status', 'Active')->value('label') ?? 'Not set']]);
     }
 
     public function roster(Request $request, string $exam, string $class, ExaminationRoster $service)

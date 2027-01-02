@@ -58,3 +58,13 @@
 .exam-class-selector { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; }
 .exam-class-selector > div { flex: 1 1 180px; max-width: 360px; }
 .exam-class-selector .form-label { font-size: 13px; margin-bottom: 4px; }
+.exam-subject-toolbar { display: flex; flex-wrap: wrap; align-items: end; gap: 10px 16px; margin-bottom: 12px; }
+.exam-subject-context { margin-left: auto; }
+.exam-subject-panel .exam-data-table { min-width: 660px; }
+.exam-subject-fields { display: grid; gap: 12px; }
+.exam-subject-field .form-label, .exam-assessment .form-label { font-size: 13px; margin-bottom: 4px; }
+.exam-assessment { border: 1px solid var(--natija-border); border-radius: 4px; padding: 10px; min-width: 0; }
+.exam-assessment[hidden] { display: none; }
+.exam-assessment legend { float: none; width: auto; font-size: 14px; font-weight: 600; margin: 0 0 6px; }
+.exam-marks-preview { border-top: 1px solid var(--natija-border); padding-top: 10px; }
+.exam-marks-preview output { color: var(--natija-primary); font-weight: 600; margin-left: 8px; font-variant-numeric: tabular-nums; }

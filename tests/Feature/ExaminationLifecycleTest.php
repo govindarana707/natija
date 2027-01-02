@@ -18,7 +18,7 @@ class ExaminationLifecycleTest extends ExaminationWorkflowTestCase
 
     private function target(string $target, array $changes = []): array
     {
-        return array_replace(['expected_revision' => $this->expected(), 'target' => $target, 'reason' => 'Explicit synthetic lifecycle', 'confirmed' => 1], $changes);
+        return array_replace(['expected_revision' => $this->expected(), 'target' => $target], $changes);
     }
 
     private function url(): string
@@ -38,17 +38,25 @@ class ExaminationLifecycleTest extends ExaminationWorkflowTestCase
     {
         $this->ready();
         $this->travelTo(CarbonImmutable::parse('2026-06-30 18:14:59', 'UTC'));
-        $this->get('/admin/examinations/'.$this->f['exam'])->assertOk()->assertSee('Confirm Transition');
+        $overview = '/admin/examinations/'.$this->f['exam'];
+        $this->get($overview)->assertOk()->assertSee('Schedule Examination')->assertSee('aria-current="step"', false)
+            ->assertDontSee('Confirm Transition')->assertDontSee('name="reason"', false)
+            ->assertDontSee('name="confirmed"', false)->assertDontSee('Start Examination');
         $this->post($this->url(), $this->target('Scheduled'))->assertRedirect();
         $this->postJson($this->url(), $this->target('In Progress'))->assertUnprocessable();
+        $this->get($overview)->assertOk()->assertSee('start date')->assertDontSee('Start Examination');
         $this->travelTo(CarbonImmutable::parse('2026-06-30 18:15:00', 'UTC'));
         $this->assertDatabaseHas('examinations', ['id' => $this->f['exam'], 'status' => 'Scheduled']);
+        $this->get($overview)->assertOk()->assertSee('Start Examination');
         $this->post($this->url(), $this->target('In Progress'))->assertRedirect();
         $this->postJson($this->url(), $this->target('Marks Entry'))->assertUnprocessable();
         $this->travelTo(CarbonImmutable::parse('2026-07-15 03:15:00', 'UTC'));
+        $this->get($overview)->assertOk()->assertSee('must finish')->assertDontSee('Open Marks Entry');
         $this->postJson($this->url(), $this->target('Marks Entry'))->assertUnprocessable();
         $this->travelTo(CarbonImmutable::parse('2026-07-15 05:15:00', 'UTC'));
+        $this->get($overview)->assertOk()->assertSee('Open Marks Entry');
         $this->post($this->url(), $this->target('Marks Entry'))->assertRedirect();
+        $this->get($overview)->assertOk()->assertDontSee('Start Processing')->assertSee('verification');
         $this->postJson($this->url(), $this->target('Processing'))->assertUnprocessable();
         $this->postJson($this->url(), $this->target('Archived'))->assertUnprocessable()->assertJsonValidationErrors(['backup_confirmed', 'backup_reference']);
         $this->postJson($this->url(), $this->target('Archived', ['backup_confirmed' => 1, 'backup_reference' => 'DS06-TEST']))->assertConflict();
@@ -57,10 +65,16 @@ class ExaminationLifecycleTest extends ExaminationWorkflowTestCase
         }
         $this->assertDatabaseHas('examinations', ['id' => $this->f['exam'], 'status' => 'Marks Entry']);
         $this->assertSame(3, DB::table('audit_events')->where('action', 'exam.transitioned')->count());
+        $this->assertDatabaseHas('audit_events', [
+            'action' => 'exam.transitioned', 'after_data->from' => 'Draft', 'after_data->to' => 'Scheduled',
+            'after_data->reason' => 'Schedule Examination requested by administrator. Readiness checks passed.',
+        ]);
     }
 
     public function test_incomplete_readiness_and_invalid_schedule_block_scheduling(): void
     {
+        $this->get('/admin/examinations/'.$this->f['exam'])->assertOk()
+            ->assertSee('Finalize the configured examination rosters first.')->assertDontSee('Schedule Examination');
         $this->postJson($this->url(), $this->target('Scheduled'))->assertUnprocessable();
         $this->ready();
         DB::table('exam_subjects')->whereNotNull('starts_at')->update(['ends_at' => '2026-07-16 00:00:00']);

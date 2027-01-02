@@ -2,6 +2,7 @@
 
 namespace App\Services\Results;
 
+use App\Models\SchoolProfile;
 use App\Models\StudentResult;
 use Illuminate\Support\Facades\Storage;
 
@@ -20,9 +21,15 @@ class ResultDocument
     {
         $system = ResultSystem::presentationFormat($document, $configuredSystem);
         $subjects = collect($document['subjects'])->map(fn ($line) => ResultSystem::sheetSubject($line, $system))->all();
+        $missingCredits = $system === 'GPA' ? collect($subjects)->where('credit', '-')->count() : 0;
+        $logo = $document['school']['logo'] ?? null;
+        if ($system === 'GPA' && ! array_key_exists('logo', $document['school'])) {
+            $path = $document['school']['logo_path'] ?? SchoolProfile::find(1)?->logo_path;
+            $logo = $this->logo($path);
+        }
 
         return ['school' => array_intersect_key($document['school'], array_flip(['name', 'address', 'phone', 'email', 'principal_name'])),
-            'logo' => $document['school']['logo'] ?? null, 'identity' => array_intersect_key($document['identity'], array_flip(['student_code', 'full_name', 'class', 'section', 'session', 'symbol', 'roll_number', 'dob'])),
+            'logo' => $logo, 'missing_credit_hours' => $missingCredits, 'identity' => array_intersect_key($document['identity'], array_flip(['student_code', 'full_name', 'class', 'section', 'session', 'symbol', 'roll_number', 'dob'])),
             'exam' => $document['exam'], 'subjects' => $subjects, 'totals' => $document['totals'], 'label' => $label,
             'system' => $system, 'summary' => ResultSystem::sheetSummary($document['totals'], $system)];
     }

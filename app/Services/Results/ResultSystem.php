@@ -47,8 +47,14 @@ final class ResultSystem
         $subject = ['code' => $line['configuration']['code_snapshot'], 'name' => $line['configuration']['name_snapshot']];
 
         return $subject + ($system === 'GPA'
-            ? ['grade' => $line['grade_code'], 'point' => $line['grade_point'] ?? 'NG']
+            ? ['credit' => self::displayDecimal($line['configuration']['credit_hours'] ?? null, '-'),
+                'grade' => $line['grade_code'], 'point' => self::displayDecimal($line['grade_point'] ?? null, 'NG')]
             : ['full_marks' => $line['subject_max'], 'obtained' => $line['subject_obtained']]);
+    }
+
+    private static function displayDecimal(mixed $value, string $missing): string
+    {
+        return is_numeric($value) ? number_format((float) $value, 2, '.', '') : $missing;
     }
 
     public static function sheetSummary(array $totals, string $system): array

@@ -36,9 +36,22 @@ class ExaminationController extends Controller
     {
         $this->guard();
         $filters = $request->validate(['search' => ['nullable', 'string', 'max:150'], 'session_id' => ['nullable', 'integer', 'min:1'], 'class_id' => ['nullable', 'integer', 'min:1'], 'type_code' => ['nullable', 'string', Rule::in(config('examinations.types'))], 'status' => ['nullable', Rule::in(self::STATUSES)], 'page' => ['sometimes', 'integer', 'min:1', 'max:1000000']]);
-        $query = Examination::select(['id', 'code', 'name', 'session_id', 'type_code', 'starts_on', 'ends_on', 'status']);
-        $total = (clone $query)->count();
-        foreach (['session_id', 'type_code', 'status'] as $key) {
+        $context = Examination::query();
+        if ($filters['session_id'] ?? null) {
+            $context->where('session_id', $filters['session_id']);
+        }
+        if ($filters['class_id'] ?? null) {
+            $context->whereHas('examClasses.schoolClass', fn ($q) => $q->whereKey($filters['class_id']));
+        }
+
+        $counts = (clone $context)->selectRaw(
+            'COUNT(*) AS total, SUM(CASE WHEN status = ? THEN 1 ELSE 0 END) AS scheduled, SUM(CASE WHEN status = ? THEN 1 ELSE 0 END) AS completed',
+            ['Scheduled', 'Completed']
+        )->first();
+        $overview = ['total' => (int) $counts->total, 'scheduled' => (int) $counts->scheduled, 'completed' => (int) $counts->completed];
+        $total = $overview['total'];
+        $query = (clone $context)->select(['id', 'code', 'name', 'session_id', 'type_code', 'starts_on', 'ends_on', 'status', 'result_system']);
+        foreach (['type_code', 'status'] as $key) {
             if ($filters[$key] ?? null) {
                 $query->where($key, $filters[$key]);
             }
@@ -46,13 +59,11 @@ class ExaminationController extends Controller
         if ($filters['search'] ?? null) {
             $query->where(fn ($q) => $q->whereRaw('LOCATE(?,name)>0', [$filters['search']])->orWhereRaw('LOCATE(?,code)>0', [$filters['search']]));
         }
-        if ($filters['class_id'] ?? null) {
-            $query->whereHas('examClasses.schoolClass', fn ($q) => $q->whereKey($filters['class_id']));
-        }
+
         $exams = $query->with(['session:id,label'])->withCount('examClasses')->orderByDesc('starts_on')->orderByDesc('id')->paginate(15)->appends($filters);
         abort_if($exams->currentPage() > $exams->lastPage(), 404);
 
-        return view('admin.examinations', compact('exams', 'total', 'filters') + $this->choices() + ['statuses' => self::STATUSES]);
+        return view('admin.examinations', compact('exams', 'total', 'overview', 'filters') + $this->choices() + ['statuses' => self::STATUSES]);
     }
 
     public function store(CreateExaminationRequest $request, CreateExamination $service): RedirectResponse

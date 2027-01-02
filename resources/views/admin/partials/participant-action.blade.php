@@ -1,5 +1,5 @@
 <div class="modal fade" id="participant-action" tabindex="-1" aria-labelledby="participant-action-title" aria-hidden="true"
-     data-restore-action="{{ $errors->any() && in_array(old('action'), ['prepare', 'exclude', 'restore', 'finalize'], true) ? old('action') : '' }}">
+     data-restore-action="{{ $errors->any() && in_array(old('action'), ['exclude', 'restore', 'finalize'], true) ? old('action') : '' }}">
     <div class="modal-dialog">
         <form method="POST" class="modal-content" action="{{ route('admin.examinations.roster', [$exam, $class]) }}">
             @csrf
@@ -15,8 +15,11 @@
             <div class="modal-body">
                 <p data-participant-name></p>
                 <p data-participant-help></p>
-                <label class="form-label" for="participant-reason">Reason</label>
-                <textarea id="participant-reason" class="form-control" name="reason" maxlength="500" required>{{ is_string(old('reason')) ? old('reason') : '' }}</textarea>
+                <div data-reason-field @unless(in_array(old('action'), ['exclude', 'restore'], true)) hidden @endunless>
+                    <label class="form-label" for="participant-reason">Reason</label>
+                    <textarea id="participant-reason" class="form-control" name="reason" maxlength="500"
+                              @if(in_array(old('action'), ['exclude', 'restore'], true)) required @else disabled @endif>{{ is_string(old('reason')) ? old('reason') : '' }}</textarea>
+                </div>
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>

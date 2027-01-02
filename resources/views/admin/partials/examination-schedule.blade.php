@@ -42,9 +42,6 @@
                                     @endforeach
                                     <label class="form-label" for="slot-{{ $subject->id }}-location">Location (optional)</label>
                                     <input class="form-control form-control-sm" id="slot-{{ $subject->id }}-location" name="location" maxlength="150" value="{{ $subject->location }}">
-                                    <label class="form-label" for="slot-{{ $subject->id }}-reason">Reason</label>
-                                    <input class="form-control form-control-sm" id="slot-{{ $subject->id }}-reason" name="reason" maxlength="500" required>
-                                    <label class="small"><input type="checkbox" name="confirmed" value="1" required> Confirm schedule.</label>
                                     <button class="btn btn-sm btn-primary">Save Schedule</button>
                                 </form>
                             </details>

@@ -8,19 +8,21 @@ if (dialog) {
     const participant = form.elements.participant_id;
     const reason = form.elements.reason;
     const labels = {
-        prepare: 'Prepare Participants',
         exclude: 'Exclude',
         restore: 'Restore',
         finalize: 'Finalize Participants',
     };
     const help = {
-        prepare: 'Eligible students will be included using the existing enrollment rules.',
         exclude: 'This student will be excluded from this examination.',
         restore: 'This student will be restored if still eligible.',
         finalize: 'Finalizing freezes the participant list for this class.',
     };
 
     const render = (key, name = '') => {
+        const needsReason = key === 'exclude' || key === 'restore';
+        dialog.querySelector('[data-reason-field]').hidden = !needsReason;
+        reason.disabled = !needsReason;
+        reason.required = needsReason;
         dialog.querySelector('.modal-title').textContent = labels[key] ?? 'Confirm participant action';
         const nameField = dialog.querySelector('[data-participant-name]');
         nameField.textContent = name;

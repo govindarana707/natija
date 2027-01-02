@@ -32,8 +32,13 @@
                 <p class="exam-section-count">{{ trans_choice(':count participant|:count participants', $participants->total()) }}</p>
             </div>
             @if($participantsEditable)
-                <button type="button" class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#participant-action"
-                        data-action="prepare" data-label="Prepare Participants">Prepare Participants</button>
+                <form method="POST" action="{{ route('admin.examinations.roster', [$exam, $class]) }}">
+                    @csrf
+                    <input type="hidden" name="action" value="prepare">
+                    <input type="hidden" name="expected_revision" value="{{ $exam->revision }}">
+                    <input type="hidden" name="roster_revision" value="{{ $class->roster_revision }}">
+                    <button type="submit" class="btn btn-sm btn-primary">Prepare Participants</button>
+                </form>
             @endif
         </div>
         @if($participants->total())

@@ -65,6 +65,48 @@ class ClassTeacherAssignmentTest extends TeacherManagementTestCase
         $this->assertSame(3, DB::table('audit_events')->where('entity_type', 'TeacherAssignment')->where('actor_id', $this->admin->id)->count());
     }
 
+    public function test_teacher_detail_appointment_reassignment_and_removal_keep_both_profiles_current(): void
+    {
+        $payload = $this->scopeData() + ['from_teacher' => 'TCH0001'];
+        $next = $this->officialTeacher('TCH0002');
+        $profile = '/admin/teachers/TCH0001';
+        $endpoint = '/admin/teacher-assignments/class-teacher';
+        $this->get('/admin/teachers')->assertOk()->assertDontSee('Appoint as Class Teacher');
+        $this->get($profile)->assertOk()->assertSee('Appoint as Class Teacher')->assertSee('No current class responsibility.')
+            ->assertSee('id="teacher-appointment"', false)->assertSee('modal-dialog-centered')->assertSee('id="duty-scope"', false)
+            ->assertDontSee('data-sectioned', false)->assertSee('name="confirmed"', false)
+            ->assertSee('name="from_teacher" value="TCH0001"', false)->assertSee(route('admin.assignments.class-teacher'));
+        $this->postJson($endpoint, ['from_teacher' => 'https://invalid.example'] + $payload)->assertUnprocessable();
+        $this->post($endpoint, $payload)->assertRedirect(route('admin.teachers.show', 'TCH0001').'#teacher-details')
+            ->assertSessionHas('assignmentSaved');
+        $duty = TeacherAssignment::whereNull('subject_id')->sole();
+        $transfer = route('admin.assignments.lifecycle', $duty);
+        $this->get($profile)->assertOk()->assertSee('Currently assigned')->assertSee('Manage')->assertSee('Remove Class Teacher')
+            ->assertSee('manage-'.$duty->id)->assertSee($transfer)->assertSee($next->teacher_code)
+            ->assertViewHas('appointments', fn ($data) => $data['current']->sole()->is($duty));
+        $this->get('/admin/teachers/'.$next->teacher_code)->assertOk()->assertSee('take-'.$duty->id)->assertSee('Reassign from')
+            ->assertSee($transfer)->assertDontSee('manage-'.$duty->id);
+        $this->postJson($endpoint, $payload)->assertUnprocessable();
+        $this->travel(1)->second();
+        $handoff = ['action' => 'reassign', 'replacement_teacher_user_id' => $next->id, 'from_teacher' => 'TCH0001',
+            'reason' => 'Transfer from staff details', 'confirmed' => 1, 'expected_updated_at' => $duty->updated_at->format('Y-m-d H:i:s.u')];
+        $this->post($transfer, $handoff)->assertRedirect(route('admin.teachers.show', 'TCH0001').'#teacher-details')
+            ->assertSessionHasNoErrors();
+        $this->postJson($transfer, $handoff)->assertConflict();
+        $this->get($profile)->assertOk()->assertSee('Ended')->assertSee('No current class responsibility.');
+        $new = TeacherAssignment::whereNull('subject_id')->where('status', 'Active')->sole();
+        $this->assertSame($next->id, $new->teacher_user_id);
+        $this->get('/admin/teachers/'.$next->teacher_code)->assertOk()->assertSee('manage-'.$new->id);
+        $this->travel(1)->second();
+        $this->post(route('admin.assignments.lifecycle', $new), [
+            'action' => 'end', 'from_teacher' => $next->teacher_code, 'reason' => 'Class oversight ended', 'confirmed' => 1,
+            'expected_updated_at' => $new->updated_at->format('Y-m-d H:i:s.u'),
+        ])->assertRedirect(route('admin.teachers.show', $next->teacher_code).'#teacher-details')->assertSessionHasNoErrors();
+        $this->get('/admin/teachers/'.$next->teacher_code)->assertOk()->assertSee('No current class responsibility.')
+            ->assertSee('Ended')->assertDontSee('manage-'.$new->id);
+        $this->assertSame(2, TeacherAssignment::whereNull('subject_id')->where('status', 'Ended')->count());
+    }
+
     public function test_section_labels_sessions_and_staff_roles_are_enforced(): void
     {
         $args = $this->scopeData();
@@ -82,6 +124,10 @@ class ClassTeacherAssignmentTest extends TeacherManagementTestCase
         foreach (['A', 'B'] as $section) {
             $this->post($url, ['section_label' => $section] + $args)->assertRedirect()->assertSessionHasNoErrors();
         }
+        $this->get('/admin/teachers/TCH0001')->assertOk()
+            ->assertSee('data-sectioned', false)
+            ->assertSee('name="section_label"', false)
+            ->assertViewHas('appointments', fn ($options) => $options['current']->pluck('section_label')->all() === ['A', 'B']);
         $this->postJson($url, ['section_label' => ' a '] + $args)->assertUnprocessable();
         CombinedTeacherFixtures::asTeacher($this->admin);
         $this->postJson($url, ['section_label' => 'C'] + $args)->assertForbidden();

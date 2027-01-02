@@ -9,6 +9,12 @@
 
 The [DS10 verification record](DS10-VERIFICATION.md) links the physical dictionary, ERD, DFD, algorithms and open checks. The F16 record below is historical. Current database direction and phase evidence are recorded in [DS01.5](DS01.5-REDUCED-ACADEMIC-CONTRACT.md), [DS02](DS02-BACKUP-AND-RESTORE-VERIFICATION.md) and [DS03](DS03-TEACHER-USER-CONSOLIDATION.md). The reduced 15-business/19-physical target is approved; [DS08 class results consolidation](DS08-CLASS-RESULTS.md) reached 18 business / 26 physical tables. [DS09](DS09-SUPPORT-CONSOLIDATION.md) reached the approved inventory on isolated and local MySQL. Existing runtime behavior governs later phases until their approved migrations are completed.
 
+## Admin teacher directory
+
+The Class Teacher column and Assigned/Unassigned filter share the same active, effective, subject-free assignments for active classes in the selected session. The directory defaults to the active session. With no active session, select a session to see duties. The list loads responsibilities and classes in batches and retains filters on profile links.
+
+Focused PHPUnit checks passed (TeachersTest and ClassTeacherAssignmentTest, 7 tests, 197 assertions), along with Pint on changed PHP files and the Vite build. Visual review remains manual.
+
 ## Admin teacher details
 
 View opens a scrollable profile with personal and professional details, current Class Teacher duties and paginated subject and responsibility history. Appointment, reassignment and removal use the same dialog. Direct links open the selected profile. Closing restores the filtered list.

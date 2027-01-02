@@ -60,9 +60,44 @@ class ClassTeacherAssignmentTest extends TeacherManagementTestCase
             'action' => 'end', 'confirmed' => 1, 'reason' => 'Responsibility removed',
             'expected_updated_at' => $current->updated_at->format('Y-m-d H:i:s.u'),
         ])->assertRedirect()->assertSessionHasNoErrors();
+        $this->get('/admin/teachers?class_teacher=assigned')->assertOk()
+            ->assertSee('No teachers match this selection.');
         $this->assertSame('Active', $subject->fresh()->status);
         $this->assertSame(2, TeacherAssignment::whereNull('subject_id')->where('status', 'Ended')->count());
         $this->assertSame(3, DB::table('audit_events')->where('entity_type', 'TeacherAssignment')->where('actor_id', $this->admin->id)->count());
+    }
+
+    public function test_directory_groups_active_duties_by_teacher_and_filters_within_the_selected_session(): void
+    {
+        $args = $this->scopeData();
+        $otherSession = $this->academicSession('2084');
+        $this->officialTeacher('TCH0002');
+        [$sectioned] = $this->scope($args['session_id'], 'Class 10', 'Sectioned');
+        foreach ([$args, ['class_id' => $sectioned, 'section_label' => 'A'] + $args, ['class_id' => $sectioned, 'section_label' => 'B'] + $args] as $payload) {
+            $this->post('/admin/teacher-assignments/class-teacher', $payload)->assertSessionHasNoErrors()->assertRedirect();
+        }
+
+        $this->get('/admin/teachers')->assertOk()->assertSee('Class Teacher')->assertSee('Not assigned')
+            ->assertSeeInOrder(['Class 9', 'Class 10 · A', 'Class 10 · B'])
+            ->assertViewHas('teachers', function ($teachers) {
+                $this->assertCount(2, $teachers);
+                foreach ($teachers as $teacher) {
+                    $this->assertTrue($teacher->relationLoaded('teacherAssignments'));
+                    foreach ($teacher->teacherAssignments as $duty) {
+                        $this->assertTrue($duty->relationLoaded('schoolClass'));
+                    }
+                }
+
+                return true;
+            });
+        $this->get('/admin/teachers?class_teacher=assigned&status=Active')->assertOk()
+            ->assertSee('TCH0001')->assertDontSee('TCH0002')->assertSee('1 matching / 2 teachers');
+        $this->get('/admin/teachers?class_teacher=unassigned')->assertOk()
+            ->assertSee('TCH0002')->assertDontSee('TCH0001')->assertSee('Not assigned');
+        $this->get('/admin/teachers?session_id='.$otherSession.'&class_teacher=unassigned')->assertOk()
+            ->assertSee('2 matching / 2 teachers')->assertDontSee('Class 10')
+            ->assertSee(route('admin.teachers.show', ['teacher' => 'TCH0001', 'session_id' => $otherSession, 'class_teacher' => 'unassigned']));
+        $this->getJson('/admin/teachers?class_teacher=bad&session_id=999999')->assertInvalid(['class_teacher', 'session_id']);
     }
 
     public function test_teacher_detail_appointment_reassignment_and_removal_keep_both_profiles_current(): void

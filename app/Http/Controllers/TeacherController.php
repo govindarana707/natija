@@ -46,7 +46,16 @@ class TeacherController extends Controller
         abort_unless(app()->environment(['local', 'testing']), 404);
         Gate::authorize('access-admin-portal');
         Gate::authorize('read-academic-records', [Teacher::class]);
-        $filters = $request->validate(['search' => ['nullable', 'string', 'max:150'], 'status' => ['nullable', Rule::in(['Active', 'OnLeave', 'Left', 'Retired'])], 'page' => ['sometimes', 'integer', 'min:1', 'max:1000000'], 'assignments_page' => ['sometimes', 'integer', 'min:1', 'max:1000000']]);
+        $sessions = AcademicSession::select(['id', 'label', 'status'])->orderByDesc('starts_on')->orderByDesc('id')->get();
+        $filters = $request->validate([
+            'session_id' => ['nullable', 'integer', Rule::in($sessions->modelKeys())],
+            'class_teacher' => ['nullable', Rule::in(['assigned', 'unassigned'])],
+            'search' => ['nullable', 'string', 'max:150'],
+            'status' => ['nullable', Rule::in(['Active', 'OnLeave', 'Left', 'Retired'])],
+            'page' => ['sometimes', 'integer', 'min:1', 'max:1000000'],
+            'assignments_page' => ['sometimes', 'integer', 'min:1', 'max:1000000'],
+        ]);
+        $sessionId = $filters['session_id'] ?? $sessions->firstWhere('status', 'Active')?->id;
         $listFilters = array_diff_key($filters, ['assignments_page' => true]);
         $query = AcademicRecordReads::query(Teacher::class, $request->user());
         $total = (clone $query)->count();
@@ -56,6 +65,18 @@ class TeacherController extends Controller
         if ($filters['status'] ?? null) {
             $query->where('employment_status', $filters['status']);
         }
+        $now = now('UTC')->format('Y-m-d H:i:s.u');
+        $duties = fn ($rows) => $rows->whereNull('subject_id')->where('status', 'Active')
+            ->where('starts_at', '<=', $now)
+            ->where(fn ($times) => $times->whereNull('ends_at')->orWhere('ends_at', '>', $now))
+            ->whereHas('schoolClass', fn ($classes) => $classes->where('session_id', $sessionId)->where('status', 'Active'));
+
+        if ($filters['class_teacher'] ?? null) {
+            $query->whereHas('teacherAssignments', $duties, $filters['class_teacher'] === 'assigned' ? '>=' : '<', 1);
+        }
+        $query->with(['teacherAssignments' => fn ($rows) => $duties($rows)
+            ->select(['id', 'teacher_user_id', 'class_id', 'section_label'])
+            ->with('schoolClass:id,name')->orderBy('class_id')->orderBy('section_label')]);
         $teachers = $query->orderBy('full_name')->orderBy('id')->paginate(15)->withPath(route('admin.teachers'))->appends($listFilters);
         abort_if($teachers->currentPage() > $teachers->lastPage(), 404);
         $detail = $teacher ? AcademicRecordReads::query(Teacher::class, $request->user())->where('teacher_code', $teacher)->firstOrFail() : null;
@@ -79,7 +100,7 @@ class TeacherController extends Controller
             return view('admin.partials.teacher-details', $profile);
         }
 
-        return view('admin.teachers', $profile + compact('teachers', 'total', 'filters', 'listFilters') + ['preview' => ['school' => SchoolProfile::find(1)?->name ?? 'NATIJA', 'year' => AcademicSession::where('status', 'Active')->value('label') ?? 'Not set']]);
+        return view('admin.teachers', $profile + compact('teachers', 'total', 'filters', 'listFilters', 'sessions', 'sessionId') + ['preview' => ['school' => SchoolProfile::find(1)?->name ?? 'NATIJA', 'year' => AcademicSession::where('status', 'Active')->value('label') ?? 'Not set']]);
     }
 
     private function classTeacherOptions(Teacher $detail): array

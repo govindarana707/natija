@@ -35,9 +35,6 @@ abstract class ResultWorkflowTestCase extends ExaminationWorkflowTestCase
         }
         $this->f = array_replace($this->f, ['offering' => $offering, 'cohort' => $this->resultCohorts[0], 'exam' => $exam, 'class' => $class, 'examSubject' => $this->resultSubjects[0]]);
         $this->finalizeRoster($this->subjectScheduleCount === 2);
-        foreach (DB::table('exam_participants')->where('exam_id', $exam)->pluck('id') as $participant) {
-            $this->post($this->workflowUrl('symbols'), ['expected_revision' => $this->examRevision(), 'participant_id' => $participant, 'mode' => 'Automatic', 'reason' => 'Isolated symbol', 'confirmed' => 1])->assertRedirect();
-        }
         foreach (array_slice($this->resultSubjects, 0, $this->subjectScheduleCount) as $n => $subject) {
             $hour = 10 + $n;
             $this->post($this->workflowUrl('schedule'), ['expected_revision' => $this->examRevision(), 'schedule_revision' => (int) DB::table('exam_subjects')->where('id', $subject)->value('schedule_revision'), 'exam_subject_id' => $subject, 'starts_at' => '2026-07-15T'.$hour.':00:00', 'ends_at' => '2026-07-15T'.($hour + 1).':00:00', 'reason' => 'Isolated schedule', 'confirmed' => 1])->assertRedirect();

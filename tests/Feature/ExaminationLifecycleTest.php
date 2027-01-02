@@ -26,14 +26,12 @@ class ExaminationLifecycleTest extends ExaminationWorkflowTestCase
         return '/admin/examinations/'.$this->f['exam'].'/transition';
     }
 
-    private function ready(bool $allocate = true): void
+    private function ready(): void
     {
         $this->finalizeRoster();
         DB::table('exam_classes')->where('id', $this->f['class'])->update(['grading_version' => GradingRegistry::VERSION]);
-        if ($allocate) {
-            $this->post($this->workflowUrl('symbols'), ['expected_revision' => $this->expected(), 'participant_id' => ExamParticipant::sole()->id, 'mode' => 'Automatic', 'reason' => 'Synthetic symbol', 'confirmed' => 1])->assertRedirect();
-        }
-        $this->post($this->workflowUrl('schedule'), ['expected_revision' => $this->expected(), 'schedule_revision' => 1, 'exam_subject_id' => $this->f['examSubject'], 'starts_at' => '2026-07-15T10:00:00', 'ends_at' => '2026-07-15T11:00:00', 'reason' => 'Synthetic schedule', 'confirmed' => 1])->assertRedirect();
+        $this->assertNotNull(ExamParticipant::sole()->symbol);
+        $this->post($this->workflowUrl('schedule'), ['expected_revision' => $this->expected(), 'schedule_revision' => 1, 'exam_subject_id' => $this->f['examSubject'], 'starts_at' => '2026-07-15T10:00:00', 'ends_at' => '2026-07-15T11:00:00'])->assertRedirect();
     }
 
     public function test_explicit_forward_transitions_respect_kathmandu_date_and_last_interval_boundaries(): void
@@ -61,12 +59,10 @@ class ExaminationLifecycleTest extends ExaminationWorkflowTestCase
         $this->assertSame(3, DB::table('audit_events')->where('action', 'exam.transitioned')->count());
     }
 
-    public function test_incomplete_readiness_missing_symbols_and_invalid_schedule_block_scheduling(): void
+    public function test_incomplete_readiness_and_invalid_schedule_block_scheduling(): void
     {
         $this->postJson($this->url(), $this->target('Scheduled'))->assertUnprocessable();
-        $this->ready(false);
-        $this->postJson($this->url(), $this->target('Scheduled'))->assertUnprocessable();
-        $this->post($this->workflowUrl('symbols'), ['expected_revision' => $this->expected(), 'participant_id' => ExamParticipant::sole()->id, 'mode' => 'Automatic', 'reason' => 'Synthetic replacement', 'confirmed' => 1])->assertRedirect();
+        $this->ready();
         DB::table('exam_subjects')->whereNotNull('starts_at')->update(['ends_at' => '2026-07-16 00:00:00']);
         $this->postJson($this->url(), $this->target('Scheduled'))->assertUnprocessable();
         $this->assertDatabaseHas('examinations', ['id' => $this->f['exam'], 'status' => 'Draft']);

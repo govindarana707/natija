@@ -29,7 +29,8 @@ class ExaminationRosterTest extends ExaminationWorkflowTestCase
         $this->assertSame($snapshot, ExamParticipant::sole()->identity_snapshot);
         $this->postJson($this->workflowUrl(), $stale)->assertConflict();
         $this->postJson($this->workflowUrl(), $this->rosterPayload('exclude', ['participant_id' => $id]))->assertConflict();
-        $this->assertDatabaseCount('audit_events', 5);
+        $this->assertDatabaseCount('audit_events', 6);
+        $this->assertDatabaseHas('audit_events', ['action' => 'exam.symbol_allocated']);
         $this->assertDatabaseHas('audit_events', ['action' => 'exam.schedule_saved']);
     }
 

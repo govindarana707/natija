@@ -36,3 +36,8 @@ publication controls remain in force. No schema change is required.
 Routine participant preparation, finalization and subject schedule saves now
 record server-generated audit reasons. Exclusion and restoration still require
 a staff reason and confirmation. Finalization retains confirmation.
+
+
+Participant finalization now allocates missing symbols to Included participants
+inside the roster transaction. Existing symbols remain unchanged. Each new
+allocation retains its own audit event and the school-wide sequence and year lock.

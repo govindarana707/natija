@@ -1,0 +1,93 @@
+@extends('layouts.admin')
+@section('title', 'Class Results')
+@section('preview-note', '')
+@section('sidebar')<x-teacher.sidebar />@endsection
+@section('staff-header')<x-admin.header :school="$preview['school']" :year="$preview['year']" role="Teacher" :dashboard="route('teacher.dashboard')" :identity="auth()->user()->name" />@endsection
+@section('content')
+<div class="class-teacher-page">
+    <div class="dashboard-heading">
+        <div>
+            <h1 class="page-title">{{ $scope->schoolClass->name }}@if ($scope->section_label !== '') · Section {{ $scope->section_label }}@endif</h1>
+            <p class="page-subtitle">Class Teacher · Read-only results</p>
+        </div>
+        <div class="dashboard-actions">
+            <a class="btn btn-sm btn-outline-secondary" href="{{ route('teacher.classes') }}">My Classes</a>
+            <a class="btn btn-sm btn-outline-primary" href="{{ route('teacher.roster', $scope->id) }}">Student Roster</a>
+        </div>
+    </div>
+    @if ($selected)
+        <form method="get" class="compact-filters dashboard-panel p-2">
+            <div class="filter-search">
+                <label class="form-label" for="teacher-exam">Examination</label>
+                <select class="form-select form-select-sm" id="teacher-exam" name="exam_class_id" required>
+                    @foreach ($exams as $exam)
+                        <option value="{{ $exam->id }}" @selected($selected->is($exam))>{{ $exam->examination->code }} · {{ $exam->examination->name }}</option>
+                    @endforeach
+                </select>
+            </div>
+            <button class="btn btn-primary btn-sm">Load</button>
+            <a href="#merit" class="btn btn-sm btn-outline-secondary">Merit List</a>
+            <span class="small text-primary">{{ $selected->result_state }}</span>
+        </form>
+        <x-admin.panel title="All subject results" heading-id="teacher-results" class="mb-2">
+            <x-slot:count>{{ $records->total() }} students</x-slot:count>
+            <div class="table-responsive" role="region" aria-labelledby="teacher-results" tabindex="0">
+                <table class="table table-sm small align-middle mb-0">
+                    <thead><tr><th>Student</th><th>Subject</th><th>Obtained</th><th>Grade</th><th>Result</th></tr></thead>
+                    @foreach ($records as $record)
+                        @php($sheet = $record->document())
+                        <tbody>
+                        @foreach ($sheet['subjects'] as $line)
+                            <tr>
+                                @if ($loop->first)
+                                    <th scope="rowgroup" rowspan="{{ count($sheet['subjects']) }}" class="align-top">
+                                        {{ $sheet['identity']['full_name'] }}
+                                        <span class="d-block text-secondary fw-normal">{{ $sheet['identity']['symbol'] }}</span>
+                                        @if ($selected->isPublished())
+                                            <a class="d-inline-block mt-1 fw-normal" href="{{ route('teacher.class-results.pdf', [$scope->id, $record->id]) }}">Marksheet PDF</a>
+                                        @endif
+                                    </th>
+                                @endif
+                                <td>{{ $line['configuration']['name_snapshot'] }}</td>
+                                <td>{{ $line['subject_obtained'] }} / {{ $line['subject_max'] }}</td>
+                                <td>{{ $line['grade_code'] }}</td>
+                                <td>{{ $line['result_status'] }}</td>
+                            </tr>
+                        @endforeach
+                        </tbody>
+                    @endforeach
+                </table>
+            </div>
+            <x-admin.pagination :paginator="$records" />
+        </x-admin.panel>
+        <section id="merit">
+            <x-admin.panel title="Merit List" heading-id="class-merit">
+                <p class="small text-secondary mb-2">Ranks are class-wide within each comparable subject group.</p>
+                <div class="table-responsive" role="region" aria-labelledby="class-merit" tabindex="0">
+                    <table class="table table-sm small align-middle mb-0">
+                        <thead><tr><th>Rank</th><th>Student</th><th>Subjects</th><th>Marks</th><th>Percentage</th><th>GPA</th></tr></thead>
+                        <tbody>
+                        @forelse ($merit as $ranked)
+                            @php($sealed = $ranked->document())
+                            <tr>
+                                <th scope="row">{{ $ranked->rank_number }}</th>
+                                <td>{{ $sealed['identity']['full_name'] }}</td>
+                                <td>{{ implode(', ', array_column($sealed['comparability']['subjects'] ?? [], 'code')) }}</td>
+                                <td>{{ $ranked->obtained_total }}</td>
+                                <td>{{ $ranked->percentage_display }}%</td>
+                                <td>{{ $ranked->gpa_display }}</td>
+                            </tr>
+                        @empty
+                            <tr><td colspan="6" class="text-center">No ranked students in this roster.</td></tr>
+                        @endforelse
+                        </tbody>
+                    </table>
+                </div>
+                <x-admin.pagination :paginator="$merit" />
+            </x-admin.panel>
+        </section>
+    @else
+        <p class="dashboard-panel text-secondary small">No verified or published results for this class and section.</p>
+    @endif
+</div>
+@endsection

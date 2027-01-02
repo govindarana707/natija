@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\SchoolProfile;
 use App\Models\StudentResult;
 use App\Models\User;
+use App\Services\Results\ClassTeacherResults;
 use App\Services\Results\MarksheetPdf;
 use App\Services\Results\PublicResultAccess;
 use App\Services\Results\ResultDocument;
@@ -27,6 +28,29 @@ class MarksheetPdfController extends Controller
         $bytes = $pdf->render($sheet);
         // Rendering is outside SQL locks; recheck expiry/replacement/withdrawal immediately before delivery.
         $access->view($session, $token);
+
+        return $this->response($bytes);
+    }
+
+    public function teacher(Request $request, string $assignment, string $result, ClassTeacherResults $access, ResultDocument $documents, MarksheetPdf $pdf)
+    {
+        abort_unless(app()->environment(['local', 'testing']), 404);
+        abort_if($request->query(), 422);
+        $read = function () use ($request, $access, $assignment, $result) {
+            SchoolProfile::whereKey(1)->lockForUpdate()->firstOrFail();
+            $actor = User::whereKey($request->user()->id)->lockForUpdate()->firstOrFail();
+            abort_unless($actor->auth_version === $request->session()->get('staff_auth_version'), 403);
+
+            return $access->published($actor, (int) $assignment, (int) $result);
+        };
+        $record = DB::transaction($read, 3);
+        $bytes = $pdf->render($documents->project($record));
+        // Handoff, withdrawal and republication can all happen during rendering.
+        DB::transaction(function () use ($read, $record) {
+            $live = $read();
+            abort_unless($live->examClass->grant_epoch === $record->examClass->grant_epoch
+                && hash_equals($record->document_digest, $live->document_digest), 409);
+        }, 3);
 
         return $this->response($bytes);
     }

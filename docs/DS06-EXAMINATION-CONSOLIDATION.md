@@ -31,3 +31,8 @@ for date containment and student conflicts. Examination start and end dates
 remain mandatory. When a subject has no interval, marks entry waits until the
 end of the examination's final day in Nepal. Lifecycle, assignment and
 publication controls remain in force. No schema change is required.
+
+
+Routine participant preparation, finalization and subject schedule saves now
+record server-generated audit reasons. Exclusion and restoration still require
+a staff reason and confirmation. Finalization retains confirmation.

@@ -32,7 +32,7 @@ class ExaminationSchedulingTest extends ExaminationWorkflowTestCase
         $this->post($this->workflowUrl('schedule'), $this->payload(['starts_at' => '2026-07-01T09:00:00', 'ends_at' => '2026-07-01T10:00:00']))->assertRedirect();
         $this->assertDatabaseHas('exam_subjects', ['id' => $this->f['examSubject'], 'starts_at' => '2026-07-01 03:15:00', 'ends_at' => '2026-07-01 04:15:00', 'location' => 'Synthetic hall']);
         $this->get($this->workflowUrl('workflow'))->assertOk()->assertSee('09:00:00');
-        $this->assertSame('Approved schedule', AuditEvent::where('action', 'exam.schedule_saved')->latest('id')->firstOrFail()->after_data['reason']);
+        $this->assertSame('Updated subject examination schedule.', AuditEvent::where('action', 'exam.schedule_saved')->latest('id')->firstOrFail()->after_data['reason']);
     }
 
     public function test_student_lock_serializes_conflict_sensitive_mutations(): void

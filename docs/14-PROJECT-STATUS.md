@@ -295,3 +295,8 @@ file, remain outside the branding commit.
 Participants & Schedule now supports complete, partial and absent subject
 schedules. Focused workflow tests cover result publication and PDF generation
 for all three cases. The production build passed. No browser checks were run.
+
+
+Routine participant and subject schedule actions use server-generated audit
+reasons. Exclusion and restoration retain mandatory reasons. Focused workflow
+tests and the production build cover the updated interface.
